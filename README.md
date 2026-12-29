@@ -4,7 +4,7 @@
 
 A Java-based credential exposure detection and risk intelligence platform that scans local codebases for leaked secrets, analyses contextual risk, tracks exposure history, and provides actionable remediation guidance.
 
-> **Status: in development.** Phases 1 and 2 are in place. File discovery works and is tested, but it is not connected to the window yet. Secret detection is not implemented yet.
+> **Status: in development.** Phases 1 to 3 are in place. The scanning engine finds, scores and fingerprints potential credentials and is tested, but it is not connected to the window yet.
 
 ## Technology
 
@@ -49,6 +49,43 @@ Discovery searches one selected folder and its subfolders.
 
 Every skipped file or folder is recorded with a reason, so gaps in coverage are visible.
 
+## Detection
+
+| Rule | Finds |
+|---|---|
+| Known formats | AWS, Google, Stripe, GitHub, GitLab and Slack keys, bearer tokens, and passwords in connection strings |
+| JWT | JSON Web Tokens with a valid header |
+| Private key | PEM keys that contain key material |
+| Named value | Values assigned to names such as `DB_PASSWORD` or `jwt.secret` |
+| High entropy | Random-looking values that no other rule identifies |
+
+The patterns and names are in [`patterns.properties`](src/main/resources/detection/patterns.properties).
+
+Context then raises or lowers the confidence of each match. References such as `${DB_PASSWORD}`, placeholders such as `your-api-key`, checksums and ordinary sentences are dismissed and counted separately.
+
+### Risk score
+
+| Factor | Maximum | Based on |
+|---|---:|---|
+| Credential type and potential impact | 30 | Damage the credential could allow |
+| Detection confidence | 25 | Rule, value and surroundings |
+| File context | 20 | Production, configuration, source or test file |
+| Exposure context | 15 | Use of Git, and the same secret in several places |
+| Additional evidence | 10 | Nearby connection details, known format, randomness |
+
+Scores are estimates. LEAKLENS never tests whether a credential works.
+
+### Protecting detected secrets
+
+Detected values exist only briefly in memory. Findings keep an HMAC-SHA256 fingerprint instead, made with a random key stored on this computer.
+
+### Known limits
+
+- Unnamed hexadecimal values are not reported, because they are usually checksums.
+- Passphrases made only of words and spaces are treated as ordinary text.
+- Values built from several joined strings are not reassembled, except private keys.
+- Algorithm names that look random can still be reported, normally as Low.
+
 ## Project structure
 
 ```text
@@ -77,7 +114,7 @@ Packages for later phases currently contain only a description of their purpose.
 
 - [x] Phase 1: Environment setup
 - [x] Phase 2: Java foundation
-- [ ] Phase 3: Detection engine
+- [x] Phase 3: Detection engine
 - [ ] Phase 4: Database
 - [ ] Phase 5: JavaFX interface
 - [ ] Phase 6: Advanced functionality

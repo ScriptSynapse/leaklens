@@ -1,0 +1,54 @@
+package com.leaklens.detection;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import com.leaklens.scanner.SourceText;
+
+/** Runs every rule on a file and keeps the best match for each piece of text. */
+public class DetectionEngine {
+
+    private final List<DetectionRule> rules;
+
+    public DetectionEngine(List<DetectionRule> rules) {
+        this.rules = List.copyOf(rules);
+    }
+
+    /** Creates an engine with every built-in rule. */
+    public static DetectionEngine createDefault() {
+        PatternCatalog catalog = PatternCatalog.loadDefault();
+        List<DetectionRule> rules = new ArrayList<>(catalog.createFormatRules());
+        rules.add(new JwtRule());
+        rules.add(new PrivateKeyRule());
+        rules.add(new NamedValueRule(catalog.createSensitiveNames()));
+        rules.add(new HighEntropyRule());
+        return new DetectionEngine(rules);
+    }
+
+    public List<Candidate> detect(SourceText source) {
+        List<Candidate> matches = new ArrayList<>();
+        for (DetectionRule rule : rules) {
+            // Each rule class supplies its own detect method; this loop treats them all alike.
+            matches.addAll(rule.detect(source));
+        }
+        return removeOverlaps(matches);
+    }
+
+    /**
+     * One secret often matches several rules. Sorting by position means each match only has to
+     * be compared with the previous one, which stays fast even with thousands of matches.
+     */
+    private static List<Candidate> removeOverlaps(List<Candidate> matches) {
+        matches.sort(Comparator.comparingInt(Candidate::start));
+        List<Candidate> kept = new ArrayList<>();
+        for (Candidate match : matches) {
+            if (kept.isEmpty() || match.start() >= kept.getLast().end()) {
+                kept.add(match);
+            } else if (match.baseConfidence() > kept.getLast().baseConfidence()) {
+                kept.set(kept.size() - 1, match);
+            }
+        }
+        return kept;
+    }
+}

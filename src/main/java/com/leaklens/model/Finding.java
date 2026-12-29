@@ -16,23 +16,22 @@ public class Finding {
     private final CredentialType type;
     private final String relativePath;
     private final int lineNumber;
-    private final int riskScore;
+    private final RiskAssessment risk;
     private final String fingerprint;
 
     private FindingStatus status = FindingStatus.OPEN;
     private String remediationNote = "";
 
-    public Finding(CredentialType type, String relativePath, int lineNumber, int riskScore,
+    public Finding(CredentialType type, String relativePath, int lineNumber, RiskAssessment risk,
             String fingerprint) {
         this.type = Objects.requireNonNull(type, "type");
         this.relativePath = requireText(relativePath, "relativePath");
+        this.risk = Objects.requireNonNull(risk, "risk");
         this.fingerprint = requireText(fingerprint, "fingerprint");
         if (lineNumber < 1) {
             throw new IllegalArgumentException("Line numbers start at 1, but was " + lineNumber);
         }
-        Severity.fromScore(riskScore); // Rejects scores outside 0 to 100.
         this.lineNumber = lineNumber;
-        this.riskScore = riskScore;
     }
 
     public CredentialType getType() {
@@ -47,13 +46,17 @@ public class Finding {
         return lineNumber;
     }
 
-    public int getRiskScore() {
-        return riskScore;
+    /** The score together with the factors that explain it. */
+    public RiskAssessment getRisk() {
+        return risk;
     }
 
-    /** Derived from the score, so the two can never disagree. */
+    public int getRiskScore() {
+        return risk.score();
+    }
+
     public Severity getSeverity() {
-        return Severity.fromScore(riskScore);
+        return risk.severity();
     }
 
     public String getFingerprint() {
