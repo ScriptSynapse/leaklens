@@ -1,0 +1,209 @@
+package com.leaklens.controller;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import com.leaklens.model.Finding;
+import com.leaklens.model.FindingStatus;
+import com.leaklens.model.RiskFactor;
+import com.leaklens.model.ScannedFinding;
+import com.leaklens.remediation.RemediationAdvisor;
+import com.leaklens.service.HistoryService;
+import com.leaklens.util.Formats;
+
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+
+/** Explains one finding, recommends what to do, and records the user's decision. */
+class FindingDetailsController {
+
+    /** Identifies what a decision applies to. */
+    private record DecisionKey(long projectId, String fingerprint, String relativePath) {
+
+        static DecisionKey of(ScannedFinding item) {
+            return new DecisionKey(item.scan().projectId(), item.finding().getFingerprint(),
+                    item.finding().getRelativePath());
+        }
+    }
+
+    /** Changes the user has made but not saved. */
+    private record Draft(FindingStatus status, String note) {
+    }
+
+    private final HistoryService history;
+    private final Background background;
+    private final Consumer<ScannedFinding> onSaved;
+    private final RemediationAdvisor advisor = new RemediationAdvisor();
+    /** Keeps unsaved changes when the user looks at another finding and then returns. */
+    private final Map<DecisionKey, Draft> drafts = new HashMap<>();
+    private ScannedFinding shown;
+
+    @FXML
+    private VBox emptyPanel;
+    @FXML
+    private ScrollPane detailsPanel;
+    @FXML
+    private Label typeLabel;
+    @FXML
+    private Label locationLabel;
+    @FXML
+    private Label scanLabel;
+    @FXML
+    private Label scoreLabel;
+    @FXML
+    private HBox severityBox;
+    @FXML
+    private VBox factorList;
+    @FXML
+    private VBox stepList;
+    @FXML
+    private ComboBox<Choice<FindingStatus>> statusChoice;
+    @FXML
+    private TextArea noteField;
+    @FXML
+    private Button saveButton;
+    @FXML
+    private Label saveMessage;
+
+    /** @param onSaved called on the JavaFX thread after a decision is saved */
+    FindingDetailsController(HistoryService history, Background background,
+            Consumer<ScannedFinding> onSaved) {
+        this.history = history;
+        this.background = background;
+        this.onSaved = onSaved;
+    }
+
+    @FXML
+    private void initialize() {
+        for (FindingStatus status : FindingStatus.values()) {
+            statusChoice.getItems().add(choiceOf(status));
+        }
+        statusChoice.valueProperty().addListener(observable -> updateSaveButton());
+        noteField.textProperty().addListener(observable -> updateSaveButton());
+    }
+
+    /** Shows a finding, or a hint if none is selected. */
+    void show(ScannedFinding item) {
+        keepDraft();
+        shown = null; // Stops the fields below from being compared with the previous finding.
+        emptyPanel.setVisible(item == null);
+        detailsPanel.setVisible(item != null);
+        if (item == null) {
+            return;
+        }
+        Finding finding = item.finding();
+        typeLabel.setText(finding.getType().displayName());
+        locationLabel.setText(finding.getRelativePath() + ", line " + finding.getLineNumber());
+        scanLabel.setText(item.scan().projectName() + ", scanned "
+                + Formats.dateTime(item.scan().finishedAt()));
+        scoreLabel.setText(String.valueOf(finding.getRiskScore()));
+        severityBox.getChildren().setAll(List.of(SeverityStyle.createLabel(finding.getSeverity())));
+        factorList.getChildren().setAll(
+                finding.getRisk().factors().stream().map(this::createFactorRow).toList());
+        List<String> steps = advisor.stepsFor(finding.getType());
+        stepList.getChildren().clear();
+        for (int i = 0; i < steps.size(); i++) {
+            stepList.getChildren().add(createStepRow(i + 1, steps.get(i)));
+        }
+
+        Draft draft = drafts.getOrDefault(DecisionKey.of(item),
+                new Draft(finding.getStatus(), finding.getRemediationNote()));
+        statusChoice.setValue(choiceOf(draft.status()));
+        noteField.setText(draft.note());
+        detailsPanel.setVvalue(0);
+        shown = item;
+        updateSaveButton();
+    }
+
+    @FXML
+    private void save() {
+        ScannedFinding item = shown;
+        FindingStatus status = statusChoice.getValue().value();
+        String note = noteField.getText();
+        saveButton.setDisable(true);
+        saveMessage.setText("Saving...");
+        background.run(() -> {
+            history.updateFinding(item.scan().projectId(), item.finding(), status, note);
+            return item;
+        }, saved -> {
+            drafts.remove(DecisionKey.of(saved));
+            onSaved.accept(saved);
+            if (shown == saved) {
+                updateSaveButton();
+                saveMessage.setText(hasChanges() ? "Unsaved changes" : "Saved");
+            }
+        }, failure -> {
+            updateSaveButton();
+            saveMessage.setText(ErrorText.describe(failure));
+        });
+    }
+
+    private void keepDraft() {
+        if (shown == null) {
+            return;
+        }
+        if (hasChanges()) {
+            drafts.put(DecisionKey.of(shown),
+                    new Draft(statusChoice.getValue().value(), noteField.getText()));
+        } else {
+            drafts.remove(DecisionKey.of(shown));
+        }
+    }
+
+    private boolean hasChanges() {
+        return statusChoice.getValue().value() != shown.finding().getStatus()
+                || !noteField.getText().strip().equals(shown.finding().getRemediationNote());
+    }
+
+    private void updateSaveButton() {
+        if (shown != null) {
+            saveButton.setDisable(!hasChanges());
+            saveMessage.setText(hasChanges() ? "Unsaved changes" : "");
+        }
+    }
+
+    private VBox createFactorRow(RiskFactor factor) {
+        Label name = new Label(factor.name());
+        name.setWrapText(true);
+        name.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        Label points = new Label(factor.points() + " / " + factor.maximum());
+        points.getStyleClass().add("factor-points");
+        points.setMinWidth(Region.USE_PREF_SIZE);
+        ProgressBar bar = new ProgressBar((double) factor.points() / factor.maximum());
+        bar.getStyleClass().add("factor-bar");
+        bar.setMaxWidth(Double.MAX_VALUE);
+        Label explanation = new Label(capitalise(factor.explanation()));
+        explanation.getStyleClass().add("muted");
+        explanation.setWrapText(true);
+        return new VBox(4, new HBox(8, name, points), bar, explanation);
+    }
+
+    private static String capitalise(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private static HBox createStepRow(int number, String step) {
+        Label numberLabel = new Label(number + ".");
+        numberLabel.getStyleClass().add("step-number");
+        numberLabel.setMinWidth(22);
+        Label text = new Label(step);
+        text.setWrapText(true);
+        return new HBox(numberLabel, text);
+    }
+
+    private static Choice<FindingStatus> choiceOf(FindingStatus status) {
+        return new Choice<>(status.displayName(), status);
+    }
+}

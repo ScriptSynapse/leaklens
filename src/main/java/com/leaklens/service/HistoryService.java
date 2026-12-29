@@ -1,6 +1,8 @@
 package com.leaklens.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,6 +15,7 @@ import com.leaklens.model.FindingStatus;
 import com.leaklens.model.SavedProject;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.ScanSummary;
+import com.leaklens.model.ScannedFinding;
 
 /**
  * Saves scans and reads them back.
@@ -60,6 +63,26 @@ public class HistoryService {
     /** Returns a scan's findings, highest risk first, with the user's latest decisions. */
     public List<Finding> findFindings(long scanId) throws DatabaseException {
         return database.inTransaction(daos -> daos.findings().findByScan(scanId));
+    }
+
+    /** Returns the newest scan of each project. */
+    public List<ScanSummary> findLatestScans() throws DatabaseException {
+        return database.inTransaction(daos -> daos.scans().findLatestOfEachProject());
+    }
+
+    /** Returns the findings of several scans, highest risk first. */
+    public List<ScannedFinding> findFindings(List<ScanSummary> scans) throws DatabaseException {
+        return database.inTransaction(daos -> {
+            List<ScannedFinding> findings = new ArrayList<>();
+            for (ScanSummary scan : scans) {
+                for (Finding finding : daos.findings().findByScan(scan.id())) {
+                    findings.add(new ScannedFinding(scan, finding));
+                }
+            }
+            findings.sort(Comparator.comparingInt(
+                    (ScannedFinding item) -> item.finding().getRiskScore()).reversed());
+            return findings;
+        });
     }
 
     /**

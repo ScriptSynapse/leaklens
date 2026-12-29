@@ -104,6 +104,18 @@ class HistoryServiceTest {
     }
 
     @Test
+    void findsOnlyTheNewestScanOfEachProject() throws Exception {
+        history.save(scan("shop", START.plusSeconds(60), finding("new.yml", 40, FINGERPRINT_A)));
+        history.save(scan("shop", START, finding("old.yml", 90, FINGERPRINT_A)));
+        history.save(scan("blog", START, finding("blog.yml", 70, FINGERPRINT_B)));
+
+        List<ScanSummary> latest = history.findLatestScans();
+
+        assertEquals(List.of("blog.yml", "new.yml"), history.findFindings(latest).stream()
+                .map(item -> item.finding().getRelativePath()).toList());
+    }
+
+    @Test
     void savesNothingIfOneFindingIsInvalid() throws Exception {
         ScanResult result = scan("shop", START, finding("a.yml", 50, FINGERPRINT_A),
                 finding("b.yml", 50, "not a fingerprint"));

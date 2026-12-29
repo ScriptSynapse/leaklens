@@ -52,6 +52,15 @@ public class ScanDao extends AbstractDao {
         return query(SELECT + NEWEST_FIRST + " LIMIT ?", this::map, limit);
     }
 
+    /** Returns the newest scan of each project. */
+    public List<ScanSummary> findLatestOfEachProject() throws SQLException {
+        return query(SELECT + """
+                WHERE scans.id = (SELECT newest.id FROM scans newest
+                                  WHERE newest.project_id = scans.project_id
+                                  ORDER BY newest.finished_at DESC, newest.id DESC LIMIT 1)
+                """ + NEWEST_FIRST, this::map);
+    }
+
     /** Also deletes the scan's findings, through foreign keys. */
     public boolean delete(long id) throws SQLException {
         return update("DELETE FROM scans WHERE id = ?", id) > 0;

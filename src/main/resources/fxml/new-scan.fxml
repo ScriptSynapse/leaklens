@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox>
+        <Label text="New scan" styleClass="screen-title"/>
+        <Label text="Files are only read on this computer. They are never uploaded, run or changed." styleClass="muted"/>
+    </VBox>
+    <VBox styleClass="panel" maxWidth="820">
+        <Label text="Project folder" labelFor="$folderField" styleClass="section-title"/>
+        <HBox spacing="8">
+            <TextField fx:id="folderField" promptText="Choose a folder or type its path" onAction="#startScan" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="browseButton" text="Browse..." onAction="#chooseFolder" minWidth="-Infinity"/>
+            <Button fx:id="startButton" text="Start scan" onAction="#startScan" styleClass="primary" minWidth="-Infinity"/>
+        </HBox>
+        <Label fx:id="message" styleClass="error-message" wrapText="true"/>
+    </VBox>
+    <StackPane maxWidth="820" alignment="TOP_LEFT">
+        <VBox fx:id="progressPanel" visible="false" styleClass="panel" maxHeight="-Infinity">
+            <Label fx:id="progressLabel"/>
+            <ProgressBar fx:id="progressBar" maxWidth="Infinity"/>
+            <Button fx:id="cancelButton" text="Cancel scan" onAction="#cancelScan"/>
+        </VBox>
+        <VBox fx:id="resultPanel" visible="false" styleClass="panel" maxHeight="-Infinity">
+            <Label fx:id="resultTitle" styleClass="section-title"/>
+            <Label fx:id="resultSummary"/>
+            <FlowPane fx:id="resultSeverities" hgap="28" vgap="8" styleClass="result-severities"/>
+            <Label fx:id="resultIgnored" styleClass="muted" wrapText="true"/>
+            <Label fx:id="resultSkipped" styleClass="muted" wrapText="true"/>
+            <Button fx:id="viewFindingsButton" text="View findings" onAction="#openFindings" styleClass="primary"/>
+        </VBox>
+    </StackPane>
+</VBox>

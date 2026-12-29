@@ -1,0 +1,184 @@
+package com.leaklens.controller;
+
+import java.io.File;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import com.leaklens.model.ScanResult;
+import com.leaklens.model.ScanSummary;
+import com.leaklens.model.Severity;
+import com.leaklens.model.SkipReason;
+import com.leaklens.service.ApplicationServices;
+import com.leaklens.util.Formats;
+
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
+
+/** Lets the user choose a folder, scan it and see a summary. */
+class NewScanController implements Screen {
+
+    private final ApplicationServices services;
+    private final Navigator navigator;
+    private ScanTask task;
+    private ScanSummary lastScan;
+
+    @FXML
+    private TextField folderField;
+    @FXML
+    private Button browseButton;
+    @FXML
+    private Button startButton;
+    @FXML
+    private Label message;
+    @FXML
+    private VBox progressPanel;
+    @FXML
+    private ProgressBar progressBar;
+    @FXML
+    private Label progressLabel;
+    @FXML
+    private Button cancelButton;
+    @FXML
+    private VBox resultPanel;
+    @FXML
+    private Label resultTitle;
+    @FXML
+    private Label resultSummary;
+    @FXML
+    private FlowPane resultSeverities;
+    @FXML
+    private Label resultIgnored;
+    @FXML
+    private Label resultSkipped;
+    @FXML
+    private Button viewFindingsButton;
+
+    NewScanController(ApplicationServices services, Navigator navigator) {
+        this.services = services;
+        this.navigator = navigator;
+    }
+
+    @FXML
+    private void initialize() {
+        Views.hideWhenEmpty(message);
+    }
+
+    /** The screen keeps its state, because a scan may still be running. */
+    @Override
+    public void refresh() {
+        folderField.requestFocus();
+    }
+
+    @FXML
+    private void chooseFolder() {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("Choose a project folder to scan");
+        File current = new File(folderField.getText().strip());
+        if (current.isDirectory()) {
+            chooser.setInitialDirectory(current);
+        }
+        File chosen = chooser.showDialog(folderField.getScene().getWindow());
+        if (chosen != null) {
+            folderField.setText(chosen.getPath());
+            message.setText("");
+        }
+    }
+
+    @FXML
+    private void startScan() {
+        if (task != null && task.isRunning()) {
+            return;
+        }
+        message.setText("");
+        resultPanel.setVisible(false);
+        showRunning(true);
+        cancelButton.setDisable(false);
+
+        task = new ScanTask(services, folderField.getText(), () -> cancelButton.setDisable(true));
+        progressBar.progressProperty().bind(task.progressProperty());
+        progressLabel.textProperty().bind(task.messageProperty());
+        task.setOnSucceeded(event -> {
+            showRunning(false);
+            showResult(task.getValue());
+        });
+        task.setOnCancelled(event -> {
+            showRunning(false);
+            message.setText("The scan was cancelled.");
+        });
+        task.setOnFailed(event -> {
+            showRunning(false);
+            message.setText(ErrorText.describe(task.getException()));
+        });
+        Thread thread = new Thread(task, "leaklens-scan");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    @FXML
+    private void cancelScan() {
+        task.cancel();
+    }
+
+    @FXML
+    private void openFindings() {
+        navigator.openFindings(lastScan);
+    }
+
+    void shutdown() {
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    private void showRunning(boolean running) {
+        progressPanel.setVisible(running);
+        folderField.setDisable(running);
+        browseButton.setDisable(running);
+        startButton.setDisable(running);
+    }
+
+    private void showResult(ScanTask.Outcome outcome) {
+        ScanResult result = outcome.result();
+        lastScan = outcome.saved();
+        int files = lastScan.filesScanned();
+        int total = lastScan.totalFindings();
+
+        resultTitle.setText(files == 0 ? "No supported files found"
+                : total == 0 ? "No potential credentials found"
+                : Formats.count(total, "potential credential") + " found");
+        resultSummary.setText(lastScan.projectName() + ": " + Formats.count(files, "file")
+                + " scanned in " + Formats.duration(lastScan.duration()));
+
+        resultSeverities.getChildren().clear();
+        for (Map.Entry<Severity, Integer> entry : lastScan.findingsBySeverity().entrySet()) {
+            Label count = new Label(Formats.number(entry.getValue()));
+            count.getStyleClass().add("chart-value");
+            HBox item = new HBox(8, SeverityStyle.createLabel(entry.getKey()), count);
+            resultSeverities.getChildren().add(item);
+        }
+        resultIgnored.setText(Formats.count(result.ignoredCandidates(), "harmless value")
+                + " dismissed, such as placeholders and references");
+        resultSkipped.setText(describeSkipped(result.discovery().countBySkipReason()));
+        viewFindingsButton.setDisable(total == 0);
+        resultPanel.setVisible(true);
+    }
+
+    /** Shows what was not scanned, so the user knows where a secret could still be hidden. */
+    private static String describeSkipped(Map<SkipReason, Integer> counts) {
+        if (counts.isEmpty()) {
+            return "Nothing was skipped";
+        }
+        return "Not scanned: " + counts.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey().displayName().toLowerCase() + " ("
+                        + Formats.number(entry.getValue()) + ")")
+                .collect(Collectors.joining(", "));
+    }
+}

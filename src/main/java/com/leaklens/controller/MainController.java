@@ -1,80 +1,147 @@
 package com.leaklens.controller;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import com.leaklens.database.DatabaseProbe;
+import com.leaklens.model.ScanSummary;
+import com.leaklens.model.Severity;
 import com.leaklens.model.SystemCheck;
+import com.leaklens.service.ApplicationServices;
 import com.leaklens.service.SystemCheckService;
 
-import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.Parent;
 import javafx.scene.control.Label;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Controls the initial window, which reports whether the environment is ready. */
-public class MainController {
+/** Controls the window: it starts the services and switches between screens. */
+public class MainController implements Navigator {
 
-    private final SystemCheckService checkService = new SystemCheckService(new DatabaseProbe());
+    private final Path dataFolder;
+    private final Background background = new Background();
+
+    private DashboardController dashboard;
+    private NewScanController newScan;
+    private FindingsController findings;
+    private HistoryController history;
 
     @FXML
-    private Label summaryLabel;
-
+    private VBox navigation;
     @FXML
-    private VBox checkList;
+    private ToggleGroup screens;
+    @FXML
+    private ToggleButton dashboardButton;
+    @FXML
+    private ToggleButton newScanButton;
+    @FXML
+    private ToggleButton findingsButton;
+    @FXML
+    private ToggleButton historyButton;
+    @FXML
+    private Label systemStatus;
+    @FXML
+    private StackPane content;
+    @FXML
+    private VBox startupPanel;
+    @FXML
+    private Label startupMessage;
+    @FXML
+    private VBox startupActions;
 
-    /** Called by JavaFX after the @FXML fields have been filled in. */
+    /** @param dataFolder folder that holds the database and the fingerprint key */
+    public MainController(Path dataFolder) {
+        this.dataFolder = dataFolder;
+    }
+
     @FXML
     private void initialize() {
-        // Loading SQLite touches the disk, so it runs off the UI thread to keep the window
-        // responsive. The success and failure handlers run back on the UI thread.
-        Task<List<SystemCheck>> task = new Task<>() {
-            @Override
-            protected List<SystemCheck> call() {
-                return checkService.runChecks();
+        // Selecting the current screen again would otherwise leave no button selected.
+        screens.selectedToggleProperty().addListener((observable, before, after) -> {
+            if (after == null) {
+                before.setSelected(true);
             }
-        };
-        task.setOnSucceeded(event -> showResults(task.getValue()));
-        task.setOnFailed(event -> showSummary("System checks could not be completed", false));
-
-        Thread worker = new Thread(task, "system-checks");
-        worker.setDaemon(true);
-        worker.start();
+        });
+        background.run(() -> new SystemCheckService(new DatabaseProbe()).runChecks(),
+                this::showSystemChecks, failure -> systemStatus.setText("System check failed"));
+        start();
     }
 
-    private void showResults(List<SystemCheck> checks) {
-        checkList.getChildren().setAll(checks.stream().map(this::createRow).toList());
-        long failed = checks.stream().filter(check -> !check.passed()).count();
-        showSummary(failed == 0 ? "All components ready" : failed + " component(s) unavailable",
-                failed == 0);
+    /** Opens the database. Also used by the Try again button if that fails. */
+    @FXML
+    private void start() {
+        startupMessage.setText("Opening LEAKLENS...");
+        startupActions.setVisible(false);
+        background.run(() -> ApplicationServices.open(dataFolder), this::createScreens, failure -> {
+            startupMessage.setText(ErrorText.describe(failure));
+            startupActions.setVisible(true);
+        });
     }
 
-    private void showSummary(String text, boolean passed) {
-        summaryLabel.setText(text);
-        summaryLabel.getStyleClass().add(statusStyle(passed));
+    private void createScreens(ApplicationServices services) {
+        dashboard = new DashboardController(services.history(), background, this);
+        newScan = new NewScanController(services, this);
+        findings = new FindingsController(services.history(), background);
+        history = new HistoryController(services.history(), background, this);
+        addScreen("dashboard", dashboard, dashboardButton);
+        addScreen("new-scan", newScan, newScanButton);
+        addScreen("findings", findings, findingsButton);
+        addScreen("history", history, historyButton);
+        content.getChildren().remove(startupPanel);
+        navigation.setDisable(false);
+        dashboardButton.fire();
     }
 
-    private HBox createRow(SystemCheck check) {
-        Label name = new Label(check.name());
-        name.getStyleClass().add("check-name");
-
-        Label detail = new Label(check.detail());
-        detail.getStyleClass().add("check-detail");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        Label status = new Label(check.passed() ? "Ready" : "Failed");
-        status.getStyleClass().add(statusStyle(check.passed()));
-
-        HBox row = new HBox(name, detail, spacer, status);
-        row.getStyleClass().add("check-row");
-        return row;
+    /** Screens stay loaded, so a running scan or an unsaved note survives switching away. */
+    private void addScreen(String name, Screen controller, ToggleButton button) {
+        Parent view = Views.load(name, controller);
+        view.visibleProperty().bind(button.selectedProperty());
+        view.managedProperty().bind(button.selectedProperty());
+        content.getChildren().add(view);
+        button.setOnAction(event -> controller.refresh());
     }
 
-    private static String statusStyle(boolean passed) {
-        return passed ? "status-ok" : "status-failed";
+    @Override
+    public void openNewScan() {
+        newScanButton.fire();
+    }
+
+    @Override
+    public void openHistory() {
+        historyButton.fire();
+    }
+
+    @Override
+    public void openFindings(ScanSummary scan) {
+        findings.selectScan(scan);
+        findingsButton.fire();
+    }
+
+    @Override
+    public void openFindingsNeedingAction(Severity severity) {
+        findings.selectNeedingAction(severity);
+        findingsButton.fire();
+    }
+
+    /** Stops a running scan and waits briefly for unfinished saving. */
+    public void shutdown() {
+        if (newScan != null) {
+            newScan.shutdown();
+        }
+        background.shutdown();
+    }
+
+    private void showSystemChecks(List<SystemCheck> checks) {
+        boolean ready = checks.stream().allMatch(SystemCheck::passed);
+        systemStatus.setText(ready ? "All components ready" : "A component is unavailable");
+        systemStatus.getStyleClass().add(ready ? "status-ok" : "status-failed");
+        systemStatus.setTooltip(new Tooltip(checks.stream()
+                .map(check -> check.name() + ": " + check.detail())
+                .collect(Collectors.joining("\n"))));
     }
 }

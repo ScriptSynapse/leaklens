@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" minWidth="280" prefWidth="380" styleClass="details">
+    <VBox fx:id="emptyPanel" styleClass="centre-panel">
+        <Label text="Select a finding to see why it was reported and what to do about it." styleClass="muted" wrapText="true" textAlignment="CENTER"/>
+    </VBox>
+    <ScrollPane fx:id="detailsPanel" fitToWidth="true" hbarPolicy="NEVER">
+        <VBox styleClass="details-content">
+            <HBox spacing="12">
+                <VBox spacing="2" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label fx:id="typeLabel" styleClass="section-title" wrapText="true"/>
+                    <Label fx:id="locationLabel" wrapText="true"/>
+                    <Label fx:id="scanLabel" styleClass="muted" wrapText="true"/>
+                </VBox>
+                <VBox alignment="TOP_RIGHT" minWidth="-Infinity">
+                    <Label fx:id="scoreLabel" styleClass="stat-value"/>
+                    <HBox fx:id="severityBox" alignment="CENTER_RIGHT"/>
+                </VBox>
+            </HBox>
+            <Label text="The detected value is never stored, so open the file to see it." styleClass="muted" wrapText="true"/>
+            <VBox styleClass="details-section">
+                <Label text="Your decision" styleClass="details-heading"/>
+                <ComboBox fx:id="statusChoice" accessibleText="Status of this finding" maxWidth="Infinity"/>
+                <TextArea fx:id="noteField" promptText="Add a note. Do not paste credentials here." wrapText="true" prefRowCount="3" minHeight="76"/>
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Button fx:id="saveButton" text="Save" onAction="#save" styleClass="primary" minWidth="-Infinity"/>
+                    <Label fx:id="saveMessage" styleClass="muted" wrapText="true"/>
+                </HBox>
+            </VBox>
+            <VBox styleClass="details-section">
+                <Label text="Recommended steps" styleClass="details-heading"/>
+                <VBox fx:id="stepList" spacing="8"/>
+            </VBox>
+            <VBox styleClass="details-section">
+                <Label text="How the score was calculated" styleClass="details-heading"/>
+                <VBox fx:id="factorList" spacing="14"/>
+                <Label text="This is an estimate. LEAKLENS does not test whether a credential works." styleClass="muted" wrapText="true"/>
+            </VBox>
+            <Region minHeight="4"/>
+        </VBox>
+    </ScrollPane>
+</StackPane>

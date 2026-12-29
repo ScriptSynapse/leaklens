@@ -25,12 +25,6 @@ public class FingerprintKeyStore {
         this.keyFile = keyFile;
     }
 
-    /** The key file used by the application. */
-    public static FingerprintKeyStore inUserHome() {
-        return new FingerprintKeyStore(
-                Path.of(System.getProperty("user.home"), ".leaklens", "fingerprint.key"));
-    }
-
     /** Returns the saved key, creating one the first time. */
     public byte[] loadOrCreate() throws FingerprintKeyException {
         try {

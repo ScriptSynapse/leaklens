@@ -30,11 +30,6 @@ public class Database {
         this.file = file;
     }
 
-    /** Opens the database used by the application, creating it the first time. */
-    public static Database openInUserHome() throws DatabaseException {
-        return open(Path.of(System.getProperty("user.home"), ".leaklens", "leaklens.db"));
-    }
-
     /** Opens a database file, creating it and its tables if necessary. */
     public static Database open(Path file) throws DatabaseException {
         Database database = new Database(file.toAbsolutePath());

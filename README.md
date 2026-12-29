@@ -4,7 +4,7 @@
 
 A Java-based credential exposure detection and risk intelligence platform that scans local codebases for leaked secrets, analyses contextual risk, tracks exposure history, and provides actionable remediation guidance.
 
-> **Status: in development.** Phases 1 to 4 are in place. The scanning engine and the scan history database work and are tested, but they are not connected to the window yet.
+> **Status: in development.** Phases 1 to 5 are in place: you can scan a folder, review the findings, record decisions and browse earlier scans. Scan comparison, exported reports and settings are not built yet.
 
 ## Technology
 
@@ -31,6 +31,17 @@ mvn javafx:run
 ```
 
 In VS Code, open the project folder and start the **Run LEAKLENS** configuration with `F5`.
+
+## Screens
+
+| Screen | Purpose |
+|---|---|
+| Dashboard | The latest scan of every project: totals, open risks by severity, the trend of the last scanned project, and recent scans |
+| New Scan | Choose a folder, follow or cancel the scan, and see what was found and what was skipped |
+| Findings | Filter and search findings, see why each one was reported and how to fix it, and save a status and note |
+| Scan History | Open or delete the latest 200 scans |
+
+The dashboard counts a finding as "to fix" while its status is Open or Under Review.
 
 ## Test
 
@@ -136,7 +147,7 @@ Packages for later phases currently contain only a description of their purpose.
 - [x] Phase 2: Java foundation
 - [x] Phase 3: Detection engine
 - [x] Phase 4: Database
-- [ ] Phase 5: JavaFX interface
+- [x] Phase 5: JavaFX interface
 - [ ] Phase 6: Advanced functionality
 - [ ] Phase 7: Testing and polish
 - [ ] Phase 8: Final delivery
