@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.leaklens.controller.MainController" styleClass="app-root">
+    <top>
+        <VBox styleClass="app-header">
+            <Label text="LEAKLENS" styleClass="app-title"/>
+            <Label text="Credential Exposure Detection &amp; Risk Intelligence Platform" styleClass="app-subtitle"/>
+        </VBox>
+    </top>
+    <center>
+        <VBox styleClass="content">
+            <Label text="System status" styleClass="section-title"/>
+            <Label fx:id="summaryLabel" text="Checking components..."/>
+            <VBox fx:id="checkList" styleClass="check-list"/>
+        </VBox>
+    </center>
+    <bottom>
+        <VBox styleClass="app-footer">
+            <Label text="Find the secrets. Understand the exposure. Prioritise the risk. Prevent the next leak." styleClass="app-tagline"/>
+        </VBox>
+    </bottom>
+</BorderPane>
