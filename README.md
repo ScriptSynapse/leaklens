@@ -4,7 +4,7 @@
 
 A Java-based credential exposure detection and risk intelligence platform that scans local codebases for leaked secrets, analyses contextual risk, tracks exposure history, and provides actionable remediation guidance.
 
-> **Status: in development.** Phases 1 to 3 are in place. The scanning engine finds, scores and fingerprints potential credentials and is tested, but it is not connected to the window yet.
+> **Status: in development.** Phases 1 to 4 are in place. The scanning engine and the scan history database work and are tested, but they are not connected to the window yet.
 
 ## Technology
 
@@ -86,6 +86,26 @@ Detected values exist only briefly in memory. Findings keep an HMAC-SHA256 finge
 - Values built from several joined strings are not reassembled, except private keys.
 - Algorithm names that look random can still be reported, normally as Low.
 
+## Scan history
+
+Completed scans are saved in a SQLite database in the `.leaklens` folder of the user's home folder. Nothing is written inside scanned projects.
+
+| Table | Contents |
+|---|---|
+| `projects` | Scanned folders, each stored once |
+| `scans` | When each scan ran and how much it covered |
+| `findings` | What each scan found: type, file, line, score and fingerprint |
+| `risk_factors` | The factors that explain each score |
+| `remediations` | The user's status and note for a finding |
+| `audit_logs` | Saved scans, changed findings and deletions |
+
+- A scan is saved completely or not at all.
+- A status or note belongs to the same secret in the same file, so it still applies in later scans of that project.
+- Detected values are never stored. The database also rejects any fingerprint that is not 64 hexadecimal characters.
+- Notes are stored as typed, so do not paste credentials into them.
+
+The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql).
+
 ## Project structure
 
 ```text
@@ -115,7 +135,7 @@ Packages for later phases currently contain only a description of their purpose.
 - [x] Phase 1: Environment setup
 - [x] Phase 2: Java foundation
 - [x] Phase 3: Detection engine
-- [ ] Phase 4: Database
+- [x] Phase 4: Database
 - [ ] Phase 5: JavaFX interface
 - [ ] Phase 6: Advanced functionality
 - [ ] Phase 7: Testing and polish

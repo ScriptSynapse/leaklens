@@ -1,0 +1,120 @@
+package com.leaklens.service;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import com.leaklens.database.Database;
+import com.leaklens.exception.DatabaseException;
+import com.leaklens.model.AuditAction;
+import com.leaklens.model.AuditEntry;
+import com.leaklens.model.Finding;
+import com.leaklens.model.FindingStatus;
+import com.leaklens.model.SavedProject;
+import com.leaklens.model.ScanResult;
+import com.leaklens.model.ScanSummary;
+
+/**
+ * Saves scans and reads them back.
+ *
+ * <p>Every change and its audit log entry are saved in the same transaction, so the log can
+ * never disagree with the data.
+ */
+public class HistoryService {
+
+    private final Database database;
+
+    public HistoryService(Database database) {
+        this.database = database;
+    }
+
+    /** Saves a completed scan with all of its findings. */
+    public ScanSummary save(ScanResult result) throws DatabaseException {
+        return database.inTransaction(daos -> {
+            Instant now = Instant.now();
+            long projectId = daos.projects().findOrCreate(result.project(), now).id();
+            long scanId = daos.scans().insert(projectId, result);
+            daos.findings().insertAll(scanId, result.findings());
+            ScanSummary summary = daos.scans().findById(scanId).orElseThrow();
+            daos.auditLogs().insert(projectId, AuditAction.SCAN_SAVED, summary.projectName() + ": "
+                    + summary.filesScanned() + " files scanned, " + summary.totalFindings()
+                    + " findings", now);
+            return summary;
+        });
+    }
+
+    public List<SavedProject> findProjects() throws DatabaseException {
+        return database.inTransaction(daos -> daos.projects().findAll());
+    }
+
+    /** Returns every scan of one project, newest first. */
+    public List<ScanSummary> findScans(long projectId) throws DatabaseException {
+        return database.inTransaction(daos -> daos.scans().findByProject(projectId));
+    }
+
+    /** Returns the latest scans of all projects, newest first. */
+    public List<ScanSummary> findRecentScans(int limit) throws DatabaseException {
+        return database.inTransaction(daos -> daos.scans().findRecent(limit));
+    }
+
+    /** Returns a scan's findings, highest risk first, with the user's latest decisions. */
+    public List<Finding> findFindings(long scanId) throws DatabaseException {
+        return database.inTransaction(daos -> daos.findings().findByScan(scanId));
+    }
+
+    /**
+     * Saves the user's decision about a finding, then updates the given object to match. It
+     * applies to the same secret in the same file in every scan of the project.
+     */
+    public void updateFinding(long projectId, Finding finding, FindingStatus status, String note)
+            throws DatabaseException {
+        String cleanNote = note.strip();
+        database.inTransaction(daos -> {
+            Instant now = Instant.now();
+            daos.remediations().save(projectId, finding, status, cleanNote, now);
+            // The note itself is left out of the log, because it is free text.
+            daos.auditLogs().insert(projectId, AuditAction.FINDING_UPDATED,
+                    finding.getType().displayName() + " in " + finding.getRelativePath()
+                            + " set to " + status.displayName(), now);
+            return null;
+        });
+        finding.setStatus(status);
+        finding.setRemediationNote(cleanNote);
+    }
+
+    /** Deletes a scan and its findings. Returns false if it no longer exists. */
+    public boolean deleteScan(long scanId) throws DatabaseException {
+        return database.inTransaction(daos -> {
+            Optional<ScanSummary> scan = daos.scans().findById(scanId);
+            if (scan.isEmpty()) {
+                return false;
+            }
+            daos.scans().delete(scanId);
+            daos.auditLogs().insert(scan.get().projectId(), AuditAction.SCAN_DELETED,
+                    scan.get().projectName() + ": scan from " + scan.get().finishedAt(), Instant.now());
+            return true;
+        });
+    }
+
+    /**
+     * Deletes a project's history from LEAKLENS, but never the project's own files. Returns
+     * false if it no longer exists.
+     */
+    public boolean deleteProject(long projectId) throws DatabaseException {
+        return database.inTransaction(daos -> {
+            Optional<SavedProject> project = daos.projects().findById(projectId);
+            if (project.isEmpty()) {
+                return false;
+            }
+            daos.projects().delete(projectId);
+            daos.auditLogs().insert(null, AuditAction.PROJECT_DELETED,
+                    project.get().project().name(), Instant.now());
+            return true;
+        });
+    }
+
+    /** Returns the latest audit log entries, newest first. */
+    public List<AuditEntry> findAuditLog(int limit) throws DatabaseException {
+        return database.inTransaction(daos -> daos.auditLogs().findRecent(limit));
+    }
+}

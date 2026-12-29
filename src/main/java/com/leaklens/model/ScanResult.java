@@ -1,5 +1,6 @@
 package com.leaklens.model;
 
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -8,12 +9,14 @@ import java.util.Map;
  * Outcome of one scan.
  *
  * @param project           project that was scanned
+ * @param startedAt         when the scan began
+ * @param finishedAt        when the scan ended
  * @param discovery         files scanned, and everything that was skipped
  * @param findings          potential exposures, highest risk first
  * @param ignoredCandidates matches dismissed as placeholders, references or ordinary text
  */
-public record ScanResult(Project project, DiscoveryResult discovery, List<Finding> findings,
-        int ignoredCandidates) {
+public record ScanResult(Project project, Instant startedAt, Instant finishedAt,
+        DiscoveryResult discovery, List<Finding> findings, int ignoredCandidates) {
 
     public ScanResult {
         findings = List.copyOf(findings);

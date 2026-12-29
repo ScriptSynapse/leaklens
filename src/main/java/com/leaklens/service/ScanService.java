@@ -3,6 +3,7 @@ package com.leaklens.service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -61,14 +62,15 @@ public class ScanService {
     /** Scans a folder. Interrupting the current thread cancels the scan. */
     public ScanResult scan(Path directory, ScanListener listener)
             throws InvalidDirectoryException, ScanCancelledException, ScanFailedException {
+        Instant startedAt = Instant.now();
         DiscoveryResult discovery = discoveryEngine.discover(directory,
                 (filesExamined, path) -> listener.onDiscovery(filesExamined));
         List<FileAnalysis> analyses = analyseAll(discovery.files(), listener);
 
         Path root = discovery.rootDirectory();
-        return new ScanResult(Project.fromDirectory(root),
-                withUnreadableFiles(discovery, analyses),
-                createFindings(analyses, Files.exists(root.resolve(".git"))),
+        List<Finding> findings = createFindings(analyses, Files.exists(root.resolve(".git")));
+        return new ScanResult(Project.fromDirectory(root), startedAt, Instant.now(),
+                withUnreadableFiles(discovery, analyses), findings,
                 analyses.stream().mapToInt(FileAnalysis::ignored).sum());
     }
 
