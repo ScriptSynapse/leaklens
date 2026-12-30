@@ -55,11 +55,15 @@ final class Json {
         text.append(lineBreak).append(brackets.charAt(1));
     }
 
-    /** Characters that control a terminal or hide text are written as codes. */
+    /**
+     * Characters that control a terminal or hide text are written as codes. So is the second of
+     * two "#", because a report can be printed to a log, see {@link BuildLog}.
+     */
     private static void writeText(StringBuilder text, String string) {
         text.append('"');
         string.codePoints().forEach(character -> {
             switch (character) {
+                case '#' -> text.append(text.charAt(text.length() - 1) == '#' ? "\\u0023" : "#");
                 case '"' -> text.append("\\\"");
                 case '\\' -> text.append("\\\\");
                 case '\n' -> text.append("\\n");

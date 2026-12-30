@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -15,6 +16,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,6 +28,7 @@ import com.leaklens.SyntheticRepository;
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.analysis.FindingLimit;
 import com.leaklens.config.AppInfo;
+import com.leaklens.output.BuildLog;
 import com.leaklens.project.CleanFileStore;
 
 class CommandLineTest {
@@ -430,6 +434,95 @@ class CommandLineTest {
         return new CommandLine(results, StandardCharsets.UTF_8,
                 new PrintStream(messages, true, StandardCharsets.UTF_8), terminal,
                 Optional.of(new CleanFileStore(store))).run(arguments);
+    }
+
+    @Test
+    void neverPrintsACommandForABuildSystem() throws Exception {
+        write("##vso[task.setvariable variable=x]a.yml", "password: sunflower");
+        write("###[debug]b.yml", "password: sunflower");
+        write("##[large].json", "x".repeat(1_100_000));
+        if (File.separatorChar == '/') { // Windows has no such names.
+            write("::add-mask::x/c.yml", "password: sunflower");
+        }
+        for (String format : List.of("text", "json", "sarif")) {
+            scan("--format", format, "--max-file-size", "1");
+            assertTrue(results().contains("task.setvariable"), "the file is listed");
+            assertFalse(results().contains("##"), results());
+            assertTrue(results().lines().noneMatch(line -> line.strip().startsWith("::")));
+        }
+        scan("--unknown##vso[x]");
+        assertTrue(messages().contains("# #vso[x]"));
+        assertEquals("# # #a\n : :b: ::c", BuildLog.disarm("###a\n ::b: ::c"));
+    }
+
+    /** Looks for credentials in everything that every command prints, saves or leaves behind. */
+    @Test
+    void leavesNoTraceOfACredential() throws Exception {
+        List<String> secrets = List.of(SyntheticSecrets.PASSWORD, SyntheticSecrets.AWS_ACCESS_KEY,
+                SyntheticSecrets.GITHUB_TOKEN, SyntheticSecrets.STRIPE_KEY, SyntheticSecrets.jwt());
+        StringBuilder content = new StringBuilder("password: " + secrets.getFirst() + "\n");
+        for (int i = 1; i < secrets.size(); i++) {
+            content.append("token").append(i).append(": ").append(secrets.get(i)).append('\n');
+        }
+        SyntheticRepository.git(project, "init", "-q");
+        write("app.yml", content.toString());
+        // No rule recognises these, but they are credentials too.
+        for (int i = 0; i < secrets.size(); i++) {
+            write("missed" + i + ".yml", "label: \"" + secrets.getFirst() + "\"\n");
+        }
+        SyntheticRepository.git(project, "add", ".");
+        Path reports = Files.createDirectory(store.resolve("reports"));
+        Set<Path> before = temporaryFiles();
+        StringBuilder traces = new StringBuilder();
+        for (String options : List.of("", "--staged", "--incremental", "--incremental --no-config")) {
+            for (String format : List.of("text", "json", "sarif")) {
+                List<String> arguments = new ArrayList<>(List.of("--format", format));
+                arguments.addAll(options.isEmpty() ? List.of() : List.of(options.split(" ")));
+                assertEquals(ExitCode.FINDINGS, scan(arguments.toArray(String[]::new)), messages());
+                traces.append(results()).append(messages());
+                arguments.addAll(List.of("--output", reports.resolve("r." + format).toString()));
+                scan(arguments.toArray(String[]::new));
+                traces.append(results()).append(messages());
+            }
+        }
+        assertEquals(ExitCode.PASSED, run(List.of("baseline", project.toString())));
+        traces.append(results()).append(messages())
+                .append(Files.readString(project.resolve(".leaklens-baseline.json")));
+        for (String wrong : List.of("version: " + secrets.getFirst(), content.toString(),
+                "version: 1\nrules: [" + secrets.get(2) + "]", "version: 1\nbaseline: x"
+                        + secrets.get(2) + ".json")) {
+            write(".leaklens.yml", wrong);
+            for (List<String> command : List.of(List.of("config", "validate"), List.of("scan"))) {
+                List<String> arguments = new ArrayList<>(command);
+                arguments.add(project.toString());
+                run(arguments);
+                traces.append(results()).append(messages());
+            }
+        }
+        List<Path> left = new ArrayList<>(filesIn(store));
+        assertEquals(4, left.size(), "three reports and the file for incremental scans");
+        for (Path file : temporaryFiles()) {
+            if (!before.contains(file) && Files.exists(file)) {
+                left.addAll(filesIn(file));
+            }
+        }
+        for (Path file : left) {
+            traces.append(Files.readString(file, StandardCharsets.ISO_8859_1));
+        }
+
+        assertTrue(traces.indexOf("app.yml") >= 0, "the search itself works");
+        for (String secret : secrets) {
+            for (String form : SyntheticSecrets.formsOf(secret)) {
+                assertFalse(traces.indexOf(form) >= 0, "a credential left a trace");
+            }
+        }
+    }
+
+    private static Set<Path> temporaryFiles() throws IOException {
+        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+            return files.filter(file -> file.getFileName().toString().startsWith("leaklens"))
+                    .collect(Collectors.toSet());
+        }
     }
 
     private static List<Path> filesIn(Path folder) throws IOException {

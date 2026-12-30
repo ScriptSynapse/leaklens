@@ -50,7 +50,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "Full path of the folder `leaklens-cli`. If it is empty, LEAKLENS is looked for in `PATH`. A project cannot change this setting."
+          "markdownDescription": "Full path of the folder `leaklens-cli`, or of the folder in which LEAKLENS is installed. If it is empty, LEAKLENS is looked for in `PATH`. A project cannot change this setting."
         }
       }
     }
@@ -67,5 +67,8 @@
     "@vscode/test-electron": "3.0.0",
     "@vscode/vsce": "4.1.1",
     "typescript": "7.1.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
   }
 }

@@ -21,6 +21,7 @@ import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.git.GitText;
 import com.leaklens.model.Severity;
 import com.leaklens.output.BaselineUpdate;
+import com.leaklens.output.BuildLog;
 import com.leaklens.output.OutputFormat;
 import com.leaklens.project.Baseline;
 import com.leaklens.project.CheckReport;
@@ -204,7 +205,7 @@ final class CommandLine {
             return ExitCode.INCOMPLETE;
         }
         BaselineUpdate update = result.get();
-        print(GitText.clean(update.name()) + " now has "
+        print(BuildLog.disarm(GitText.clean(update.name()) + " now has "
                 + Formats.count(update.findings(), "finding") + ". Added: " + update.added()
                 + ", removed: " + update.removed() + ".\n"
                 + "They are still exposed. Replace these credentials as soon as you can.\n"
@@ -212,7 +213,7 @@ final class CommandLine {
                         + update.leftOut() + ".\n")
                 + (config.baseline().isPresent() ? "" : "To use it, add this line to "
                         + ProjectConfig.FILE + ":\nbaseline: " + update.name() + "\n"
-                        + (config.present() ? "" : "The file also needs the line:\nversion: 1\n")),
+                        + (config.present() ? "" : "The file also needs the line:\nversion: 1\n"))),
                 charset);
         return ExitCode.PASSED;
     }
@@ -286,9 +287,9 @@ final class CommandLine {
     /** File names and arguments can contain codes that control a terminal. */
     private void message(String... lines) {
         progress.clear();
-        messages.println("leaklens: " + GitText.clean(lines[0]));
+        messages.println(BuildLog.disarm("leaklens: " + GitText.clean(lines[0])));
         for (int i = 1; i < lines.length; i++) {
-            messages.println(lines[i]);
+            messages.println(BuildLog.disarm(lines[i]));
         }
     }
 }

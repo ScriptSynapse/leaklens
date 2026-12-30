@@ -37,7 +37,7 @@ final class TextOutput {
         writeSummary();
         writeCoverage(report.coverage());
         writeConfiguration(report.config());
-        return text.toString();
+        return BuildLog.disarm(text.toString());
     }
 
     private void writeFinding(Finding finding) {

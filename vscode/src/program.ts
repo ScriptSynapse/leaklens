@@ -5,7 +5,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 export interface Program {
-    readonly java: string;
+    readonly file: string;
+    /** Arguments that come before those of the command line. */
+    readonly args: readonly string[];
     readonly folder: string;
 }
 
@@ -20,10 +22,11 @@ const MAXIMUM_ERRORS = 64 * 1024;
 const JAR = /^leaklens-.*\.jar$/;
 
 /**
- * Looks for the command line and for Java. A project must not be able to supply either of them,
+ * Looks for the command line. The installed one brings its own Java, and the folder "leaklens-cli"
+ * needs one. A project must not be able to supply any of it,
  * so relative folders and everything inside the workspace are refused.
  *
- * @param setting   the folder "leaklens-cli", or empty to look for it in PATH
+ * @param setting   folder of the command line, or empty to look for it in PATH
  * @param workspace folders that are open
  * @throws Error with a message for the user
  */
@@ -39,11 +42,19 @@ export function findProgram(setting: string, environment: NodeJS.ProcessEnv,
     if (setting && !path.isAbsolute(setting)) {
         throw new Error('The setting "leaklens.folder" has to be a full path.');
     }
-    const folder = (setting ? [setting] : folders).find(item => hasJar(item) && trusted(item));
+    const places = setting ? [setting] : folders;
+    const folder = places.find(item => (hasJar(item) || installed(item)) && trusted(item));
     if (!folder) {
         throw new Error(setting
             ? 'The setting "leaklens.folder" is not the folder of the LEAKLENS command line, or it is inside the project.'
             : 'The LEAKLENS command line was not found. Choose its folder in the setting "leaklens.folder".');
+    }
+    const program = installed(folder);
+    if (program && !hasJar(folder)) {
+        if (!trusted(program)) {
+            throw new Error('The LEAKLENS command line is inside the project.');
+        }
+        return { file: program, args: [], folder: path.dirname(program) };
     }
     const file = process.platform === 'win32' ? 'java.exe' : 'java';
     const home = environment.JAVA_HOME;
@@ -52,17 +63,21 @@ export function findProgram(setting: string, environment: NodeJS.ProcessEnv,
     if (!java) {
         throw new Error('Java was not found. Install Java 21, or set JAVA_HOME to its folder.');
     }
-    return { java, folder };
+    return {
+        file: java,
+        args: ['-XX:+SuppressFatalErrorMessage', '-cp', path.join(folder, 'lib', '*'),
+            'com.leaklens.cli.LeakLensCli'],
+        folder
+    };
 }
 
 /**
- * Starts Java directly. The script leaklens.cmd would need a command shell, which gives some
+ * Starts the program directly. The script leaklens.cmd would need a command shell, which gives some
  * characters in the name of a folder a meaning.
  */
 export function run(program: Program, args: readonly string[], signal: AbortSignal): Promise<Result> {
     return new Promise((resolve, reject) => {
-        const child = spawn(program.java, ['-XX:+SuppressFatalErrorMessage',
-            '-cp', path.join(program.folder, 'lib', '*'), 'com.leaklens.cli.LeakLensCli', ...args],
+        const child = spawn(program.file, [...program.args, ...args],
             { cwd: program.folder, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
         const output: Buffer[] = [];
         const errors: Buffer[] = [];
@@ -89,7 +104,7 @@ export function run(program: Program, args: readonly string[], signal: AbortSign
         });
         child.on('error', () => {
             signal.removeEventListener('abort', stop);
-            reject(new Error('Java could not be started.'));
+            reject(new Error('The LEAKLENS command line could not be started.'));
         });
         child.on('close', code => {
             signal.removeEventListener('abort', stop);
@@ -105,6 +120,12 @@ export function run(program: Program, args: readonly string[], signal: AbortSign
             }
         });
     });
+}
+
+/** The installer puts the program beside the folder "cli", which is the one in PATH. */
+function installed(folder: string): string | undefined {
+    return [folder, path.dirname(folder)].map(item => path.join(item, 'leaklens-cli.exe'))
+        .find(isFile);
 }
 
 function hasJar(folder: string): boolean {

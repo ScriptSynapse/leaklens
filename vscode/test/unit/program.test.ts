@@ -25,12 +25,25 @@ write('project', 'lib', 'leaklens-1.jar');
 write('project', javaName);
 
 test('finds the command line and Java', () => {
-    const expected = { java, folder: cli };
+    const expected = {
+        file: java, folder: cli, args: ['-XX:+SuppressFatalErrorMessage', '-cp',
+            path.join(cli, 'lib', '*'), 'com.leaklens.cli.LeakLensCli']
+    };
     assert.deepEqual(findProgram(cli, { JAVA_HOME: path.join(root, 'java') }, [project]), expected);
     assert.deepEqual(findProgram('', { Path: [cli, path.dirname(java)].join(path.delimiter) }, [project]),
         expected);
     assert.throws(() => findProgram('', { PATH: '' }, []), /was not found/);
     assert.throws(() => findProgram(cli, { PATH: '' }, []), /Java was not found/);
+});
+
+test('finds the installed program, which needs no Java', () => {
+    const file = write('installed', 'leaklens-cli.exe');
+    const folder = path.dirname(file);
+    fs.mkdirSync(path.join(folder, 'cli'));
+    const expected = { file, args: [], folder };
+    assert.deepEqual(findProgram(folder, { PATH: '' }, [project]), expected);
+    assert.deepEqual(findProgram('', { PATH: path.join(folder, 'cli') }, [project]), expected);
+    assert.throws(() => findProgram('', { PATH: path.join(folder, 'cli') }, [folder]), /was not found/);
 });
 
 test('never starts anything from the project', () => {
