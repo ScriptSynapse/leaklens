@@ -100,6 +100,7 @@ class MainViewTest {
         scan(project.toString());
 
         assertEquals("2 potential credentials found", text(NEW_SCAN, "#resultTitle"));
+        assertEquals("Scanned file types: env (1), java (1)", text(NEW_SCAN, "#resultTypes"));
         assertEquals("Not scanned: unsupported file type (1)", text(NEW_SCAN, "#resultSkipped"));
 
         click(NEW_SCAN, "#viewFindingsButton");

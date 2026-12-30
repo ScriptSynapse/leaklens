@@ -34,6 +34,7 @@
             <Label fx:id="resultSummary"/>
             <FlowPane fx:id="resultSeverities" hgap="28" vgap="8" styleClass="result-severities"/>
             <Label fx:id="resultChanges" wrapText="true"/>
+            <Label fx:id="resultTypes" styleClass="muted" wrapText="true"/>
             <Label fx:id="resultIgnored" styleClass="muted" wrapText="true"/>
             <Label fx:id="resultSkipped" styleClass="muted" wrapText="true"/>
             <HBox spacing="8">

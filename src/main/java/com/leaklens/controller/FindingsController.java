@@ -141,7 +141,8 @@ class FindingsController implements Screen {
         TableColumn<ScannedFinding, String> project =
                 TableColumns.text("Project", 95, item -> item.scan().projectName());
         // In a narrow window the details panel still names the project.
-        project.visibleProperty().bind(table.widthProperty().greaterThan(600));
+        project.setMinWidth(98);
+        project.visibleProperty().bind(table.widthProperty().greaterThan(650));
         table.getColumns().add(project);
         table.getColumns().add(TableColumns.status(ScannedFinding::finding));
 

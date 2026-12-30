@@ -1,0 +1,394 @@
+# LEAKLENS technical documentation
+
+This document explains how LEAKLENS 1.0.0 is built and why. To install and use it, start with the [README](../README.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
+
+1. [Overview](#1-overview)
+2. [Architecture](#2-architecture)
+3. [How a scan works](#3-how-a-scan-works)
+4. [Detection](#4-detection)
+5. [Context and risk](#5-context-and-risk)
+6. [Database](#6-database)
+7. [History and remediation](#7-history-and-remediation)
+8. [Reports](#8-reports)
+9. [User interface and threads](#9-user-interface-and-threads)
+10. [Error handling](#10-error-handling)
+11. [Security](#11-security)
+12. [Java concepts](#12-java-concepts)
+13. [Testing](#13-testing)
+14. [Design decisions](#14-design-decisions)
+15. [Limits](#15-limits)
+
+## 1. Overview
+
+Developers often leave passwords, API keys and private keys in source code and configuration files. LEAKLENS scans a folder that the user selects, reports likely credentials, explains how risky each one is, and follows them until they are dealt with.
+
+Searching for secrets is not a new idea. LEAKLENS combines it with context analysis, scores that can be explained, history across scans, and remediation, in one application that works entirely on the user's computer.
+
+## 2. Architecture
+
+The application has layers. Each layer only uses the layers below it, so the detection code, for example, knows nothing about the database or the window.
+
+```mermaid
+flowchart TD
+    UI["controller + FXML + CSS<br/>JavaFX screens"] --> S["service<br/>coordinates the work"]
+    S --> R["reports<br/>PDF and CSV"]
+    S --> DB["database<br/>JDBC and SQLite"]
+    S --> A["analysis<br/>context, risk, fingerprints, comparison"]
+    S --> C["config<br/>settings"]
+    A --> D["detection<br/>rules"]
+    D --> SC["scanner<br/>finds and reads files"]
+    C --> SC
+    R --> RE["remediation<br/>advice"]
+    SC --> M["model, exception, util<br/>shared by every layer"]
+    RE --> M
+    DB --> M
+```
+
+| Package | Main classes |
+|---|---|
+| `controller` | `MainController`, one controller for each screen, `Background`, `ScanTask` |
+| `service` | `ApplicationServices`, `ScanService`, `HistoryService`, `ReportService`, `NoteGuard` |
+| `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
+| `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy` |
+| `analysis` | `ContextAnalyzer`, `RiskCalculator`, `Fingerprinter`, `ScanComparator` |
+| `database` | `Database`, `SchemaManager`, `AbstractDao` and five DAOs |
+| `reports` | `ReportWriter`, `PdfReportWriter`, `CsvReportWriter` |
+| `remediation` | `RemediationAdvisor` |
+| `config` | `Settings`, `SettingsStore` |
+
+[`ApplicationServices`](../src/main/java/com/leaklens/service/ApplicationServices.java) creates the services and connects them. The controllers receive it and never run SQL themselves.
+
+## 3. How a scan works
+
+```mermaid
+sequenceDiagram
+    participant U as New Scan screen
+    participant T as ScanTask
+    participant S as ScanService
+    participant W as Worker threads (up to 4)
+    participant H as HistoryService
+    U->>T: start with the chosen folder
+    T->>S: scan(folder)
+    S->>S: find files and record skipped ones
+    S->>W: one job for each file
+    W->>W: read, detect, check context
+    W-->>S: fingerprints, never raw values
+    S->>S: count repeated secrets and score findings
+    S-->>T: ScanResult
+    T->>H: save in one transaction
+    H-->>U: saved scan and changes since the previous one
+```
+
+- **Repeatable:** results are collected in file order, so scanning the same files twice gives the same report.
+- **Cancellable:** cancelling interrupts the thread. Discovery and analysis both check for this, and a cancelled scan saves nothing.
+- **Short-lived secrets:** a worker replaces each raw value with its fingerprint before it returns its result.
+
+### Which files are scanned
+
+- **Included types:** `.java`, `.py`, `.js`, `.ts`, `.json`, `.xml`, `.yaml`, `.yml`, `.properties`, `.env`, `.config` and `.txt`. Variants such as `.env.local` count as `.env`.
+- **Skipped folders:** `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
+- **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
+- **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
+
+Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the `.leaklens` folder.
+
+## 4. Detection
+
+```mermaid
+classDiagram
+    class DetectionRule {
+        <<abstract>>
+        +id() String
+        +detect(SourceText) List~Candidate~
+    }
+    class AssignmentRule {
+        <<abstract>>
+        #examine(SourceText, List~Assignment~) List~Candidate~
+    }
+    DetectionRule <|-- PatternRule
+    DetectionRule <|-- PrivateKeyRule
+    DetectionRule <|-- AssignmentRule
+    PatternRule <|-- JwtRule
+    AssignmentRule <|-- NamedValueRule
+    AssignmentRule <|-- HighEntropyRule
+    DetectionEngine o-- DetectionRule
+```
+
+| Rule | How it decides |
+|---|---|
+| `PatternRule` | A regular expression for a published format, such as `AKIA` plus 16 characters |
+| `JwtRule` | A pattern, and the first part must decode to a JWT header |
+| `PrivateKeyRule` | A PEM header followed by real key material |
+| `NamedValueRule` | The name a value is assigned to, such as `DB_PASSWORD`, including parent keys in YAML |
+| `HighEntropyRule` | How random a value looks |
+
+The patterns are in [`patterns.properties`](../src/main/resources/detection/patterns.properties), so a new format can be added without changing Java code. If several rules match the same text, only the match with the highest confidence is kept.
+
+**Entropy** is the average number of bits needed for each character: `H = -Σ p · log2(p)`, where `p` is the share of each character. The text `aaaa` scores 0. Mixed text must reach 3.8, contain digits and both upper and lower case letters, and switch often between kinds of character. That last check rejects long technical names made of words.
+
+**Speed:** regular expressions are slow when they are tried at every position. Each format therefore lists text that every match contains, and files without that text are skipped. Named values are found once for each file and shared by both rules that need them. Together, these changes reduced detection from 42 to 9 seconds for 137 MB of Java source code (8,616 files), measured on one processor core. A scan uses up to four cores, but also has to find and read the files.
+
+## 5. Context and risk
+
+[`ContextAnalyzer`](../src/main/java/com/leaklens/analysis/ContextAnalyzer.java) first dismisses values that are clearly harmless: references such as `${DB_PASSWORD}`, placeholders, checksums and ordinary sentences. It then adjusts the confidence of the rest.
+
+| Evidence | Change in confidence |
+|---|---:|
+| A named value also looks random | +20 |
+| Connection or login details nearby | +5 |
+| Resembles a test value, such as `test1234` | -30 |
+| Repeats its own name | -30 |
+| In a test or example file | -15 |
+
+[`RiskCalculator`](../src/main/java/com/leaklens/analysis/RiskCalculator.java) adds five factors. Every factor is stored and shown with its explanation.
+
+| Factor | Maximum | How points are given |
+|---|---:|---|
+| Credential type and potential impact | 30 | From 30 for a private key to 5 for an unidentified random value |
+| Detection confidence | 25 | Confidence × 25 ÷ 100 |
+| File context | 20 | Production or environment file 20, configuration 16, source code 14, text 8, test 5 |
+| Exposure context | 15 | Readable text 5, project uses Git 5, same secret in several places 5 |
+| Additional evidence | 10 | Connection details nearby 4, known format 3, looks random 3 |
+
+| Severity | Score |
+|---|---|
+| Critical | 80 to 100 |
+| High | 60 to 79 |
+| Medium | 40 to 59 |
+| Low | 20 to 39 |
+| Informational | 0 to 19 |
+
+**Example:** the database password in the sample project's `.env.production` file scores 77, which is High.
+
+| Factor | Points | Reason |
+|---|---:|---|
+| Type | 27 | Database password |
+| Confidence | 16 | 65% confident |
+| File | 20 | Production file |
+| Exposure | 10 | Readable text, found in 2 places |
+| Evidence | 4 | Connection details nearby |
+
+Scores are estimates. LEAKLENS never tests whether a credential works.
+
+## 6. Database
+
+SQLite stores everything in one file, `leaklens.db`, in the `.leaklens` folder of the user's home folder.
+
+```mermaid
+erDiagram
+    projects ||--o{ scans : has
+    scans ||--o{ findings : contains
+    findings ||--o{ risk_factors : "is explained by"
+    projects ||--o{ remediations : has
+    projects |o--o{ audit_logs : "is mentioned in"
+    projects {
+        INTEGER id PK
+        TEXT name
+        TEXT root_directory UK
+        INTEGER created_at
+    }
+    scans {
+        INTEGER id PK
+        INTEGER project_id FK
+        INTEGER started_at
+        INTEGER finished_at
+        INTEGER files_scanned
+        INTEGER files_skipped
+        INTEGER bytes_scanned
+        INTEGER ignored_candidates
+    }
+    findings {
+        INTEGER id PK
+        INTEGER scan_id FK
+        TEXT credential_type
+        TEXT relative_path
+        INTEGER line_number
+        INTEGER risk_score
+        TEXT fingerprint
+    }
+    risk_factors {
+        INTEGER finding_id PK, FK
+        INTEGER position PK
+        TEXT name
+        INTEGER points
+        INTEGER maximum
+        TEXT explanation
+    }
+    remediations {
+        INTEGER id PK
+        INTEGER project_id FK
+        TEXT fingerprint
+        TEXT relative_path
+        TEXT status
+        TEXT note
+        INTEGER updated_at
+    }
+    audit_logs {
+        INTEGER id PK
+        INTEGER project_id FK
+        TEXT action
+        TEXT detail
+        INTEGER created_at
+    }
+```
+
+**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+
+**Access.** Each table has a DAO, except `risk_factors`, which `FindingDao` handles together with findings. Values are always passed as parameters of prepared statements. A plain `Statement` is only used for the fixed text that creates the tables.
+
+**Transactions.** `Database.inTransaction` saves all changes or none. If another program is writing, it waits up to five seconds.
+
+**Constraints.** Foreign keys delete a project's scans and findings with it. `CHECK` constraints limit scores to 0 to 100 and only accept fingerprints of 64 hexadecimal characters, so the database itself would refuse a raw secret there.
+
+`remediations` belongs to a project and not to a scan. A decision therefore still applies when a later scan finds the same secret in the same file.
+
+`audit_logs` records saved scans, decisions, deletions and exported reports. No screen shows it, but any SQLite viewer can open it.
+
+## 7. History and remediation
+
+Two findings are the same if they have the same fingerprint and the same file. The line number is ignored, so moving code does not create new findings.
+
+| Change | Earlier scan | Later scan | Found before the earlier scan |
+|---|---|---|---|
+| New | No | Yes | No |
+| Recurring | No | Yes | Yes |
+| Unchanged | Yes | Yes | Not relevant |
+| No longer detected | Yes | No | Not relevant |
+
+"No longer detected" does not mean safe. The file may have been skipped, for example after a change in the settings, and an exposed credential still has to be replaced.
+
+The Remediation screen looks at all scans together. It points out secrets that were found again after they were marked as Resolved, and secrets that disappeared while their status was still open.
+
+The dashboard counts a finding as "to fix" while its status is Open or Under Review.
+
+## 8. Reports
+
+Both formats contain the project details, scan date, files scanned, findings by severity, resolution figures, changes since the previous scan, every finding with its score, and the recommended steps. Notes are only included if the user chooses to.
+
+`ReportWriter` is an interface with a PDF and a CSV implementation, so another format can be added without changing `ReportService`. Reports use the same stored data as the screens, which contains no raw secrets. A CSV cell that a spreadsheet would run as a formula is made harmless. If saving fails, no incomplete file is left behind.
+
+## 9. User interface and threads
+
+Each screen has an FXML file for its layout and a controller for its behaviour. One stylesheet, [`leaklens.css`](../src/main/resources/css/leaklens.css), sets the appearance. Bright colours are used mainly for risk levels, so they stand out.
+
+| Thread | Work |
+|---|---|
+| JavaFX thread | Drawing and input only |
+| `ScanTask` thread | One scan and saving its result |
+| Up to 4 worker threads | Reading and analysing files |
+| `leaklens-background` | Database queries, reports and saved decisions, one at a time and in order |
+
+The window therefore never freezes, and an old query result cannot replace a newer one.
+
+## 10. Error handling
+
+Every expected failure extends [`LeakLensException`](../src/main/java/com/leaklens/exception/LeakLensException.java), which requires a message and a suggestion.
+
+| Problem | What happens |
+|---|---|
+| The folder is missing or is not a folder | `InvalidDirectoryException`, explained on the New Scan screen |
+| A file is locked, deleted or unreadable | The file is listed as skipped and the scan continues |
+| A file type is not supported, or a file is too large or binary | The file is listed as skipped, with the reason |
+| The database is damaged or cannot be opened | `DatabaseException`, explained on the screen. The file is not replaced |
+| The fingerprint key is damaged | `FingerprintKeyException`. The key is not replaced, because old findings could no longer be matched |
+| The settings file is damaged | The default settings are used and the Settings screen says so |
+| Settings contain invalid values | `SettingsException`, and nothing is saved |
+| A note contains a secret | `SecretInNoteException`, and nothing is saved |
+| Something unexpected | A general message without details, because the details could contain text from a scanned file |
+
+## 11. Security
+
+| Requirement | How it is met | Checked by |
+|---|---|---|
+| Work locally, upload nothing | No code opens a network connection | Code review |
+| Never run scanned files | Files are only read, as text | Code review |
+| Never store raw secrets | Only fingerprints are saved, and notes are checked | `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
+| No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed | `DetectionEngineTest` |
+| No secrets in error messages | Messages never include file contents | `NoteGuardTest`, `ErrorText` |
+| No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
+| Prepared SQL statements | All values are parameters | `HistoryServiceTest` |
+| Links and large files | Links are never followed, and size is checked again while reading | `FileDiscoveryEngineTest`, `SourceReaderTest` |
+| Scanned text is untrusted | Patterns have limited repetition | `DetectionEngineTest` |
+| Keyed fingerprints | HMAC-SHA256 with a random 256-bit key | `FingerprintTest` |
+| Synthetic test secrets | Test values are invented and joined when the tests run | `SyntheticSecrets` |
+
+**Why HMAC and not a plain hash?** Many passwords are easy to guess. With plain SHA-256, anyone who had the database could hash common passwords and compare the results. HMAC also needs the key, which is stored in a separate file.
+
+**What this does not protect against:** someone with access to the user's Windows account can read the database, the key and the scanned projects themselves. The fingerprint protects a database that is shared or copied without its key.
+
+## 12. Java concepts
+
+| Concept | Where it is used | Why |
+|---|---|---|
+| File handling and I/O | [`FileDiscoveryEngine`](../src/main/java/com/leaklens/scanner/FileDiscoveryEngine.java), [`SourceReader`](../src/main/java/com/leaklens/scanner/SourceReader.java) | Walk folders and read files safely |
+| Regular expressions | [`PatternRule`](../src/main/java/com/leaklens/detection/PatternRule.java), [`AssignmentParser`](../src/main/java/com/leaklens/detection/AssignmentParser.java) | Recognise formats and named values |
+| String manipulation | [`SensitiveNames`](../src/main/java/com/leaklens/detection/SensitiveNames.java) | Treat `DB_PASSWORD` and `dbPassword` alike |
+| Hashing | [`Fingerprinter`](../src/main/java/com/leaklens/analysis/Fingerprinter.java) | Identify a secret without storing it |
+| Multithreading | [`ScanService`](../src/main/java/com/leaklens/service/ScanService.java), [`Background`](../src/main/java/com/leaklens/controller/Background.java) | Scan faster and keep the window responsive |
+| Streams | [`ScanService`](../src/main/java/com/leaklens/service/ScanService.java) | Combine and sort findings |
+| Encapsulation | [`Finding`](../src/main/java/com/leaklens/model/Finding.java) | Only the status and note can change |
+| Constructors | [`DetectionRule`](../src/main/java/com/leaklens/detection/DetectionRule.java) | Refuse invalid rules when they are created |
+| Abstraction and inheritance | [`DetectionRule`](../src/main/java/com/leaklens/detection/DetectionRule.java), [`AbstractDao`](../src/main/java/com/leaklens/database/AbstractDao.java) | Share common behaviour |
+| Polymorphism and overriding | [`DetectionEngine`](../src/main/java/com/leaklens/detection/DetectionEngine.java) | Run every rule through the same method |
+| Interfaces | [`FileRule`](../src/main/java/com/leaklens/scanner/FileRule.java), [`ReportWriter`](../src/main/java/com/leaklens/reports/ReportWriter.java), [`ScanListener`](../src/main/java/com/leaklens/service/ScanListener.java) | Replace one part without changing others |
+| Enums and records | [`Severity`](../src/main/java/com/leaklens/model/Severity.java), [`RiskFactor`](../src/main/java/com/leaklens/model/RiskFactor.java) | Fixed choices and unchangeable data |
+| `ArrayList` | [`FileDiscoveryEngine`](../src/main/java/com/leaklens/scanner/FileDiscoveryEngine.java) | Collect files in order |
+| `HashMap` | [`ScanService`](../src/main/java/com/leaklens/service/ScanService.java) | Count how often each secret occurs |
+| `HashSet` | [`FindingDao`](../src/main/java/com/leaklens/database/FindingDao.java) | Look up quickly whether a secret was seen before |
+| `TreeMap` | [`DiscoveryResult`](../src/main/java/com/leaklens/model/DiscoveryResult.java) | List scanned file types in alphabetical order on the New Scan screen |
+| Exceptions | [`exception`](../src/main/java/com/leaklens/exception) | Explain failures to the user |
+| JDBC, DAO and transactions | [`Database`](../src/main/java/com/leaklens/database/Database.java), [`ProjectDao`](../src/main/java/com/leaklens/database/ProjectDao.java) | Store the history reliably |
+
+**CRUD:** saving a scan creates rows, every screen reads them, saving a decision updates `remediations`, and Scan History deletes scans.
+
+## 13. Testing
+
+`mvn test` runs 309 tests.
+
+| Tests | Check |
+|---|---|
+| Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
+| Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting |
+| Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
+| Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
+| Interface tests | `MainViewTest` uses every screen |
+| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
+
+To run one class:
+
+```powershell
+mvn test "-Dtest=WorkflowTest"
+```
+
+Some details are worth knowing:
+
+- **Two sample projects** are compared with an exact list of expected findings. This catches both missed secrets and new false alarms. The tests find 11 secrets in `online-shop`, but the application finds 6, because the tests first fill in credentials that are not stored in the repository.
+- **The workflow test** searches every file that LEAKLENS wrote for each secret in the sample project.
+- **Hostile input**, such as a megabyte of repeated quotation marks, must be scanned within a time limit.
+- **Interface tests** use the real screens without opening a window, and check that no label or button is cut off in the smallest window.
+
+## 14. Design decisions
+
+| Decision | Reason |
+|---|---|
+| JavaFX desktop application | Files never have to leave the computer |
+| SQLite | No database server to install, and the data is one file |
+| Patterns in a properties file | They can be changed without changing code |
+| Fingerprints instead of encrypted secrets | Encrypted secrets could be decrypted. LEAKLENS only needs to recognise them |
+| Decisions belong to a project | The user does not have to repeat them after each scan |
+| At most 4 scanning threads | Faster, while the computer stays usable |
+| No dependency injection framework | One class connects the services, which is enough for this size |
+| PDFBox | Java cannot create PDF files itself |
+
+## 15. Limits
+
+- Finding every secret cannot be guaranteed, and some findings will be false alarms.
+- Only the current files are scanned, not the Git history.
+- Credentials are not tested, so a finding may already be invalid.
+- Only Windows 11 has been tested.
+- Unnamed hexadecimal values are not reported, because they are usually checksums.
+- Passphrases made only of words and spaces are treated as ordinary text.
+- Values built from several joined strings are not reassembled, except private keys.
+- Algorithm names that look random can still be reported, normally as Low.
+
+Possible next steps are scanning the Git history, rules defined by the user, and an installer that does not need Maven.

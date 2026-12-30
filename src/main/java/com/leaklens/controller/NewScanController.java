@@ -62,6 +62,8 @@ class NewScanController implements Screen {
     @FXML
     private Button compareButton;
     @FXML
+    private Label resultTypes;
+    @FXML
     private Label resultIgnored;
     @FXML
     private Label resultSkipped;
@@ -176,6 +178,7 @@ class NewScanController implements Screen {
             HBox item = new HBox(8, SeverityStyle.createLabel(entry.getKey()), count);
             resultSeverities.getChildren().add(item);
         }
+        resultTypes.setText(describeTypes(result.discovery().countByExtension()));
         resultIgnored.setText(Formats.count(result.ignoredCandidates(), "harmless value")
                 + " dismissed, such as placeholders and references");
         resultSkipped.setText(describeSkipped(result.discovery().countBySkipReason()));
@@ -184,6 +187,12 @@ class NewScanController implements Screen {
         compareButton.setDisable(outcome.changes().isEmpty());
         viewFindingsButton.setDisable(total == 0);
         resultPanel.setVisible(true);
+    }
+
+    private static String describeTypes(Map<String, Integer> counts) {
+        return counts.isEmpty() ? "No files of a supported type" : counts.entrySet().stream()
+                .map(entry -> entry.getKey() + " (" + Formats.number(entry.getValue()) + ")")
+                .collect(Collectors.joining(", ", "Scanned file types: ", ""));
     }
 
     private static String describeChanges(ScanComparison changes) {

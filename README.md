@@ -2,111 +2,211 @@
 
 **Credential Exposure Detection & Risk Intelligence Platform**
 
-A Java-based credential exposure detection and risk intelligence platform that scans local codebases for leaked secrets, analyses contextual risk, tracks exposure history, and provides actionable remediation guidance.
+> Find the secrets. Understand the exposure. Prioritise the risk. Prevent the next leak.
 
-> **Status: in development.** Phases 1 to 7 are in place: every planned feature works and has been tested. Screenshots and the final documentation are still to come.
+LEAKLENS is a Java desktop application that finds passwords, API keys and other credentials left in source code. It explains how risky each one is, recommends how to fix it, and checks in later scans whether it is really gone.
+
+Everything happens on your computer. Files are never uploaded, and detected secrets are never stored.
+
+![Dashboard with risk distribution, findings per scan and recent scans](docs/screenshots/dashboard.png)
+
+## Contents
+
+- [The problem](#the-problem)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Technology](#technology)
+- [Installation](#installation)
+- [Running LEAKLENS](#running-leaklens)
+- [Using LEAKLENS](#using-leaklens)
+- [Sample projects](#sample-projects)
+- [How detection works](#how-detection-works)
+- [Risk score](#risk-score)
+- [Scan history and comparison](#scan-history-and-comparison)
+- [Remediation](#remediation)
+- [Reports](#reports)
+- [Settings](#settings)
+- [Security and privacy](#security-and-privacy)
+- [Architecture](#architecture)
+- [Database](#database)
+- [Java concepts](#java-concepts)
+- [Testing](#testing)
+- [Performance](#performance)
+- [Limits](#limits)
+- [Possible next steps](#possible-next-steps)
+- [More documentation](#more-documentation)
+- [License](#license)
+
+## The problem
+
+Developers often leave API keys, database passwords, cloud keys, tokens and private keys in source code and configuration files. Anyone who gets the code can then use them. Large projects have thousands of files, so checking them by hand is not realistic.
+
+Searching for secrets is not a new idea. LEAKLENS combines it with context analysis, scores that can be explained, history across scans and remediation, in one application that works locally.
+
+## Features
+
+| Area | What LEAKLENS does |
+|---|---|
+| File discovery | Searches a folder and its subfolders, and records every file it skips with the reason |
+| Detection | Recognises credentials by format, by the name they are assigned to, and by how random they look |
+| Context analysis | Dismisses harmless values such as `${DB_PASSWORD}` and `your-api-key`, and adjusts confidence for the rest |
+| Risk score | Gives each finding a score from 0 to 100 and explains the five factors behind it |
+| History | Saves every scan and shows what is new, recurring, unchanged or no longer detected |
+| Remediation | Recommends steps for each type of credential, and keeps your status and notes |
+| Reports | Saves a scan as PDF or CSV, without the secrets |
+| Dashboard | Shows totals, open risks, the trend of the last scanned project and recent scans |
+| Settings | Lets you choose file types, skipped folders, the largest file size and the report folder |
+
+## Screenshots
+
+The screenshots show an invented project.
+
+**Findings:** why each one was reported and what to do about it
+
+![List of findings next to the details, decision and recommended steps of one finding](docs/screenshots/findings.png)
+
+**Compare Scans:** what changed since an earlier scan
+
+![Counts and a list of new, recurring, unchanged and no longer detected findings](docs/screenshots/comparison.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**New Scan**
+
+![Result of a scan](docs/screenshots/new-scan.png)
+
+**Remediation**
+
+![Exposures followed through all scans](docs/screenshots/remediation.png)
+
+**Scan History**
+
+![List of earlier scans](docs/screenshots/history.png)
+
+**Reports**
+
+![Options for saving a report](docs/screenshots/reports.png)
+
+**First page of a PDF report**
+
+![PDF report with severity, resolution and changes](docs/screenshots/report.png)
+
+**Settings**
+
+![Settings for new scans](docs/screenshots/settings.png)
+
+</details>
 
 ## Technology
 
-| Technology | Purpose |
-|---|---|
-| Java 21 | Core language |
-| JavaFX 21 | Desktop interface, styled with CSS |
-| SQLite and JDBC | Local database |
-| Apache PDFBox | PDF reports |
-| Maven | Build management |
-| JUnit 5 | Testing |
+| Technology | Version | Purpose |
+|---|---|---|
+| Java | 21 | Core language |
+| JavaFX | 21 | Desktop interface, styled with CSS |
+| SQLite, through JDBC | sqlite-jdbc 3.55 | Local database |
+| Apache PDFBox | 3.0 | PDF reports |
+| Maven | 3.9 or later | Build management |
+| JUnit | 5.14 | Testing |
 
-## Requirements
+## Installation
 
-- Windows 11
-- JDK 21, with `JAVA_HOME` pointing to it
-- Maven 3.9 or later, on `PATH`
+LEAKLENS was built and tested on Windows 11. You need:
 
-Check both with `mvn -version`. It should report Java 21. The build stops with an explanation if a different Java version is active.
+- [JDK 21](https://adoptium.net/temurin/releases/?version=21), with `JAVA_HOME` pointing to it
+- [Maven 3.9 or later](https://maven.apache.org/download.cgi), with its `bin` folder on `PATH`
+- [Git](https://git-scm.com/downloads), or download the project as a ZIP file from GitHub
 
-## Run
+1. Check the tools. The answer should mention Java 21:
+
+   ```powershell
+   mvn -version
+   ```
+
+2. Download the project:
+
+   ```powershell
+   git clone https://github.com/ScriptSynapse/leaklens.git
+   ```
+
+3. Open its folder:
+
+   ```powershell
+   cd leaklens
+   ```
+
+The database needs no setup. LEAKLENS creates it the first time it starts.
+
+## Running LEAKLENS
 
 ```powershell
 mvn javafx:run
 ```
 
-In VS Code, open the project folder and start the **Run LEAKLENS** configuration with `F5`.
+The first start needs an internet connection, because Maven downloads the libraries. LEAKLENS itself never uses one.
 
-## Screens
+In VS Code, open the project folder, install the recommended Java extensions and start the **Run LEAKLENS** configuration with `F5`.
+
+| Problem | Solution |
+|---|---|
+| `mvn` is not recognised | Add Maven's `bin` folder to `PATH`, then open a new terminal |
+| "LEAKLENS is built with Java 21" | Set `JAVA_HOME` to the JDK 21 folder, then open a new terminal |
+| "Unsupported JavaFX configuration" | This warning can appear in VS Code and during tests. It is harmless |
+
+## Using LEAKLENS
+
+1. Open **New Scan**, choose a project folder and select **Start scan**.
+2. Select **View findings**, then a finding to see its score, reasons and recommended steps.
+3. Replace the exposed credential wherever it is used, and take it out of the code.
+4. Set the finding's status, add a note if you like, and select **Save**.
+5. Scan the folder again, then select **Compare with previous** to see what changed.
 
 | Screen | Purpose |
 |---|---|
-| Dashboard | The latest scan of every project: totals, open risks by severity, the trend of the last scanned project, and recent scans |
-| New Scan | Choose a folder, follow or cancel the scan, and see what was found and what was skipped |
-| Findings | Filter and search findings, see why each one was reported and how to fix it, and save a status and note |
+| Dashboard | An overview of the latest scan of every project |
+| New Scan | Choose a folder, follow or cancel the scan, and see what was found and skipped |
+| Findings | Filter and search findings, see their explanation, and save a decision |
 | Remediation | Follow each exposure through all scans until it is dealt with |
 | Scan History | Open, compare, report or delete the latest 200 scans |
 | Compare Scans | See what changed between two scans of a project |
 | Reports | Save a scan as a PDF or CSV file |
-| Settings | Choose file types, skipped folders, the largest file size and the report folder |
+| Settings | Change what is scanned and where reports are saved |
 
-The dashboard counts a finding as "to fix" while its status is Open or Under Review.
+## Sample projects
 
-## Test
+The repository contains two invented projects, so you can try LEAKLENS without a project of your own.
 
-```powershell
-mvn test
-```
-
-This takes one to two minutes. No windows open, because the interface is tested in memory.
-
-| Tests | Check |
+| Folder | Expected result |
 |---|---|
-| Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
-| Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting, then searches every written file for secrets |
-| Synthetic projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
-| Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
-| Interface tests | `MainViewTest` uses every screen, and checks that text fits in the smallest window |
-| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
+| `src/test/resources/projects/online-shop` | 6 findings |
+| `src/test/resources/projects/secure-service` | No findings, because it handles credentials correctly |
 
-To test one class:
+## How detection works
 
-```powershell
-mvn test "-Dtest=WorkflowTest"
-```
-
-### Sample projects
-
-To try LEAKLENS without a project of your own, scan [`src/test/resources/projects/online-shop`](src/test/resources/projects). It should show 6 findings. The tests find 11, because they first fill in credentials that are not stored in this repository.
-
-The project `secure-service`, next to it, handles credentials correctly and should show none.
-
-### Speed
-
-Detection was measured on the source code of Java itself: 8,616 files, 137 MB, using one processor core. It took about 9 seconds. A scan uses up to four cores, but also has to find and read the files.
-
-## File discovery
-
-Discovery searches one selected folder and its subfolders.
+### 1. Find the files
 
 - **Included types:** `.java`, `.py`, `.js`, `.ts`, `.json`, `.xml`, `.yaml`, `.yml`, `.properties`, `.env`, `.config` and `.txt`. Variants such as `.env.local` count as `.env`.
 - **Skipped folders:** `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
 - **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
-Every skipped file or folder is recorded with a reason, so gaps in coverage are visible.
-
-## Detection
+### 2. Detect candidates
 
 | Rule | Finds |
 |---|---|
-| Known formats | AWS, Google, Stripe, GitHub, GitLab and Slack keys, bearer tokens, and passwords in connection strings |
+| Known formats | AWS, Google, Stripe, GitHub, GitLab and Slack keys, other keys that start with `sk-`, bearer tokens, and passwords in connection strings |
 | JWT | JSON Web Tokens with a valid header |
 | Private key | PEM keys that contain key material |
 | Named value | Values assigned to names such as `DB_PASSWORD` or `jwt.secret` |
 | High entropy | Random-looking values that no other rule identifies |
 
-The patterns and names are in [`patterns.properties`](src/main/resources/detection/patterns.properties).
+The patterns and names are in [`patterns.properties`](src/main/resources/detection/patterns.properties), so formats can be added without changing Java code.
 
-Context then raises or lowers the confidence of each match. References such as `${DB_PASSWORD}`, placeholders such as `your-api-key`, checksums and ordinary sentences are dismissed and counted separately.
+### 3. Check the context
 
-### Risk score
+A match is only a suspicion. References, placeholders, checksums and ordinary sentences are dismissed and counted separately. For the rest, confidence goes up if the value looks random or connection details are nearby. It goes down for test files, typical test values and values that repeat their own name.
+
+## Risk score
 
 | Factor | Maximum | Based on |
 |---|---:|---|
@@ -116,42 +216,19 @@ Context then raises or lowers the confidence of each match. References such as `
 | Exposure context | 15 | Use of Git, and the same secret in several places |
 | Additional evidence | 10 | Nearby connection details, known format, randomness |
 
+| Severity | Score |
+|---|---|
+| Critical | 80 to 100 |
+| High | 60 to 79 |
+| Medium | 40 to 59 |
+| Low | 20 to 39 |
+| Informational | 0 to 19 |
+
 Scores are estimates. LEAKLENS never tests whether a credential works.
 
-### Protecting detected secrets
+## Scan history and comparison
 
-Detected values exist only briefly in memory. Findings keep an HMAC-SHA256 fingerprint instead, made with a random key stored on this computer.
-
-### Known limits
-
-- Unnamed hexadecimal values are not reported, because they are usually checksums.
-- Passphrases made only of words and spaces are treated as ordinary text.
-- Values built from several joined strings are not reassembled, except private keys.
-- Algorithm names that look random can still be reported, normally as Low.
-
-## Scan history
-
-Completed scans are saved in a SQLite database in the `.leaklens` folder of the user's home folder. Nothing is written inside scanned projects.
-
-| Table | Contents |
-|---|---|
-| `projects` | Scanned folders, each stored once |
-| `scans` | When each scan ran and how much it covered |
-| `findings` | What each scan found: type, file, line, score and fingerprint |
-| `risk_factors` | The factors that explain each score |
-| `remediations` | The user's status and note for a finding |
-| `audit_logs` | Saved scans, changed findings and deletions |
-
-- A scan is saved completely or not at all.
-- A status or note belongs to the same secret in the same file, so it still applies in later scans of that project.
-- Detected values are never stored. The database also rejects any fingerprint that is not 64 hexadecimal characters.
-- A note is refused if it contains the finding's own secret or a value with a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
-
-The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql).
-
-## Comparing scans
-
-Two findings match if they have the same secret in the same file. Line numbers are ignored, so moving code does not create new findings.
+Every completed scan is saved. Two findings match if they have the same secret in the same file. Line numbers are ignored, so moving code does not create new findings.
 
 | Change | Meaning |
 |---|---|
@@ -160,58 +237,182 @@ Two findings match if they have the same secret in the same file. Line numbers a
 | Unchanged | Found in both scans |
 | No longer detected | Found only in the earlier scan |
 
-"No longer detected" does not mean safe. The file may have been skipped, for example after a change in the settings, and an exposed credential still has to be replaced.
+"No longer detected" does not mean safe. The file may have been skipped, and an exposed credential still has to be replaced.
 
-The Remediation screen points out two cases: secrets that a scan found again after they were marked as Resolved, and secrets that are gone but still have an open status.
+## Remediation
+
+Each finding has one of five statuses: Open, Under Review, Resolved, Accepted Risk or False Positive. A status and note belong to the same secret in the same file, so they still apply in later scans of that project.
+
+The recommended steps depend on the type. For an API key, for example, they are to revoke it, check its usage, move the new key out of the code, and review the Git history.
+
+The Remediation screen points out two cases:
+
+- **Found after resolving:** a secret was marked as Resolved, but a later scan found it again.
+- **Gone, but not closed:** a secret is no longer in the files, but its status is still open.
 
 ## Reports
 
-Both formats contain the project details, scan date, files scanned, findings by severity, resolution figures, changes since the previous scan, every finding with its score, and the recommended steps.
+PDF is best for reading and printing. CSV opens in Excel for sorting and filtering. Both contain:
 
-- Detected values are never included, because LEAKLENS does not store them.
-- Your notes are left out unless you choose to include them.
-- Reports do contain the project's folder path, which can include your Windows user name.
-- In CSV files, text that a spreadsheet could run as a formula is made harmless.
+- project details, scan date and files scanned
+- findings by severity and resolution figures
+- changes since the previous scan
+- every finding with its score, and the recommended steps
+
+Reports contain the project's folder path, which can include your Windows user name. Your notes are left out unless you include them.
 
 ## Settings
 
-Settings are saved in `settings.properties` in the `.leaklens` folder and apply to new scans. If the file is damaged, LEAKLENS uses the default settings and says so on the Settings screen.
+You can change the file types, skipped folders, largest file size and suggested report folder. Changes apply to new scans. If the settings file is damaged, LEAKLENS uses the default settings and says so.
 
-## Project structure
+## Security and privacy
 
-```text
-src/main/java/com/leaklens/
-  Main.java          Entry point
-  LeakLensApp.java   Creates the JavaFX window
-  model/             Data types shared by every layer
-  exception/         Failures that can be explained to the user
-  config/            Settings
-  scanner/           File discovery
-  detection/         Secret detection rules
-  analysis/          Context analysis and risk scoring
-  remediation/       Remediation advice
-  database/          SQLite access through JDBC
-  reports/           CSV and PDF export
-  service/           Coordinates the other layers
-  controller/        JavaFX controllers
-  util/              Shared helpers
-src/main/resources/  FXML views, CSS and icons
-src/test/java/       JUnit tests
-src/test/resources/  Synthetic projects for tests and demonstrations
-reports/             A place for your own exported reports (contents not committed)
+- **Local only:** the application opens no network connections.
+- **Read only:** scanned files are never run or changed.
+- **No stored secrets:** each value is replaced by an HMAC-SHA256 fingerprint, made with a random key. The same secret can be recognised later without knowing its value.
+- **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs.
+- **Checked notes:** a note is refused if it contains the finding's own secret or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
+- **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula, and patterns are limited so that hostile files cannot block a scan.
+
+LEAKLENS keeps its data in the `.leaklens` folder of your user folder and writes nothing inside scanned projects.
+
+| File | Contents |
+|---|---|
+| `leaklens.db` | Scan history, statuses and notes |
+| `fingerprint.key` | The key for fingerprints. If it is lost, old findings can no longer be matched |
+| `settings.properties` | Your settings |
+
+## Architecture
+
+Each layer only uses the layers below it.
+
+```mermaid
+flowchart TD
+    UI["controller + FXML + CSS<br/>JavaFX screens"] --> S["service<br/>coordinates the work"]
+    S --> R["reports<br/>PDF and CSV"]
+    S --> DB["database<br/>JDBC and SQLite"]
+    S --> A["analysis<br/>context, risk, fingerprints, comparison"]
+    S --> C["config<br/>settings"]
+    A --> D["detection<br/>rules"]
+    D --> SC["scanner<br/>finds and reads files"]
+    C --> SC
+    R --> RE["remediation<br/>advice"]
+    SC --> M["model, exception, util<br/>shared by every layer"]
+    RE --> M
+    DB --> M
 ```
 
-## Progress
+```text
+leaklens/
+  pom.xml                      Maven configuration
+  docs/                        Documentation and screenshots
+  reports/                     A place for your own reports (contents not committed)
+  src/main/java/com/leaklens/
+    Main.java                  Entry point
+    LeakLensApp.java           Creates the JavaFX window
+    model/                     Data types shared by every layer
+    exception/                 Failures that can be explained to the user
+    config/                    Settings
+    scanner/                   File discovery
+    detection/                 Secret detection rules
+    analysis/                  Context, risk scoring, fingerprints and comparison
+    remediation/               Remediation advice
+    database/                  SQLite access through JDBC
+    reports/                   PDF and CSV export
+    service/                   Coordinates the other layers
+    controller/                JavaFX controllers
+    util/                      Shared helpers
+  src/main/resources/          Screens, styles, icons, patterns and database schema
+  src/test/java/               JUnit tests
+  src/test/resources/          Sample projects
+```
 
-- [x] Phase 1: Environment setup
-- [x] Phase 2: Java foundation
-- [x] Phase 3: Detection engine
-- [x] Phase 4: Database
-- [x] Phase 5: JavaFX interface
-- [x] Phase 6: Advanced functionality
-- [x] Phase 7: Testing and polish
-- [ ] Phase 8: Final delivery
+Up to four threads analyse files at the same time. Scans and database work never run on the interface thread, so the window stays responsive.
+
+## Database
+
+| Table | Contents |
+|---|---|
+| `projects` | Scanned folders, each stored once |
+| `scans` | When each scan ran and how much it covered |
+| `findings` | What each scan found: type, file, line, score and fingerprint |
+| `risk_factors` | The factors that explain each score |
+| `remediations` | The user's status and note for a finding |
+| `audit_logs` | Saved scans, decisions, deletions and exported reports |
+
+- A scan is saved completely or not at all.
+- All values are passed to SQL through prepared statements.
+- The database rejects any fingerprint that is not 64 hexadecimal characters, so a raw secret cannot be stored there by mistake.
+
+The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql).
+
+## Java concepts
+
+| Concept | Example |
+|---|---|
+| File handling and I/O | `FileDiscoveryEngine` walks folders, and `SourceReader` reads files |
+| Regular expressions and strings | `PatternRule`, `AssignmentParser` and `SensitiveNames` recognise credentials |
+| Hashing | `Fingerprinter` creates keyed fingerprints |
+| Multithreading | `ScanService` analyses files in parallel |
+| Streams | `ScanService` combines and sorts findings |
+| Abstraction, inheritance and polymorphism | `DetectionEngine` runs every kind of `DetectionRule` in the same way |
+| Interfaces | `FileRule`, `ReportWriter` and `ScanListener` |
+| Encapsulation | Only the status and note of a `Finding` can change |
+| Collections | `ArrayList`, `HashMap`, `HashSet` and `TreeMap` |
+| Exception handling | Every expected failure extends `LeakLensException` and suggests what to do |
+| JDBC | DAO classes, prepared statements and transactions |
+
+The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) links each concept to its code and explains why it is used.
+
+## Testing
+
+```powershell
+mvn test
+```
+
+This runs 309 tests in one to two minutes. No windows open.
+
+| Tests | Check |
+|---|---|
+| Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
+| Integration tests | A project is scanned, saved, fixed, rescanned, compared and reported. Every written file is then searched for secrets |
+| Sample projects | Exactly the expected findings, and no false alarms |
+| Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
+| Interface tests | Every screen works, and text fits in the smallest window |
+| Performance | Large scans and long histories stay fast |
+
+To run one class:
+
+```powershell
+mvn test "-Dtest=WorkflowTest"
+```
+
+All credentials in the tests are invented and have never worked anywhere. The tests find 11 secrets in `online-shop` instead of 6, because they first fill in credentials that are not stored in this repository.
+
+## Performance
+
+Detection was measured on the source code of Java itself: 8,616 files, 137 MB, using one processor core. It took about 9 seconds. A scan uses up to four cores, but also has to find and read the files.
+
+## Limits
+
+- No scanner finds everything, and some findings will be false alarms.
+- Only the current files are scanned, not the Git history.
+- Unnamed hexadecimal values are not reported, because they are usually checksums.
+- Passphrases made only of words and spaces are treated as ordinary text.
+- Values built from several joined strings are not reassembled, except private keys.
+- Algorithm names that look random can still be reported, normally as Low.
+
+## Possible next steps
+
+- Scanning the Git history
+- Detection rules defined by the user
+- An installer that does not need Maven
+
+## More documentation
+
+- [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
+- [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
 
 ## License
 
-[MIT](LICENSE)
+LEAKLENS is available under the [MIT License](LICENSE).
