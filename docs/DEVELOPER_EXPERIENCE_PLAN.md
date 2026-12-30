@@ -204,7 +204,7 @@ The review compared every point of the request with the code and the tests.
 | Hostile projects | **Found and corrected:** the name of a file could contain a command that Azure DevOps or GitHub runs when it is in a log |
 | Limits | Twelve hostile files of 5 MB needed at most 2.1 seconds each |
 | Libraries | A build tool of the extension used a version of `minimatch` with a known weakness. It is replaced, and `npm audit` finds nothing. The Java libraries could not be compared with a list of weaknesses automatically |
-| Its own repository | 29 findings, all of them invented values or false alarms |
+| Its own repository | 31 findings. Each one was looked at: all are invented values or false alarms |
 
 `leaklens-cli.exe` is in the installer and in the Store package. A Windows job builds both, installs them, uses the command with a repository and removes them.
 
