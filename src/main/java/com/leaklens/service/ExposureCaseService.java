@@ -163,7 +163,8 @@ public class ExposureCaseService {
                     "Use at most " + LONGEST_NOTE + " characters.");
         }
         ExposureCase before = load(caseId);
-        noteGuard.check(note, before.fingerprint());
+        noteGuard.check(note, database.inTransaction(
+                daos -> daos.projects().findFingerprints(before.projectId())));
         // Checked again below, in case another window changed the case in the meantime.
         requireAllowed(before, step, note);
         Map<String, CaseException> refused = new HashMap<>();

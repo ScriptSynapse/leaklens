@@ -1,6 +1,7 @@
 package com.leaklens.service;
 
 import java.nio.file.Path;
+import java.util.Optional;
 
 import com.leaklens.analysis.FingerprintKeyStore;
 import com.leaklens.analysis.Fingerprinter;
@@ -10,10 +11,14 @@ import com.leaklens.database.Database;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.exception.FingerprintKeyException;
+import com.leaklens.exception.HistoryUnusableException;
 import com.leaklens.scanner.ScanOptions;
 
 /** Everything the user interface needs to do its work. */
 public final class ApplicationServices {
+
+    /** Any fixed text would do, but it must never change. */
+    private static final String KEY_CHECK_TEXT = "LEAKLENS key check";
 
     private final DataFolder folder;
     private final SettingsStore settings;
@@ -43,18 +48,53 @@ public final class ApplicationServices {
 
     /** Opens the usual folder. The first time, it receives a copy of an earlier version's data. */
     public static ApplicationServices open(DataFolder folder, DataFolder earlier)
-            throws DatabaseException, FingerprintKeyException {
+            throws DatabaseException, FingerprintKeyException, HistoryUnusableException {
         folder.copyFrom(earlier);
+        return open(folder.path());
+    }
+
+    /**
+     * Starts a new history when the old one cannot be used. The old files are kept, and the data
+     * of an earlier version is not copied again, because it may be what is damaged.
+     */
+    public static ApplicationServices startNewHistory(DataFolder folder)
+            throws DatabaseException, FingerprintKeyException, HistoryUnusableException {
+        folder.setHistoryAside();
         return open(folder.path());
     }
 
     /** Opens the database and key in a folder, creating them the first time. */
     public static ApplicationServices open(Path path)
-            throws DatabaseException, FingerprintKeyException {
+            throws DatabaseException, FingerprintKeyException, HistoryUnusableException {
         DataFolder folder = new DataFolder(path);
+        folder.refuseEmptiedDatabase();
         Database database = Database.open(folder.database());
-        byte[] key = new FingerprintKeyStore(folder.fingerprintKey()).loadOrCreate();
+        byte[] key = new FingerprintKeyStore(folder.fingerprintKey())
+                .load(!database.inTransaction(daos -> daos.keyCheck().hasFingerprints()));
+        checkKey(database, new Fingerprinter(key));
         return new ApplicationServices(folder, database, key);
+    }
+
+    /**
+     * Makes sure that the key belongs to the history. With another key nothing is recognised, and
+     * a credential that is still in a project would seem to be gone.
+     */
+    private static void checkKey(Database database, Fingerprinter fingerprinter)
+            throws DatabaseException, HistoryUnusableException {
+        String expected = fingerprinter.fingerprint(KEY_CHECK_TEXT);
+        boolean belongs = database.inTransaction(daos -> {
+            Optional<String> saved = daos.keyCheck().find();
+            if (saved.isPresent() && !saved.get().equals(expected)
+                    && daos.keyCheck().hasFingerprints()) {
+                return false;
+            }
+            daos.keyCheck().save(expected);
+            return true;
+        });
+        if (!belongs) {
+            throw new HistoryUnusableException("The key in fingerprint.key does not belong to "
+                    + "your scan history, so LEAKLENS could not recognise earlier findings.");
+        }
     }
 
     /** Creates a scanner that uses the settings as they are now. */

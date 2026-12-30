@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.exception.DatabaseException;
+import com.leaklens.exception.HistoryUnusableException;
 import com.leaklens.model.Project;
 
 class DatabaseTest {
@@ -45,7 +46,7 @@ class DatabaseTest {
         assertEquals(Set.of("projects", "scans", "findings", "risk_factors", "remediations",
                 "audit_logs", "investigations", "investigation_gaps", "git_commits", "exposures",
                 "exposure_events", "exposure_refs", "exposure_locations",
-                "exposure_cases", "case_events"), tableNames());
+                "key_check", "exposure_cases", "case_events"), tableNames());
     }
 
     @Test
@@ -87,7 +88,7 @@ class DatabaseTest {
         String content = "This is not a database. ".repeat(100);
         Files.writeString(file, content);
 
-        DatabaseException error = assertThrows(DatabaseException.class, () -> Database.open(file));
+        var error = assertThrows(HistoryUnusableException.class, () -> Database.open(file));
 
         assertFalse(error.suggestion().isBlank());
         assertEquals(content, Files.readString(file));

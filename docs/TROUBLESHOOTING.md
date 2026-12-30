@@ -14,9 +14,9 @@
 |---|---|
 | LEAKLENS is already open | Only one copy can run at a time. Opening it again shows the window that is already there |
 | The database cannot be opened | Close other programs that use `leaklens.db`, such as an SQLite viewer, then select **Try again** |
-| The database is damaged | LEAKLENS leaves the file as it is. Close LEAKLENS and rename `leaklens.db` in `%LOCALAPPDATA%\LEAKLENS`. The next start creates an empty history. If you have a backup, copy it there instead |
+| The scan history is damaged or empty | If you have a backup, close LEAKLENS and put `leaklens.db` and `fingerprint.key` back together. Otherwise select **Start a new history...** The old files are kept in a folder whose name starts with `set-aside` |
 | The database was made by a newer version | Install the newer version again |
-| The fingerprint key is damaged | Restore `fingerprint.key` from a backup. Without the original key, new scans cannot be matched with old findings |
+| The key is missing, damaged or does not belong to the history | Restore `fingerprint.key` from a backup. Without the original key, LEAKLENS cannot recognise earlier findings, and would report them as gone. You can also select **Start a new history...** |
 
 ## Scanning
 

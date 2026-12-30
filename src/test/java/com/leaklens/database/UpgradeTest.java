@@ -72,7 +72,7 @@ class UpgradeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {2, 3})
+    @ValueSource(ints = {2, 3, 4})
     void upgradesLaterVersionsWithoutChangingTheirData(int version) throws Exception {
         try (Connection connection = connect(file)) {
             new SchemaManager().upgrade(connection, version);

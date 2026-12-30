@@ -26,6 +26,7 @@ import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.database.Database;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.DatabaseException;
+import com.leaklens.exception.LeakLensException;
 import com.leaklens.model.AuditAction;
 import com.leaklens.model.AuditEntry;
 import com.leaklens.model.CredentialType;
@@ -306,7 +307,7 @@ class HistoryServiceTest {
         }
     }
 
-    private HistoryService reopen() throws DatabaseException {
+    private HistoryService reopen() throws LeakLensException {
         return new HistoryService(Database.open(databaseFolder().resolve("leaklens.db")),
                 new NoteGuard(DetectionEngine.createDefault(), new Fingerprinter(new byte[] {1, 2, 3})));
     }

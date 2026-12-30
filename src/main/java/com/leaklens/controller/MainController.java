@@ -3,11 +3,13 @@ package com.leaklens.controller;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
 import com.leaklens.config.AppInfo;
 import com.leaklens.config.Theme;
 import com.leaklens.database.DatabaseProbe;
+import com.leaklens.exception.HistoryUnusableException;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
@@ -22,6 +24,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
@@ -105,6 +108,8 @@ public final class MainController implements Navigator {
     @FXML
     private VBox startupActions;
     @FXML
+    private Button newHistoryButton;
+    @FXML
     private ProgressIndicator startupProgress;
     @FXML
     private Notifications notifications;
@@ -148,11 +153,26 @@ public final class MainController implements Navigator {
     /** Opens the database. Also used by the Try again button if that fails. */
     @FXML
     private void start() {
+        open(() -> ApplicationServices.open(dataFolder, earlierFolder));
+    }
+
+    /** Offered if the history is damaged or its key is missing. Nothing is deleted. */
+    @FXML
+    private void startNewHistory() {
+        if (questions.confirm("Start a new history?", "Your earlier scans, decisions and cases "
+                + "will no longer be shown. Their files are kept in a folder whose name starts "
+                + "with set-aside, in " + dataFolder.path() + ".", "Start a new history",
+                "Cancel")) {
+            open(() -> ApplicationServices.startNewHistory(dataFolder));
+        }
+    }
+
+    private void open(Callable<ApplicationServices> action) {
         startupMessage.setText("Opening LEAKLENS...");
         startupActions.setVisible(false);
         startupProgress.setVisible(true);
-        background.run(() -> ApplicationServices.open(dataFolder, earlierFolder),
-                this::createScreens, failure -> {
+        background.run(action, this::createScreens, failure -> {
+            newHistoryButton.setVisible(failure instanceof HistoryUnusableException);
             startupMessage.setText(ErrorText.describe(failure));
             startupActions.setVisible(true);
             startupProgress.setVisible(false);

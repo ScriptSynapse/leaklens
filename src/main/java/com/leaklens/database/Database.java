@@ -7,12 +7,17 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Properties;
+import java.util.Set;
 
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 import org.sqlite.SQLiteOpenMode;
 
 import com.leaklens.exception.DatabaseException;
+import com.leaklens.exception.HistoryUnusableException;
 
 /**
  * The local SQLite database file.
@@ -28,14 +33,22 @@ public class Database {
         T run(Daos daos) throws SQLException;
     }
 
+    private static final Set<SQLiteErrorCode> DAMAGED = Set.of(SQLiteErrorCode.SQLITE_CORRUPT,
+            SQLiteErrorCode.SQLITE_NOTADB, SQLiteErrorCode.SQLITE_CORRUPT_INDEX,
+            SQLiteErrorCode.SQLITE_CORRUPT_SEQUENCE, SQLiteErrorCode.SQLITE_CORRUPT_VTAB);
+
     private final Path file;
 
     private Database(Path file) {
         this.file = file;
     }
 
-    /** Opens a database file, creating it and its tables if necessary. */
-    public static Database open(Path file) throws DatabaseException {
+    /**
+     * Opens a database file, creating it and its tables if necessary.
+     *
+     * @throws HistoryUnusableException if the file is damaged. It is not changed then
+     */
+    public static Database open(Path file) throws DatabaseException, HistoryUnusableException {
         Database database = new Database(file.toAbsolutePath());
         try {
             Files.createDirectories(database.file.getParent());
@@ -44,11 +57,31 @@ public class Database {
                     + database.file.getParent(), e);
         }
         try (Connection connection = database.connect()) {
+            // Before anything else, so that damage is never copied into the only backup.
+            check(connection, database.file);
             new SchemaManager().prepare(connection, database.file);
         } catch (SQLException e) {
+            if (e instanceof SQLiteException problem && DAMAGED.contains(problem.getResultCode())) {
+                throw damaged(database.file, e);
+            }
             throw new DatabaseException("The database cannot be opened: " + database.file, e);
         }
         return database;
+    }
+
+    /** Finds damage now. Otherwise it would only show later, on whichever screen reads it. */
+    private static void check(Connection connection, Path file)
+            throws SQLException, HistoryUnusableException {
+        try (PreparedStatement statement = connection.prepareStatement("PRAGMA quick_check(1)");
+             ResultSet result = statement.executeQuery()) {
+            if (!result.next() || !result.getString(1).equals("ok")) {
+                throw damaged(file, null);
+            }
+        }
+    }
+
+    private static HistoryUnusableException damaged(Path file, SQLException cause) {
+        return new HistoryUnusableException("The scan history is damaged: " + file, cause);
     }
 
     /** Copies a database file. The original is opened for reading only. */

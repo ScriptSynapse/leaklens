@@ -650,6 +650,29 @@ class MainViewTest {
     }
 
     @Test
+    void startsANewHistoryOnlyAfterConfirmation() throws Exception {
+        Files.createDirectory(dataFolder());
+        Path database = Files.writeString(dataFolder().resolve("leaklens.db"),
+                "not a database ".repeat(99));
+        openWindowWithoutWaiting();
+        waitUntil("the problem is explained", () -> scene.lookup("#startupActions").isVisible());
+        assertTrue(onFx(() -> scene.lookup("#newHistoryButton").isVisible()));
+
+        for (boolean confirmed : new boolean[] {false, true}) {
+            answer = confirmed;
+            onFx(() -> {
+                ((ButtonBase) scene.lookup("#newHistoryButton")).fire();
+                return null;
+            });
+            if (!confirmed) {
+                assertTrue(Files.readString(database).startsWith("not a database"));
+            }
+        }
+
+        waitUntil("the dashboard opens", () -> !scene.lookup("#navigation").isDisabled());
+    }
+
+    @Test
     void resetsAllSettingsOnlyAfterConfirmation() throws Exception {
         openWindow();
         onFx(() -> {

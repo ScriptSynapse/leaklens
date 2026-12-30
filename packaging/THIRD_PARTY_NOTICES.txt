@@ -10,14 +10,17 @@ OpenJDK 21 (Eclipse Temurin)
 OpenJFX 21
     GNU General Public License, version 2, with the Classpath Exception
     License text: runtime\legal\java.base\LICENSE and ASSEMBLY_EXCEPTION
+    Includes software of the Independent JPEG Group and Mesa 3D:
+    app\licenses\openjfx-jpeg_fx.md and app\licenses\openjfx-mesa3d.md
     Source code: https://github.com/openjdk/jfx21u
 
 SQLite JDBC, with SQLite
-    Apache License 2.0. SQLite itself is in the public domain
-    License text: META-INF inside sqlite-jdbc-*.jar
+    Apache License 2.0, and a BSD license for the parts by David Crawshaw.
+    SQLite itself is in the public domain
+    License texts: LICENSE and LICENSE.zentus in META-INF inside sqlite-jdbc-*.jar
     Source code: https://github.com/xerial/sqlite-jdbc
 
-Apache PDFBox and FontBox
+Apache PDFBox, PDFBox IO and FontBox
     Apache License 2.0
     License and notice texts: META-INF inside pdfbox-*.jar and fontbox-*.jar
     Source code: https://pdfbox.apache.org
@@ -26,3 +29,9 @@ Apache Commons Logging
     Apache License 2.0
     License and notice texts: META-INF inside commons-logging-*.jar
     Source code: https://commons.apache.org/logging
+
+Microsoft Visual C++ and Universal C Runtime
+    Distributed by OpenJDK and OpenJFX as files that Microsoft allows to be passed on:
+    msvcp140*.dll, vcruntime140*.dll, ucrtbase.dll and api-ms-win-*.dll
+
+Git is not included. LEAKLENS starts the copy that the user has installed.

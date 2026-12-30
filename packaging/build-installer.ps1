@@ -66,6 +66,34 @@ function New-InstallerTemplate([string] $Target) {
     [IO.File]::WriteAllText((Join-Path $Target 'main.wxs'), $text)
 }
 
+<#
+    JavaFX and SQLite keep their Windows libraries inside .jar files. When LEAKLENS starts, they
+    would unpack them to folders where other programs could replace them, and leave them there
+    after uninstalling. JavaFX looks in "bin" beside the folder with its .jar files first.
+#>
+function Copy-NativeLibraries([string] $Jars, [string] $Target) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Force $Target | Out-Null
+    $wanted = @{ 'javafx-graphics-*-win.jar' = '^[^/]+\.dll$'
+        'sqlite-jdbc-*.jar' = '^org/sqlite/native/Windows/x86_64/[^/]+\.dll$' }
+    foreach ($name in $wanted.Keys) {
+        $jar = (Get-Item (Join-Path $Jars $name)).FullName
+        $archive = [IO.Compression.ZipFile]::OpenRead($jar)
+        try {
+            $entries = @($archive.Entries | Where-Object FullName -Match $wanted[$name])
+            if ($entries.Count -eq 0) {
+                throw "No Windows libraries were found in $jar."
+            }
+            foreach ($entry in $entries) {
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,
+                    (Join-Path (Resolve-Path $Target) $entry.Name), $true)
+            }
+        } finally {
+            $archive.Dispose()
+        }
+    }
+}
+
 if ($WixFolder) {
     $env:PATH = "$WixFolder;$env:PATH"
 }
@@ -100,6 +128,7 @@ try {
     # These empty files only point to the libraries for each system. Windows needs the others.
     Remove-Item 'target\app\javafx-*.jar' -Exclude '*-win.jar'
     Copy-Item "target\leaklens-$version.jar", LICENSE, packaging\THIRD_PARTY_NOTICES.txt target\app
+    Copy-Item packaging\licenses target\app -Recurse
 
     # Windows shows the description in the task manager and in the installer's properties.
     $about = @('--name', 'LEAKLENS', '--app-version', $version, '--vendor', 'LEAKLENS',
@@ -110,7 +139,12 @@ try {
     Invoke-Checked $jpackage ($about + @('--type', 'app-image', '--input', 'target\app',
             '--main-jar', "leaklens-$version.jar", '--main-class', 'com.leaklens.Main',
             '--add-modules', $modules, '--icon', 'packaging\leaklens.ico',
+            # SQLite otherwise unpacks its library to the temporary folder at every start.
+            '--java-options', '-Dorg.sqlite.lib.path=$APPDIR\..\bin',
+            # If Java itself crashed, its report could contain text from a scanned file.
+            '--java-options', '-XX:+SuppressFatalErrorMessage',
             '--dest', 'target\image'))
+    Copy-NativeLibraries 'target\app' 'target\image\LEAKLENS\bin'
 
     New-InstallerTemplate (Join-Path $project 'target\template')
 

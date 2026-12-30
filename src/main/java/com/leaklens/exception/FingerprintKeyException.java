@@ -15,7 +15,8 @@ public class FingerprintKeyException extends LeakLensException {
 
     @Override
     public String suggestion() {
-        return "Check that the key file is readable. Deleting it creates a new key, but earlier "
-                + "findings will then no longer be recognised.";
+        return "Check that the disk has free space and that no other program is using the key "
+                + "file, then try again. Do not delete it, because earlier findings can only be "
+                + "recognised with this key.";
     }
 }
