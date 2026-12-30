@@ -1,11 +1,16 @@
 package com.leaklens.controller;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.model.Overview;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
+import com.leaklens.model.TrackedFinding;
 import com.leaklens.service.HistoryService;
 import com.leaklens.util.Formats;
 
@@ -15,8 +20,10 @@ import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /** Shows the current state of all scanned projects. */
@@ -24,6 +31,7 @@ class DashboardController implements Screen {
 
     private static final int RECENT_SCANS = 8;
     private static final int TREND_SCANS = 12;
+    private static final int RECENT_EXPOSURES = 20;
 
     private final HistoryService history;
     private final Background background;
@@ -38,6 +46,10 @@ class DashboardController implements Screen {
     @FXML
     private Label scope;
     @FXML
+    private Label securityStatus;
+    @FXML
+    private Label totalScans;
+    @FXML
     private Label filesScanned;
     @FXML
     private Label totalFindings;
@@ -45,6 +57,10 @@ class DashboardController implements Screen {
     private Label criticalFindings;
     @FXML
     private Label highFindings;
+    @FXML
+    private Label mediumFindings;
+    @FXML
+    private Label lowFindings;
     @FXML
     private Label resolvedFindings;
     @FXML
@@ -62,7 +78,11 @@ class DashboardController implements Screen {
     @FXML
     private TableView<ScanSummary> recentScans;
     @FXML
+    private TableView<TrackedFinding> recentExposures;
+    @FXML
     private Button viewButton;
+    @FXML
+    private Button viewExposureButton;
 
     DashboardController(HistoryService history, Background background, Navigator navigator) {
         this.history = history;
@@ -71,16 +91,21 @@ class DashboardController implements Screen {
     }
 
     /** Everything on this screen, loaded together so that its numbers always match. */
-    private record Content(Overview overview, List<ScanSummary> recent, List<ScanSummary> trend) {
+    private record Content(Overview overview, int scans, List<ScanSummary> recent,
+            List<ScanSummary> trend, List<TrackedFinding> exposures) {
     }
 
     @FXML
     private void initialize() {
         Views.hideWhenEmpty(message);
         severityChart.setOnSelected(navigator::openFindingsNeedingAction);
-        TableColumns.setUpScanTable(recentScans, this::openSelectedScan);
+        Views.hideWhenEmpty(securityStatus);
+        Views.hideWhenEmpty(scope);
+        setUpTables();
         viewButton.disableProperty().bind(
                 recentScans.getSelectionModel().selectedItemProperty().isNull());
+        viewExposureButton.disableProperty().bind(
+                recentExposures.getSelectionModel().selectedItemProperty().isNull());
     }
 
     @Override
@@ -107,6 +132,35 @@ class DashboardController implements Screen {
         }
     }
 
+    @FXML
+    private void openSelectedExposure() {
+        TrackedFinding selected = recentExposures.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            navigator.openFinding(selected.latest());
+        }
+    }
+
+    private void setUpTables() {
+        TableColumns.setOnOpen(recentScans, this::openSelectedScan);
+        recentScans.getColumns().add(TableColumns.project());
+        recentScans.getColumns().add(TableColumns.time("Finished", ScanSummary::finishedAt));
+        recentScans.getColumns().add(
+                TableColumns.findings("Findings", 80, ScanSummary::totalFindings));
+
+        TableColumns.setOnOpen(recentExposures, this::openSelectedExposure);
+        recentExposures.getColumns().add(TableColumns.fixWidth(TableColumns.create("Severity", 90,
+                item -> item.finding().getSeverity(),
+                (cell, severity) -> cell.setGraphic(SeverityStyle.createLabel(severity)))));
+        recentExposures.getColumns().add(TableColumns.text("Type", 120,
+                item -> item.finding().getType().displayName()));
+        TableColumn<TrackedFinding, Instant> firstSeen =
+                TableColumns.time("First found", item -> item.sightings().firstSeen());
+        firstSeen.visibleProperty().bind(recentExposures.widthProperty().greaterThan(560));
+        recentExposures.getColumns().add(TableColumns.location(TrackedFinding::finding));
+        recentExposures.getColumns().add(firstSeen);
+        recentExposures.setPlaceholder(new Label("Nothing needs action"));
+    }
+
     private Content loadContent() throws DatabaseException {
         List<ScanSummary> latest = history.findLatestScans();
         List<ScanSummary> recent = history.findRecentScans(RECENT_SCANS);
@@ -114,7 +168,14 @@ class DashboardController implements Screen {
                 ? List.of()
                 : history.findScans(recent.getFirst().projectId()).stream()
                         .limit(TREND_SCANS).toList().reversed();
-        return new Content(Overview.of(latest, history.findFindings(latest)), recent, trend);
+        // The list is sorted by risk, and sorting again by time keeps that order for equal times.
+        List<TrackedFinding> exposures = history.findTrackedFindings().stream()
+                .filter(item -> item.stillDetected() && item.finding().getStatus().needsAction())
+                .sorted(Comparator.comparing(
+                        (TrackedFinding item) -> item.sightings().firstSeen()).reversed())
+                .limit(RECENT_EXPOSURES).toList();
+        return new Content(Overview.of(latest, history.findFindings(latest)), history.countScans(),
+                recent, trend, exposures);
     }
 
     private void show(Content content) {
@@ -122,25 +183,54 @@ class DashboardController implements Screen {
         boolean hasScans = !content.recent().isEmpty();
         emptyPanel.setVisible(!hasScans);
         overviewPanel.setVisible(hasScans);
-        if (hasScans) {
+        if (!hasScans) {
+            scope.setText("");
+            securityStatus.setText("");
+        } else {
             showOverview(content.overview());
             showTrend(content.trend());
         }
+        totalScans.setText(Formats.number(content.scans()));
         recentScans.getItems().setAll(content.recent());
+        recentExposures.getItems().setAll(content.exposures());
     }
 
     private void showOverview(Overview overview) {
         scope.setText("Latest scan of " + (overview.projects() == 1
-                ? "your project" : "each of your " + overview.projects() + " projects"));
+                ? "your project" : "each of your " + overview.projects() + " projects")
+                + ". Severities count what still needs action.");
+        showSecurityStatus(overview);
         filesScanned.setText(Formats.number(overview.filesScanned()));
         totalFindings.setText(Formats.number(overview.totalFindings()));
         criticalFindings.setText(Formats.number(overview.needsAction().get(Severity.CRITICAL)));
         highFindings.setText(Formats.number(overview.needsAction().get(Severity.HIGH)));
+        mediumFindings.setText(Formats.number(overview.needsAction().get(Severity.MEDIUM)));
+        lowFindings.setText(Formats.number(overview.needsAction().get(Severity.LOW)));
         resolvedFindings.setText(Formats.number(overview.resolved()));
         chartSummary.setText(overview.totalNeedingAction() == 0
                 ? "Nothing needs action"
                 : Formats.count(overview.totalNeedingAction(), "finding") + " open or under review");
         severityChart.show(overview.needsAction());
+    }
+
+    /** Sums up the situation in one sentence, coloured by the most serious open finding. */
+    private void showSecurityStatus(Overview overview) {
+        Region dot = new Region();
+        dot.getStyleClass().add("dot");
+        Optional<Severity> worst = overview.worstOpenSeverity();
+        if (worst.isPresent()) {
+            Severity severity = worst.get();
+            SeverityStyle.apply(dot, severity);
+            int count = overview.needsAction().get(severity);
+            securityStatus.setText((severity.compareTo(Severity.HIGH) <= 0
+                    ? "Action needed: " : "No urgent findings: ")
+                    + Formats.count(count, severity.displayName().toLowerCase(Locale.ROOT)
+                    + " finding") + " to fix");
+        } else {
+            dot.getStyleClass().add("resolved");
+            securityStatus.setText("No known exposures need action");
+        }
+        securityStatus.setGraphic(dot);
     }
 
     /** One bar for each scan of the most recently scanned project, from oldest to newest. */

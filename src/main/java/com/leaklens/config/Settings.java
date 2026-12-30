@@ -46,6 +46,13 @@ public record Settings(ScanOptions scanOptions, Path reportFolder, Theme theme) 
      */
     public static Settings parse(String extensions, String folders, String megabytes,
             String reportFolder, Theme theme) throws SettingsException {
+        return new Settings(parseScanOptions(extensions, folders, megabytes),
+                parseFolder(reportFolder), theme);
+    }
+
+    /** Creates only the part that decides which files are scanned. */
+    public static ScanOptions parseScanOptions(String extensions, String folders, String megabytes)
+            throws SettingsException {
         Set<String> types = split(extensions, "[\\s,;]+").stream()
                 .map(type -> type.replaceFirst("^\\*?\\.", ""))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -66,8 +73,7 @@ public record Settings(ScanOptions scanOptions, Path reportFolder, Theme theme) 
                         "Enter only a name such as build, not a path.");
             }
         }
-        return new Settings(new ScanOptions(types, skipped, parseSize(megabytes)),
-                parseFolder(reportFolder), theme);
+        return new ScanOptions(types, skipped, parseSize(megabytes));
     }
 
     public Settings withTheme(Theme newTheme) {

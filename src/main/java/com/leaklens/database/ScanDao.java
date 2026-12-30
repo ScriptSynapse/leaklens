@@ -67,6 +67,12 @@ public class ScanDao extends AbstractDao {
                 this::map, limit);
     }
 
+    /** Counts the completed scans of all projects. */
+    public int countCompleted() throws SQLException {
+        return query("SELECT COUNT(*) FROM scans WHERE status = 'COMPLETED'",
+                row -> row.getInt(1)).getFirst();
+    }
+
     /** Returns the latest scans of all projects, however they ended, newest first. */
     public List<ScanSummary> findRecentWithUnfinished(int limit) throws SQLException {
         return query(SELECT + NEWEST_FIRST + " LIMIT ?", this::map, limit);

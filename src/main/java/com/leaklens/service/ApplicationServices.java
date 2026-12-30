@@ -9,6 +9,7 @@ import com.leaklens.database.Database;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.exception.FingerprintKeyException;
+import com.leaklens.scanner.ScanOptions;
 
 /** Everything the user interface needs to do its work. */
 public final class ApplicationServices {
@@ -51,12 +52,16 @@ public final class ApplicationServices {
 
     /** Creates a scanner that uses the settings as they are now. */
     public ScanService scans() {
-        return new ScanService(settings.current().scanOptions(), detectionEngine, fingerprinter);
+        return scans(settings.current().scanOptions());
     }
 
-    /** Creates a runner that scans with the settings as they are now and saves the outcome. */
-    public ScanRunner scanRunner() {
-        return new ScanRunner(scans(), history);
+    /** Creates a runner that scans with these options and saves the outcome. */
+    public ScanRunner scanRunner(ScanOptions options) {
+        return new ScanRunner(scans(options), history);
+    }
+
+    private ScanService scans(ScanOptions options) {
+        return new ScanService(options, detectionEngine, fingerprinter);
     }
 
     public HistoryService history() {

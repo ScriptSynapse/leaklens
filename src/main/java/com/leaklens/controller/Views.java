@@ -7,6 +7,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.ToggleGroup;
 
 /** Loads screen layouts from FXML files. */
 final class Views {
@@ -23,6 +24,15 @@ final class Views {
         } catch (IOException e) {
             throw new UncheckedIOException("Application layout is damaged: " + name, e);
         }
+    }
+
+    /** Selecting the current button again would otherwise leave no button selected. */
+    static void keepOneSelected(ToggleGroup group) {
+        group.selectedToggleProperty().addListener((observable, before, after) -> {
+            if (after == null) {
+                before.setSelected(true);
+            }
+        });
     }
 
     /** Makes a node take up no space while it is hidden. */

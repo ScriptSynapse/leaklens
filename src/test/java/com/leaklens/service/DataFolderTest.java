@@ -19,6 +19,7 @@ import com.leaklens.config.Theme;
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.model.ScanChange;
 import com.leaklens.model.ScanComparison;
+import com.leaklens.scanner.ScanOptions;
 
 class DataFolderTest {
 
@@ -83,6 +84,7 @@ class DataFolderTest {
     }
 
     private ScanRunner.Outcome run(ApplicationServices services) throws Exception {
-        return services.scanRunner().run(project.toString(), new SilentListener(), () -> { });
+        return services.scanRunner(ScanOptions.defaults())
+                .run(project.toString(), new SilentListener(), () -> { });
     }
 }

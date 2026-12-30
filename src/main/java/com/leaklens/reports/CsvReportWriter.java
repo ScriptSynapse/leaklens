@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.ScanChange;
 import com.leaklens.model.ScanComparison;
@@ -44,6 +45,7 @@ class CsvReportWriter implements ReportWriter {
         writeRow(writer, List.of("LEAKLENS security report"));
         writeRow(writer, List.of("Project", report.project().name()));
         writeRow(writer, List.of("Folder", report.project().rootDirectory()));
+        writeRow(writer, List.of("Scan ID", scan.id()));
         writeRow(writer, List.of("Scan date", Formats.dateTime(scan.finishedAt())));
         writeRow(writer, List.of("Report created", Formats.dateTime(report.createdAt())));
         writeRow(writer, List.of("Files scanned", scan.filesScanned()));
@@ -70,15 +72,18 @@ class CsvReportWriter implements ReportWriter {
     }
 
     private void writeFindings(Writer writer, ReportData report) throws IOException {
-        List<Object> titles = new ArrayList<>(List.of("Severity", "Risk score", "Type", "File",
-                "Line", "Status", "Score explanation", "Recommended steps"));
+        List<Object> titles = new ArrayList<>(List.of("ID", "Severity", "Risk score",
+                "Confidence (%)", "Type", "Value (masked)", "File", "Line", "Status",
+                "Score explanation", "Recommended steps"));
         if (report.includeNotes()) {
             titles.add("User's note");
         }
         writeRow(writer, titles);
         for (Finding finding : report.findings()) {
-            List<Object> row = new ArrayList<>(List.of(finding.getSeverity().displayName(),
-                    finding.getRiskScore(), finding.getType().displayName(),
+            List<Object> row = new ArrayList<>(List.of(
+                    FindingKey.of(finding).reference(), finding.getSeverity().displayName(),
+                    finding.getRiskScore(), finding.getConfidence(),
+                    finding.getType().displayName(), finding.getMaskedPreview(),
                     finding.getRelativePath(), finding.getLineNumber(),
                     finding.getStatus().displayName(),
                     finding.getRisk().factors().stream()

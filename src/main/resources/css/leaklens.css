@@ -64,6 +64,9 @@
 .status-ok { -fx-text-fill: -ll-resolved; }
 .status-failed { -fx-text-fill: -ll-error-text; }
 
+.security-status { -fx-font-weight: bold; -fx-graphic-text-gap: 7; -fx-padding: 3 0 1 0; }
+.change-symbol { -fx-font-weight: bold; -fx-alignment: center; }
+
 /* Sidebar */
 .sidebar {
     -fx-min-width: 206px;
@@ -112,6 +115,7 @@
     -fx-padding: 0 18 0 18;
     -fx-border-color: transparent transparent transparent -ll-border;
 }
+.dense .stat { -fx-padding: 0 8 0 14; }
 .stat-first { -fx-border-color: transparent; }
 .stat-value { -fx-font-size: 26px; -fx-font-weight: bold; }
 .dot {
@@ -200,6 +204,20 @@
 .progress-bar { -fx-pref-height: 8; }
 .progress-bar > .track { -fx-background-color: -ll-hover; -fx-background-insets: 0; -fx-background-radius: 4; }
 .progress-bar > .bar { -fx-background-color: -ll-text; -fx-background-insets: 0; -fx-background-radius: 4; -fx-padding: 4; }
+
+/* Buttons that switch between two views of one screen */
+.segments { -fx-background-color: -ll-raised; -fx-background-radius: 6; -fx-padding: 3; -fx-spacing: 3; }
+.segment {
+    -fx-padding: 5 14 5 14;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-border-radius: 4;
+    -fx-text-fill: -ll-text-muted;
+}
+.segment:hover { -fx-text-fill: -ll-text; }
+.segment:selected { -fx-background-color: -ll-selected; -fx-text-fill: -ll-text; }
+.segment:focus-visible { -fx-border-color: -ll-focus; }
 
 /* Tables */
 .table-view { -fx-background-color: -ll-surface; -fx-background-radius: 8; -fx-padding: 2; }

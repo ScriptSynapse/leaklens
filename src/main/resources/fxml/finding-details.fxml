@@ -5,6 +5,8 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -28,7 +30,19 @@
                 </VBox>
             </HBox>
             <Label fx:id="timelineLabel" wrapText="true"/>
-            <Label text="The detected value is never stored, so open the file to see it." styleClass="muted" wrapText="true"/>
+            <GridPane hgap="14" vgap="6">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="0"/>
+                </columnConstraints>
+                <Label text="Value" styleClass="muted" GridPane.valignment="TOP"/>
+                <Label fx:id="previewLabel" wrapText="true" GridPane.columnIndex="1"/>
+                <Label text="Confidence" styleClass="muted" GridPane.rowIndex="1"/>
+                <Label fx:id="confidenceLabel" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                <Label text="ID" styleClass="muted" GridPane.rowIndex="2"/>
+                <Label fx:id="idLabel" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+            </GridPane>
+            <Label text="The full value is never stored, so open the file to see it." styleClass="muted" wrapText="true"/>
             <VBox styleClass="details-section">
                 <Label text="Your decision" styleClass="details-heading"/>
                 <ComboBox fx:id="statusChoice" accessibleText="Status of this finding" maxWidth="Infinity"/>
@@ -43,7 +57,7 @@
                 <VBox fx:id="stepList" spacing="8"/>
             </VBox>
             <VBox styleClass="details-section">
-                <Label text="How the score was calculated" styleClass="details-heading"/>
+                <Label text="Why this is a risk" styleClass="details-heading"/>
                 <VBox fx:id="factorList" spacing="14"/>
                 <Label text="This is an estimate. LEAKLENS does not test whether a credential works." styleClass="muted" wrapText="true"/>
             </VBox>

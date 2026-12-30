@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.RiskFactor;
 import com.leaklens.model.ScannedFinding;
@@ -63,6 +64,12 @@ class FindingDetailsController {
     @FXML
     private Label timelineLabel;
     @FXML
+    private Label previewLabel;
+    @FXML
+    private Label confidenceLabel;
+    @FXML
+    private Label idLabel;
+    @FXML
     private Label scoreLabel;
     @FXML
     private HBox severityBox;
@@ -117,6 +124,10 @@ class FindingDetailsController {
         scanLabel.setText(item.scan().projectName() + ", scanned "
                 + Formats.dateTime(item.scan().finishedAt()));
         timelineLabel.setText(timeline);
+        previewLabel.setText(finding.getMaskedPreview().isEmpty()
+                ? "No preview, because version 1 found this" : finding.getMaskedPreview());
+        confidenceLabel.setText(finding.getConfidence() + "%");
+        idLabel.setText(FindingKey.of(finding).reference());
         scoreLabel.setText(String.valueOf(finding.getRiskScore()));
         severityBox.getChildren().setAll(List.of(SeverityStyle.createLabel(finding.getSeverity())));
         factorList.getChildren().setAll(

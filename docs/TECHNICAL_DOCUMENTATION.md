@@ -243,7 +243,7 @@ erDiagram
 
 **Data from version 1.** Version 1 used `.leaklens` in the user folder. [`DataFolder`](../src/main/java/com/leaklens/service/DataFolder.java) copies the key, the settings and then the database, once. The old folder is opened for reading only. The database is copied last, so an interrupted copy starts again the next time.
 
-**Unfinished scans.** A cancelled or failed scan has a row in `scans` but no findings. It is left out of every list, comparison and count of completed scans, where it would look like a clean project. `HistoryService.findScanLog` includes it. No screen shows it yet.
+**Unfinished scans.** A cancelled or failed scan has a row in `scans` but no findings. It is left out of every list, comparison and count of completed scans, where it would look like a clean project. Only `HistoryService.findScanLog` includes it, for the Scan History screen. There it can be deleted, but not opened, compared or reported.
 
 **Access.** Each table has a DAO, except `risk_factors`, which `FindingDao` handles together with findings. Values are always passed as parameters of prepared statements. A plain `Statement` is only used for the fixed text that creates the tables.
 
@@ -253,7 +253,7 @@ erDiagram
 
 `remediations` belongs to a project and not to a scan. A decision therefore still applies when a later scan finds the same secret in the same file.
 
-`audit_logs` records saved and stopped scans, decisions, deletions and exported reports. No screen shows it, but any SQLite viewer can open it.
+`audit_logs` records saved and stopped scans, decisions, deletions and exported reports. The Remediation screen lists the decisions under **Activity**. Any SQLite viewer can show the rest.
 
 ## 7. History and remediation
 
@@ -269,6 +269,10 @@ Two findings are the same if they have the same fingerprint and the same file. T
 "No longer detected" does not mean safe. The file may have been skipped, for example after a change in the settings, and an exposed credential still has to be replaced.
 
 The Remediation screen looks at all scans together. It points out secrets that were found again after they were marked as Resolved, and secrets that disappeared while their status was still open.
+
+**Finding ID.** The short ID, such as `20A8DAB9`, is the start of a SHA-256 hash of the keyed fingerprint and the file path. It is the same in every scan and report, and it does not reveal the secret. Two findings could share one by chance, so the program compares full fingerprints instead.
+
+**Options for one scan.** New Scan can use other file types, skipped folders and sizes without changing the saved settings. A scan that covers fewer files can make earlier findings look as if they were gone, and the screen says so.
 
 The dashboard counts a finding as "to fix" while its status is Open or Under Review.
 
@@ -364,7 +368,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 342 tests.
+`mvn test` runs 348 tests.
 
 | Tests | Check |
 |---|---|

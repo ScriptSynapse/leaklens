@@ -1,6 +1,7 @@
 package com.leaklens.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
@@ -27,6 +28,8 @@ class OverviewTest {
         assertEquals(2, overview.totalNeedingAction());
         assertEquals(2, overview.needsAction().get(Severity.CRITICAL));
         assertEquals(0, overview.needsAction().get(Severity.HIGH));
+        assertEquals(Severity.CRITICAL, overview.worstOpenSeverity().orElseThrow());
+        assertTrue(Overview.of(List.of(SCAN), List.of()).worstOpenSeverity().isEmpty());
     }
 
     private static ScannedFinding finding(int score, FindingStatus status) {

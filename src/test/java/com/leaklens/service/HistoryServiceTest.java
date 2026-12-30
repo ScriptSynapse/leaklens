@@ -235,6 +235,8 @@ class HistoryServiceTest {
         assertEquals(List.of(AuditAction.PROJECT_DELETED, AuditAction.FINDING_UPDATED,
                 AuditAction.SCAN_SAVED), log.stream().map(AuditEntry::action).toList());
         assertEquals("API key in a.yml set to Resolved", log.get(1).detail());
+        assertEquals(List.of(log.get(1)), history.findDecisions(10));
+        assertEquals("", log.get(1).project(), "the project no longer exists");
     }
 
     @Test

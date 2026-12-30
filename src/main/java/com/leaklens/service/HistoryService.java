@@ -91,6 +91,11 @@ public class HistoryService {
         return database.inTransaction(daos -> daos.scans().findRecent(limit));
     }
 
+    /** Counts all completed scans that are saved. */
+    public int countScans() throws DatabaseException {
+        return database.inTransaction(daos -> daos.scans().countCompleted());
+    }
+
     /** Returns the latest scans of all projects, including those that did not complete. */
     public List<ScanSummary> findScanLog(int limit) throws DatabaseException {
         return database.inTransaction(daos -> daos.scans().findRecentWithUnfinished(limit));
@@ -236,6 +241,12 @@ public class HistoryService {
                     project.get().project().name(), Instant.now());
             return true;
         });
+    }
+
+    /** Returns the user's latest decisions about findings, newest first. */
+    public List<AuditEntry> findDecisions(int limit) throws DatabaseException {
+        return database.inTransaction(
+                daos -> daos.auditLogs().findRecent(AuditAction.FINDING_UPDATED, limit));
     }
 
     /** Returns the latest audit log entries, newest first. */

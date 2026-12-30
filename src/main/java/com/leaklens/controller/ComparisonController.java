@@ -20,6 +20,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 
@@ -99,13 +100,24 @@ class ComparisonController implements Screen {
         viewButton.disableProperty().bind(currentChoice.valueProperty().isNull());
 
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        table.getColumns().add(TableColumns.fixWidth(TableColumns.create("Change", 140,
-                ComparedFinding::change, (cell, change) -> cell.setText(change.displayName()))));
+        table.getColumns().add(TableColumns.fixWidth(TableColumns.create("Change", 156,
+                ComparedFinding::change, ComparisonController::showChange)));
         TableColumns.addFindingColumns(table, row -> row.item().finding());
         table.getColumns().add(TableColumns.status(row -> row.item().finding()));
         SortedList<ComparedFinding> sorted = new SortedList<>(filtered);
         sorted.comparatorProperty().bind(table.comparatorProperty());
         table.setItems(sorted);
+    }
+
+    /** Only exposures that need a look are coloured. "Gone" is not green, as it may not be safe. */
+    private static void showChange(TableCell<ComparedFinding, ScanChange> cell, ScanChange change) {
+        Label symbol = new Label(change.symbol());
+        symbol.setMinWidth(16);
+        symbol.getStyleClass().addAll("change-symbol",
+                change == ScanChange.NEW || change == ScanChange.RECURRING
+                        ? "status-failed" : "muted");
+        cell.setGraphic(symbol);
+        cell.setText(change.displayName());
     }
 
     /** Chooses what the next refresh will show. */

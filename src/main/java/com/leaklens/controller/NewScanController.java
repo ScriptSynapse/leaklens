@@ -6,20 +6,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.leaklens.config.Settings;
+import com.leaklens.exception.SettingsException;
 import com.leaklens.model.ScanChange;
 import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SkipReason;
+import com.leaklens.scanner.ScanOptions;
 import com.leaklens.service.ApplicationServices;
 import com.leaklens.service.ScanRunner;
 import com.leaklens.util.Formats;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -52,6 +58,22 @@ class NewScanController implements Screen {
     @FXML
     private Label progressLabel;
     @FXML
+    private Label filesCount;
+    @FXML
+    private Label filesLabel;
+    @FXML
+    private Label findingsCount;
+    @FXML
+    private CheckBox optionsBox;
+    @FXML
+    private VBox optionsPanel;
+    @FXML
+    private TextArea extensionsField;
+    @FXML
+    private TextArea foldersField;
+    @FXML
+    private TextField sizeField;
+    @FXML
     private Button cancelButton;
     @FXML
     private VBox resultPanel;
@@ -82,6 +104,13 @@ class NewScanController implements Screen {
     @FXML
     private void initialize() {
         Views.hideWhenEmpty(message);
+        Views.collapseWhenHidden(optionsPanel);
+        optionsPanel.visibleProperty().bind(optionsBox.selectedProperty());
+        optionsBox.selectedProperty().addListener((observable, before, selected) -> {
+            if (selected) {
+                fillOptions(services.settings().current());
+            }
+        });
     }
 
     /** The screen keeps its state, because a scan may still be running. */
@@ -110,15 +139,21 @@ class NewScanController implements Screen {
         if (isScanning()) {
             return;
         }
+        ScanOptions options;
+        try {
+            options = chosenOptions();
+        } catch (SettingsException e) {
+            message.setText(ErrorText.describe(e));
+            return;
+        }
         message.setText("");
         resultPanel.setVisible(false);
         showRunning(true);
         cancelButton.setDisable(false);
 
-        task = new ScanTask(services.scanRunner(), folderField.getText(),
-                () -> cancelButton.setDisable(true));
-        progressBar.progressProperty().bind(task.progressProperty());
-        progressLabel.textProperty().bind(task.messageProperty());
+        showProgress(new ScanTask.Progress(ScanTask.Step.FINDING_FILES, 0, 0, 0));
+        task = new ScanTask(services.scanRunner(options), folderField.getText(),
+                this::showProgress);
         task.setOnSucceeded(event -> {
             showRunning(false);
             showResult(task.getValue());
@@ -170,11 +205,46 @@ class NewScanController implements Screen {
         }
     }
 
+    /** Uses the settings, unless the user chose other options for this scan. */
+    private ScanOptions chosenOptions() throws SettingsException {
+        return optionsBox.isSelected()
+                ? Settings.parseScanOptions(extensionsField.getText(), foldersField.getText(),
+                        sizeField.getText())
+                : services.settings().current().scanOptions();
+    }
+
+    private void fillOptions(Settings settings) {
+        extensionsField.setText(settings.extensionsText());
+        foldersField.setText(settings.foldersText());
+        sizeField.setText(settings.megabytesText());
+    }
+
+    private void showProgress(ScanTask.Progress progress) {
+        boolean findingFiles = progress.step() == ScanTask.Step.FINDING_FILES;
+        progressLabel.setText(switch (progress.step()) {
+            case FINDING_FILES -> "Finding files...";
+            case ANALYSING -> "Analysing files...";
+            case SAVING -> "Saving the results...";
+        });
+        filesCount.setText(findingFiles ? Formats.number(progress.files())
+                : Formats.number(progress.files()) + " of " + Formats.number(progress.total()));
+        filesLabel.setText(findingFiles ? "Files examined" : "Files scanned");
+        findingsCount.setText(Formats.number(progress.findings()));
+        progressBar.setProgress(findingFiles || progress.total() == 0
+                ? ProgressIndicator.INDETERMINATE_PROGRESS
+                : (double) progress.files() / progress.total());
+        if (progress.step() == ScanTask.Step.SAVING) {
+            cancelButton.setDisable(true);
+        }
+    }
+
     private void showRunning(boolean running) {
         progressPanel.setVisible(running);
         folderField.setDisable(running);
         browseButton.setDisable(running);
         startButton.setDisable(running);
+        optionsBox.setDisable(running);
+        optionsPanel.setDisable(running);
     }
 
     private void showResult(ScanRunner.Outcome outcome) {

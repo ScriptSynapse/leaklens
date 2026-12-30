@@ -11,7 +11,7 @@
     <HBox styleClass="screen-header">
         <VBox>
             <Label text="Scan history" styleClass="screen-title"/>
-            <Label text="The latest 200 scans, newest first" styleClass="muted"/>
+            <Label text="The latest 200 scans, newest first." styleClass="muted"/>
         </VBox>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="deleteButton" text="Delete scan..." onAction="#askToDelete"/>

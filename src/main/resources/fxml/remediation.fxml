@@ -4,6 +4,9 @@
 <?import javafx.scene.layout.*?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <fx:define>
+        <ToggleGroup fx:id="views"/>
+    </fx:define>
     <VBox>
         <Label text="Remediation" styleClass="screen-title"/>
         <Label text="Every exposure found so far, followed until it is dealt with" styleClass="muted"/>
@@ -30,12 +33,23 @@
             <Label text="Share resolved" styleClass="muted"/>
         </VBox>
     </HBox>
-    <HBox spacing="8" alignment="CENTER_LEFT">
-        <ComboBox fx:id="viewChoice" accessibleText="View" prefWidth="210"/>
-        <TextField fx:id="searchField" promptText="Search file, type or project" HBox.hgrow="ALWAYS"/>
+    <HBox spacing="16" alignment="CENTER_LEFT">
+        <HBox styleClass="segments">
+            <ToggleButton text="Exposures" toggleGroup="$views" selected="true" styleClass="segment" minWidth="-Infinity"/>
+            <ToggleButton fx:id="activityButton" text="Activity" toggleGroup="$views" styleClass="segment" minWidth="-Infinity"/>
+        </HBox>
+        <HBox fx:id="filterBar" spacing="8" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS">
+            <ComboBox fx:id="viewChoice" accessibleText="View" prefWidth="210"/>
+            <TextField fx:id="searchField" promptText="Search file, type, project or ID" HBox.hgrow="ALWAYS"/>
+        </HBox>
     </HBox>
     <Label fx:id="message" styleClass="error-message" wrapText="true"/>
-    <SplitPane fx:id="splitPane" VBox.vgrow="ALWAYS">
-        <TableView fx:id="table" minWidth="480"/>
-    </SplitPane>
+    <StackPane VBox.vgrow="ALWAYS">
+        <SplitPane fx:id="splitPane">
+            <TableView fx:id="table" minWidth="480"/>
+        </SplitPane>
+        <TableView fx:id="activityTable">
+            <placeholder><Label text="Your decisions about findings will appear here"/></placeholder>
+        </TableView>
+    </StackPane>
 </VBox>

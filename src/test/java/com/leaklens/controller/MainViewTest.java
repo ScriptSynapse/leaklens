@@ -4,13 +4,16 @@ import static com.leaklens.controller.FxTestSupport.onFx;
 import static com.leaklens.controller.FxTestSupport.waitUntil;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
@@ -22,12 +25,21 @@ import org.junit.jupiter.api.io.TempDir;
 import com.leaklens.LeakLensApp;
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.config.Theme;
+import com.leaklens.exception.ScanCancelledException;
+import com.leaklens.model.AuditEntry;
+import com.leaklens.model.CredentialType;
+import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
+import com.leaklens.model.ScanStatus;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
+import com.leaklens.model.TrackedFinding;
+import com.leaklens.scanner.ScanOptions;
 import com.leaklens.service.ApplicationServices;
 import com.leaklens.service.DataFolder;
+import com.leaklens.service.ScanListener;
 
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -36,6 +48,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -268,6 +281,10 @@ class MainViewTest {
         openWindow();
         scan(project.toString());
         scan(project.toString());
+        onFx(() -> {
+            ((CheckBox) find(NEW_SCAN, "#optionsBox")).setSelected(true);
+            return null;
+        });
         for (double[] size : new double[][] {{1220, 780}, {1064, 621}}) {
             for (String button : List.of("#dashboardButton", "#newScanButton", "#findingsButton",
                     "#remediationButton", "#historyButton", "#comparisonButton", "#reportsButton",
@@ -401,6 +418,164 @@ class MainViewTest {
 
         waitUntil("it is listed as work again", () -> table(REMEDIATION).getItems().size() == 2);
         assertEquals("1", text(REMEDIATION, "#foundAgainCount"));
+    }
+
+    @Test
+    void showsWhatNeedsAttentionOnTheDashboard() throws Exception {
+        openWindow();
+        scan(project.toString());
+        scan(project.toString());
+        navigate("#dashboardButton");
+        waitUntil("both scans are counted", () ->
+                ((Label) find(DASHBOARD, "#totalScans")).getText().equals("2"));
+
+        assertTrue(text(DASHBOARD, "#securityStatus").startsWith("Action needed: 1 critical"));
+        TableView<?> exposures = (TableView<?>) find(DASHBOARD, "#recentExposures");
+        assertEquals(2, onFx(() -> exposures.getItems().size()), "each exposure is listed once");
+        onFx(() -> {
+            // Both were found at the same time, so the more serious one is first.
+            controller.openFinding(((TrackedFinding) exposures.getItems().getFirst()).latest());
+            return null;
+        });
+        waitUntil("the finding is selected", () ->
+                findings().getSelectionModel().getSelectedItem() != null);
+        assertEquals(".env.production", onFx(() -> findings().getSelectionModel()
+                .getSelectedItem().finding().getRelativePath()));
+    }
+
+    @Test
+    void usesOtherOptionsForOneScanOnly() throws Exception {
+        openWindow();
+        onFx(() -> {
+            ((CheckBox) find(NEW_SCAN, "#optionsBox")).setSelected(true);
+            ((TextField) find(NEW_SCAN, "#folderField")).setText(project.toString());
+            ((TextInputControl) find(NEW_SCAN, "#sizeField")).setText("many");
+            return null;
+        });
+        click(NEW_SCAN, "#startButton");
+        assertTrue(onFx(() -> find(NEW_SCAN, "#message").isVisible()));
+        assertFalse(onFx(() -> find(NEW_SCAN, "#progressPanel").isVisible()));
+
+        onFx(() -> {
+            ((TextInputControl) find(NEW_SCAN, "#sizeField")).setText("5");
+            ((TextInputControl) find(NEW_SCAN, "#extensionsField")).setText("java");
+            return null;
+        });
+        scan(project.toString());
+        assertEquals("1 potential credential found", text(NEW_SCAN, "#resultTitle"));
+
+        onFx(() -> {
+            ((CheckBox) find(NEW_SCAN, "#optionsBox")).setSelected(false);
+            return null;
+        });
+        scan(project.toString());
+        assertEquals("2 potential credentials found", text(NEW_SCAN, "#resultTitle"));
+    }
+
+    @Test
+    void filtersFindingsByTypeAndId() throws Exception {
+        openWindow();
+        scan(project.toString());
+        navigate("#findingsButton");
+        waitUntil("the findings are listed", () -> findings().getItems().size() == 2);
+        Finding first = onFx(() -> findings().getItems().getFirst().finding());
+        select(0);
+        assertEquals(first.getMaskedPreview(), text(FINDINGS, "#previewLabel"));
+        assertEquals(first.getConfidence() + "%", text(FINDINGS, "#confidenceLabel"));
+
+        onFx(() -> {
+            ((TextField) find(FINDINGS, "#searchField"))
+                    .setText(FindingKey.of(first).reference());
+            return null;
+        });
+        assertEquals(1, onFx(() -> findings().getItems().size()));
+
+        onFx(() -> {
+            ((TextField) find(FINDINGS, "#searchField")).clear();
+            comboBox(FINDINGS, "#typeChoice").getSelectionModel().select(
+                    CredentialType.PRIVATE_KEY.ordinal() + 1);
+            return null;
+        });
+        assertEquals(0, onFx(() -> findings().getItems().size()));
+    }
+
+    @Test
+    void listsACancelledScanWithoutOfferingItsFindings() throws Exception {
+        openWindow();
+        onFx(() -> {
+            ((TextField) find(NEW_SCAN, "#folderField")).setText(project.toString());
+            ((ButtonBase) find(NEW_SCAN, "#startButton")).fire();
+            return null;
+        });
+        waitUntil("the scan is finished", () -> find(NEW_SCAN, "#resultPanel").isVisible());
+        ApplicationServices services = ApplicationServices.open(dataFolder());
+        Thread.currentThread().interrupt(); // Cancels the scan as soon as it starts.
+        assertThrows(ScanCancelledException.class, () -> services
+                .scanRunner(ScanOptions.defaults())
+                .run(project.toString(), new ScanListener() {
+                    @Override
+                    public void onDiscovery(int filesExamined) {
+                        // Progress is not needed here.
+                    }
+
+                    @Override
+                    public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
+                        // Progress is not needed here.
+                    }
+                }, () -> { }));
+        assertTrue(Thread.interrupted());
+
+        navigate("#historyButton");
+        waitUntil("both scans are listed", () -> scans().getItems().size() == 2);
+        assertEquals(ScanStatus.CANCELLED, onFx(() -> scans().getItems().getFirst().status()));
+        for (int row : new int[] {0, 1}) {
+            onFx(() -> {
+                scans().getSelectionModel().select(row);
+                return null;
+            });
+            assertEquals(row == 0, onFx(() -> find(HISTORY, "#viewButton").isDisabled()));
+            assertEquals(row == 0, onFx(() -> find(HISTORY, "#reportButton").isDisabled()));
+            assertFalse(onFx(() -> find(HISTORY, "#deleteButton").isDisabled()));
+        }
+    }
+
+    @Test
+    void comparesEachScanWithTheCompletedOneBeforeIt() {
+        ScanSummary oldest = summary(1, 1, ScanStatus.COMPLETED, 5);
+        ScanSummary otherProject = summary(2, 2, ScanStatus.COMPLETED, 9);
+        ScanSummary stopped = summary(3, 1, ScanStatus.CANCELLED, 0);
+        ScanSummary newest = summary(4, 1, ScanStatus.COMPLETED, 3);
+
+        assertEquals(Map.of(4L, -2), HistoryController.findChanges(
+                List.of(newest, stopped, otherProject, oldest)));
+    }
+
+    private static ScanSummary summary(long id, long project, ScanStatus status, int critical) {
+        return new ScanSummary(id, project, "shop", status, Instant.EPOCH, Instant.EPOCH, 1, 0, 0,
+                0, Map.of(Severity.CRITICAL, critical));
+    }
+
+    @Test
+    void showsPreviousDecisions() throws Exception {
+        openWindow();
+        scan(project.toString());
+        navigate("#remediationButton");
+        waitUntil("the exposures are listed", () -> table(REMEDIATION).getItems().size() == 2);
+        onFx(() -> {
+            table(REMEDIATION).getSelectionModel().select(0);
+            comboBox(REMEDIATION, "#statusChoice").getSelectionModel().select(2);
+            return null;
+        });
+        click(REMEDIATION, "#saveButton");
+        click(REMEDIATION, "#activityButton");
+
+        TableView<?> activity = (TableView<?>) find(REMEDIATION, "#activityTable");
+        waitUntil("the decision is listed", () -> activity.getItems().size() == 1);
+        AuditEntry entry = (AuditEntry) onFx(() -> activity.getItems().getFirst());
+        assertEquals("shop", entry.project());
+        assertTrue(entry.detail().endsWith("set to Resolved"));
+        assertTrue(onFx(activity::isVisible));
+        assertFalse(onFx(() -> find(REMEDIATION, "#splitPane").isVisible()));
     }
 
     @Test

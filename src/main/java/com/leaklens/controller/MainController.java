@@ -8,6 +8,7 @@ import com.leaklens.config.AppInfo;
 import com.leaklens.config.Theme;
 import com.leaklens.database.DatabaseProbe;
 import com.leaklens.model.ScanSummary;
+import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SystemCheck;
 import com.leaklens.service.ApplicationServices;
@@ -83,12 +84,7 @@ public class MainController implements Navigator {
 
     @FXML
     private void initialize() {
-        // Selecting the current screen again would otherwise leave no button selected.
-        screens.selectedToggleProperty().addListener((observable, before, after) -> {
-            if (after == null) {
-                before.setSelected(true);
-            }
-        });
+        Views.keepOneSelected(screens);
         version.setText("Version " + AppInfo.version());
         background.run(() -> new SystemCheckService(new DatabaseProbe()).runChecks(),
                 this::showSystemChecks, failure -> systemStatus.setText("System check failed"));
@@ -166,6 +162,12 @@ public class MainController implements Navigator {
     @Override
     public void openFindings(ScanSummary scan) {
         findings.selectScan(scan);
+        findingsButton.fire();
+    }
+
+    @Override
+    public void openFinding(ScannedFinding finding) {
+        findings.selectFinding(finding);
         findingsButton.fire();
     }
 

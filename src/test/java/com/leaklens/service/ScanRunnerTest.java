@@ -126,7 +126,8 @@ class ScanRunnerTest {
     void doesNotRecordAFolderThatCannotBeScanned() throws Exception {
         Path file = Files.writeString(folder.resolve("file.txt"), "not a folder");
 
-        assertThrows(InvalidDirectoryException.class, () -> services.scanRunner()
+        assertThrows(InvalidDirectoryException.class,
+                () -> services.scanRunner(ScanOptions.defaults())
                 .run(file.toString(), new SilentListener(), () -> { }));
 
         assertTrue(scanLog().isEmpty());
@@ -137,6 +138,7 @@ class ScanRunnerTest {
     }
 
     private ScanRunner.Outcome run(ScanListener listener) throws Exception {
-        return services.scanRunner().run(project.toString(), listener, () -> { });
+        return services.scanRunner(ScanOptions.defaults())
+                .run(project.toString(), listener, () -> { });
     }
 }

@@ -54,7 +54,7 @@ Searching for secrets is not a new idea. LEAKLENS combines it with context analy
 | History | Saves every scan and shows what is new, recurring, unchanged or no longer detected |
 | Remediation | Recommends steps for each type of credential, and keeps your status and notes |
 | Reports | Saves a scan as PDF or CSV, without the secrets |
-| Dashboard | Shows totals, open risks, the trend of the last scanned project and recent scans |
+| Dashboard | Shows what needs action, totals, risks, recent exposures, recent scans and the trend of the last scanned project |
 | Settings | Lets you choose a dark or light theme, file types, skipped folders, the largest file size and the report folder |
 
 ## Screenshots
@@ -164,10 +164,10 @@ In VS Code, open the project folder, install the recommended Java extensions and
 | Screen | Purpose |
 |---|---|
 | Dashboard | An overview of the latest scan of every project |
-| New Scan | Choose a folder, follow or cancel the scan, and see what was found and skipped |
-| Findings | Filter and search findings, see their explanation, and save a decision |
-| Remediation | Follow each exposure through all scans until it is dealt with |
-| Scan History | Open, compare, report or delete the latest 200 scans |
+| New Scan | Choose a folder, use other options for one scan if needed, follow or cancel it, and see what was found and skipped |
+| Findings | Filter by scan, type, severity and status, search, see the explanation and masked value, and save a decision |
+| Remediation | Follow each exposure through all scans until it is dealt with, and look back at your decisions under **Activity** |
+| Scan History | See the latest 200 scans, including cancelled and failed ones. Open, compare, report or delete them |
 | Compare Scans | See what changed between two scans of a project |
 | Reports | Save a scan as a PDF or CSV file |
 | Settings | Change what is scanned and where reports are saved |
@@ -257,7 +257,7 @@ PDF is best for reading and printing. CSV opens in Excel for sorting and filteri
 - project details, scan date and files scanned
 - findings by severity and resolution figures
 - changes since the previous scan
-- every finding with its score, and the recommended steps
+- every finding with its ID, score, confidence and masked value, and the recommended steps
 
 Reports contain the project's folder path, which can include your Windows user name. Your notes are left out unless you include them.
 
@@ -376,7 +376,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 342 tests in one to two minutes. No windows open.
+This runs 348 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|

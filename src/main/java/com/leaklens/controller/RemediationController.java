@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
+import com.leaklens.model.AuditEntry;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.ResolutionStats;
 import com.leaklens.model.TrackedFinding;
@@ -22,6 +23,9 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.HBox;
 
 /**
  * Follows every exposure until it is dealt with. Unlike the findings screen, which shows single
@@ -31,6 +35,12 @@ class RemediationController implements Screen {
 
     private static final Choice<Predicate<TrackedFinding>> TO_FIX = new Choice<>("To fix",
             item -> item.finding().getStatus().needsAction() || item.foundAfterResolving());
+
+    private static final int DECISIONS = 200;
+
+    /** Everything on this screen, loaded together so that both views match. */
+    private record Content(List<TrackedFinding> findings, List<AuditEntry> decisions) {
+    }
 
     private final HistoryService history;
     private final Background background;
@@ -58,6 +68,14 @@ class RemediationController implements Screen {
     private SplitPane splitPane;
     @FXML
     private TableView<TrackedFinding> table;
+    @FXML
+    private HBox filterBar;
+    @FXML
+    private ToggleGroup views;
+    @FXML
+    private ToggleButton activityButton;
+    @FXML
+    private TableView<AuditEntry> activityTable;
 
     RemediationController(HistoryService history, Background background) {
         this.history = history;
@@ -80,6 +98,7 @@ class RemediationController implements Screen {
         viewChoice.valueProperty().addListener(observable -> applyFilter());
         searchField.textProperty().addListener(observable -> applyFilter());
         setUpTable();
+        setUpActivity();
 
         Parent detailsView = Views.load("finding-details", details);
         SplitPane.setResizableWithParent(detailsView, false);
@@ -94,7 +113,8 @@ class RemediationController implements Screen {
 
     @Override
     public void refresh() {
-        background.run(history::findTrackedFindings, this::show,
+        background.run(() -> new Content(history.findTrackedFindings(),
+                history.findDecisions(DECISIONS)), this::show,
                 failure -> message.setText(ErrorText.describe(failure)));
     }
 
@@ -117,8 +137,24 @@ class RemediationController implements Screen {
                         after == null ? "" : describeTimeline(after)));
     }
 
-    private void show(List<TrackedFinding> loaded) {
+    private void setUpActivity() {
+        Views.keepOneSelected(views);
+        activityTable.visibleProperty().bind(activityButton.selectedProperty());
+        splitPane.visibleProperty().bind(activityButton.selectedProperty().not());
+        filterBar.visibleProperty().bind(splitPane.visibleProperty());
+        activityTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        activityTable.getColumns().add(TableColumns.time("When", AuditEntry::createdAt));
+        TableColumn<AuditEntry, String> project =
+                TableColumns.text("Project", 180, AuditEntry::project);
+        project.setMaxWidth(260);
+        activityTable.getColumns().add(project);
+        activityTable.getColumns().add(TableColumns.text("Decision", 500, AuditEntry::detail));
+    }
+
+    private void show(Content content) {
         message.setText("");
+        activityTable.getItems().setAll(content.decisions());
+        List<TrackedFinding> loaded = content.findings();
         ResolutionStats stats = ResolutionStats.of(
                 loaded.stream().map(TrackedFinding::finding).toList());
         toFixCount.setText(count(loaded, TO_FIX.value()));
