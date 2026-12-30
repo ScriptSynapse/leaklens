@@ -48,6 +48,7 @@ class FindingDetailsController {
     /** Keeps unsaved changes when the user looks at another finding and then returns. */
     private final Map<DecisionKey, Draft> drafts = new HashMap<>();
     private ScannedFinding shown;
+    private DecisionKey lastSaved;
 
     @FXML
     private VBox emptyPanel;
@@ -59,6 +60,8 @@ class FindingDetailsController {
     private Label locationLabel;
     @FXML
     private Label scanLabel;
+    @FXML
+    private Label timelineLabel;
     @FXML
     private Label scoreLabel;
     @FXML
@@ -86,6 +89,7 @@ class FindingDetailsController {
 
     @FXML
     private void initialize() {
+        Views.hideWhenEmpty(timelineLabel);
         for (FindingStatus status : FindingStatus.values()) {
             statusChoice.getItems().add(choiceOf(status));
         }
@@ -95,6 +99,11 @@ class FindingDetailsController {
 
     /** Shows a finding, or a hint if none is selected. */
     void show(ScannedFinding item) {
+        show(item, "");
+    }
+
+    /** @param timeline what is known about the finding from other scans, or empty text */
+    void show(ScannedFinding item, String timeline) {
         keepDraft();
         shown = null; // Stops the fields below from being compared with the previous finding.
         emptyPanel.setVisible(item == null);
@@ -107,6 +116,7 @@ class FindingDetailsController {
         locationLabel.setText(finding.getRelativePath() + ", line " + finding.getLineNumber());
         scanLabel.setText(item.scan().projectName() + ", scanned "
                 + Formats.dateTime(item.scan().finishedAt()));
+        timelineLabel.setText(timeline);
         scoreLabel.setText(String.valueOf(finding.getRiskScore()));
         severityBox.getChildren().setAll(List.of(SeverityStyle.createLabel(finding.getSeverity())));
         factorList.getChildren().setAll(
@@ -124,6 +134,11 @@ class FindingDetailsController {
         detailsPanel.setVvalue(0);
         shown = item;
         updateSaveButton();
+        if (DecisionKey.of(item).equals(lastSaved) && !hasChanges()) {
+            saveMessage.setText("Saved"); // The list was reloaded because of the save.
+        } else {
+            lastSaved = null;
+        }
     }
 
     @FXML
@@ -138,6 +153,7 @@ class FindingDetailsController {
             return item;
         }, saved -> {
             drafts.remove(DecisionKey.of(saved));
+            lastSaved = DecisionKey.of(saved);
             onSaved.accept(saved);
             if (shown == saved) {
                 updateSaveButton();

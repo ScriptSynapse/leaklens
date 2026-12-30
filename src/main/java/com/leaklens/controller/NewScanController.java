@@ -1,9 +1,13 @@
 package com.leaklens.controller;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.leaklens.model.ScanChange;
+import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
@@ -53,6 +57,10 @@ class NewScanController implements Screen {
     private Label resultSummary;
     @FXML
     private FlowPane resultSeverities;
+    @FXML
+    private Label resultChanges;
+    @FXML
+    private Button compareButton;
     @FXML
     private Label resultIgnored;
     @FXML
@@ -131,6 +139,11 @@ class NewScanController implements Screen {
         navigator.openFindings(lastScan);
     }
 
+    @FXML
+    private void openComparison() {
+        navigator.openComparison(lastScan);
+    }
+
     void shutdown() {
         if (task != null) {
             task.cancel();
@@ -166,8 +179,18 @@ class NewScanController implements Screen {
         resultIgnored.setText(Formats.count(result.ignoredCandidates(), "harmless value")
                 + " dismissed, such as placeholders and references");
         resultSkipped.setText(describeSkipped(result.discovery().countBySkipReason()));
+        resultChanges.setText(outcome.changes().map(NewScanController::describeChanges)
+                .orElse("This is the first scan of this project."));
+        compareButton.setDisable(outcome.changes().isEmpty());
         viewFindingsButton.setDisable(total == 0);
         resultPanel.setVisible(true);
+    }
+
+    private static String describeChanges(ScanComparison changes) {
+        return "Since the previous scan: " + Arrays.stream(ScanChange.values())
+                .map(change -> Formats.number(changes.count(change)) + " "
+                        + change.displayName().toLowerCase(Locale.ROOT))
+                .collect(Collectors.joining(", "));
     }
 
     /** Shows what was not scanned, so the user knows where a secret could still be hidden. */

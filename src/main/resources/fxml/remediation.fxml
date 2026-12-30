@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox>
+        <Label text="Remediation" styleClass="screen-title"/>
+        <Label text="Every exposure found so far, followed until it is dealt with" styleClass="muted"/>
+    </VBox>
+    <HBox styleClass="panel, stat-strip" minHeight="-Infinity">
+        <VBox styleClass="stat, stat-first" HBox.hgrow="ALWAYS">
+            <Label fx:id="toFixCount" text="0" styleClass="stat-value"/>
+            <Label text="To fix" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="foundAgainCount" text="0" styleClass="stat-value"/>
+            <Label text="Found after resolving" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="goneCount" text="0" styleClass="stat-value"/>
+            <Label text="Gone, but not closed" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="resolvedCount" text="0" styleClass="stat-value"/>
+            <Label text="Resolved" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="resolvedPercentage" text="0" styleClass="stat-value"/>
+            <Label text="Share resolved" styleClass="muted"/>
+        </VBox>
+    </HBox>
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <ComboBox fx:id="viewChoice" accessibleText="View" prefWidth="210"/>
+        <TextField fx:id="searchField" promptText="Search file, type or project" HBox.hgrow="ALWAYS"/>
+    </HBox>
+    <Label fx:id="message" styleClass="error-message" wrapText="true"/>
+    <SplitPane fx:id="splitPane" VBox.vgrow="ALWAYS">
+        <TableView fx:id="table" minWidth="480"/>
+    </SplitPane>
+</VBox>

@@ -239,3 +239,16 @@
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; }
 .scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-padding: 0; -fx-shape: null; }
 .corner { -fx-background-color: transparent; }
+
+/* Forms */
+.form { -fx-spacing: 7; }
+.form .details-heading { -fx-padding: 8 0 0 0; }
+.check-box { -fx-text-fill: -ll-text; -fx-padding: 8 0 0 0; }
+.check-box .box {
+    -fx-background-color: -ll-raised;
+    -fx-background-radius: 3;
+    -fx-border-color: -ll-control-border;
+    -fx-border-radius: 3;
+}
+.check-box:focused .box { -fx-border-color: -ll-focus; }
+.check-box:selected .mark { -fx-background-color: -ll-text; }

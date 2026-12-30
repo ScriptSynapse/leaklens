@@ -4,16 +4,22 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.leaklens.model.CredentialType;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.RiskAssessment;
 import com.leaklens.model.RiskFactor;
+import com.leaklens.model.ScanSummary;
+import com.leaklens.model.Sightings;
 
 /** Stores findings together with the factors that explain their risk scores. */
 public class FindingDao extends AbstractDao {
@@ -62,6 +68,35 @@ public class FindingDao extends AbstractDao {
                 WHERE findings.scan_id = ?
                 ORDER BY risk_score DESC, findings.relative_path, line_number, findings.id
                 """, row -> map(row, factors), scanId);
+    }
+
+    /** Returns what was found by any scan of a project that is older than the given scan. */
+    public Set<FindingKey> findKeysBefore(ScanSummary scan) throws SQLException {
+        long finishedAt = scan.finishedAt().toEpochMilli();
+        return new HashSet<>(query("""
+                SELECT DISTINCT fingerprint, relative_path
+                FROM findings JOIN scans ON scans.id = findings.scan_id
+                WHERE project_id = ? AND (finished_at < ? OR (finished_at = ? AND scans.id < ?))
+                """, row -> new FindingKey(row.getString("fingerprint"), row.getString("relative_path")),
+                scan.projectId(), finishedAt, finishedAt, scan.id()));
+    }
+
+    /** Summarises, for one project, when each secret in each file was seen by its scans. */
+    public Map<FindingKey, Sightings> findSightings(long projectId) throws SQLException {
+        Map<FindingKey, Sightings> sightings = new HashMap<>();
+        // Scans are read oldest first, so the last row seen for a key is its newest scan.
+        query("""
+                SELECT DISTINCT fingerprint, relative_path, scans.id AS scan_id, finished_at
+                FROM findings JOIN scans ON scans.id = findings.scan_id
+                WHERE project_id = ?
+                ORDER BY finished_at, scans.id
+                """, row -> sightings.merge(
+                        new FindingKey(row.getString("fingerprint"), row.getString("relative_path")),
+                        Sightings.first(row.getLong("scan_id"),
+                                Instant.ofEpochMilli(row.getLong("finished_at"))),
+                        Sightings::followedBy),
+                projectId);
+        return sightings;
     }
 
     /** Loads all factors with one query instead of one query for each finding. */

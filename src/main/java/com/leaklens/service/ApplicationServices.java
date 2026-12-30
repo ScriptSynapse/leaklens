@@ -4,21 +4,31 @@ import java.nio.file.Path;
 
 import com.leaklens.analysis.FingerprintKeyStore;
 import com.leaklens.analysis.Fingerprinter;
+import com.leaklens.config.SettingsStore;
 import com.leaklens.database.Database;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.exception.FingerprintKeyException;
-import com.leaklens.scanner.ScanOptions;
 
-/**
- * Everything the user interface needs to do its work.
- *
- * @param scans   runs scans
- * @param history saves scans and reads them back
- */
-public record ApplicationServices(ScanService scans, HistoryService history) {
+/** Everything the user interface needs to do its work. */
+public final class ApplicationServices {
 
-    /** The folder that holds the database and the fingerprint key. */
+    private final Path dataFolder;
+    private final SettingsStore settings;
+    private final HistoryService history;
+    private final ReportService reports;
+    private final DetectionEngine detectionEngine = DetectionEngine.createDefault();
+    private final Fingerprinter fingerprinter;
+
+    private ApplicationServices(Path dataFolder, Database database, byte[] key) {
+        this.dataFolder = dataFolder;
+        this.settings = new SettingsStore(dataFolder.resolve("settings.properties"));
+        this.history = new HistoryService(database);
+        this.reports = new ReportService(history);
+        this.fingerprinter = new Fingerprinter(key);
+    }
+
+    /** The folder that holds the database, the fingerprint key and the settings. */
     public static Path defaultDataFolder() {
         return Path.of(System.getProperty("user.home"), ".leaklens");
     }
@@ -28,9 +38,27 @@ public record ApplicationServices(ScanService scans, HistoryService history) {
             throws DatabaseException, FingerprintKeyException {
         Database database = Database.open(dataFolder.resolve("leaklens.db"));
         byte[] key = new FingerprintKeyStore(dataFolder.resolve("fingerprint.key")).loadOrCreate();
-        return new ApplicationServices(
-                new ScanService(ScanOptions.defaults(), DetectionEngine.createDefault(),
-                        new Fingerprinter(key)),
-                new HistoryService(database));
+        return new ApplicationServices(dataFolder, database, key);
+    }
+
+    /** Creates a scanner that uses the settings as they are now. */
+    public ScanService scans() {
+        return new ScanService(settings.current().scanOptions(), detectionEngine, fingerprinter);
+    }
+
+    public HistoryService history() {
+        return history;
+    }
+
+    public ReportService reports() {
+        return reports;
+    }
+
+    public SettingsStore settings() {
+        return settings;
+    }
+
+    public Path dataFolder() {
+        return dataFolder;
     }
 }

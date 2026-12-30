@@ -23,6 +23,6 @@
     </HBox>
     <Label fx:id="message" styleClass="error-message" wrapText="true"/>
     <SplitPane fx:id="splitPane" VBox.vgrow="ALWAYS">
-        <TableView fx:id="table" minWidth="300"/>
+        <TableView fx:id="table" minWidth="480"/>
     </SplitPane>
 </VBox>

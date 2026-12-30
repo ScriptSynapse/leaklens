@@ -4,7 +4,7 @@
 
 A Java-based credential exposure detection and risk intelligence platform that scans local codebases for leaked secrets, analyses contextual risk, tracks exposure history, and provides actionable remediation guidance.
 
-> **Status: in development.** Phases 1 to 5 are in place: you can scan a folder, review the findings, record decisions and browse earlier scans. Scan comparison, exported reports and settings are not built yet.
+> **Status: in development.** Phases 1 to 6 are in place, so every planned feature works. Final testing, screenshots and documentation are still to come.
 
 ## Technology
 
@@ -13,6 +13,7 @@ A Java-based credential exposure detection and risk intelligence platform that s
 | Java 21 | Core language |
 | JavaFX 21 | Desktop interface, styled with CSS |
 | SQLite and JDBC | Local database |
+| Apache PDFBox | PDF reports |
 | Maven | Build management |
 | JUnit 5 | Testing |
 
@@ -39,7 +40,11 @@ In VS Code, open the project folder and start the **Run LEAKLENS** configuration
 | Dashboard | The latest scan of every project: totals, open risks by severity, the trend of the last scanned project, and recent scans |
 | New Scan | Choose a folder, follow or cancel the scan, and see what was found and what was skipped |
 | Findings | Filter and search findings, see why each one was reported and how to fix it, and save a status and note |
-| Scan History | Open or delete the latest 200 scans |
+| Remediation | Follow each exposure through all scans until it is dealt with |
+| Scan History | Open, compare, report or delete the latest 200 scans |
+| Compare Scans | See what changed between two scans of a project |
+| Reports | Save a scan as a PDF or CSV file |
+| Settings | Choose file types, skipped folders, the largest file size and the report folder |
 
 The dashboard counts a finding as "to fix" while its status is Open or Under Review.
 
@@ -117,6 +122,34 @@ Completed scans are saved in a SQLite database in the `.leaklens` folder of the 
 
 The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql).
 
+## Comparing scans
+
+Two findings match if they have the same secret in the same file. Line numbers are ignored, so moving code does not create new findings.
+
+| Change | Meaning |
+|---|---|
+| New | Not found in any earlier scan |
+| Recurring | Missing from the earlier scan, but found by one before it |
+| Unchanged | Found in both scans |
+| No longer detected | Found only in the earlier scan |
+
+"No longer detected" does not mean safe. The file may have been skipped, for example after a change in the settings, and an exposed credential still has to be replaced.
+
+The Remediation screen points out two cases: secrets that a scan found again after they were marked as Resolved, and secrets that are gone but still have an open status.
+
+## Reports
+
+Both formats contain the project details, scan date, files scanned, findings by severity, resolution figures, changes since the previous scan, every finding with its score, and the recommended steps.
+
+- Detected values are never included, because LEAKLENS does not store them.
+- Your notes are left out unless you choose to include them.
+- Reports do contain the project's folder path, which can include your Windows user name.
+- In CSV files, text that a spreadsheet could run as a formula is made harmless.
+
+## Settings
+
+Settings are saved in `settings.properties` in the `.leaklens` folder and apply to new scans. If the file is damaged, LEAKLENS uses the default settings and says so on the Settings screen.
+
 ## Project structure
 
 ```text
@@ -125,10 +158,11 @@ src/main/java/com/leaklens/
   LeakLensApp.java   Creates the JavaFX window
   model/             Data types shared by every layer
   exception/         Failures that can be explained to the user
+  config/            Settings
   scanner/           File discovery
   detection/         Secret detection rules
   analysis/          Context analysis and risk scoring
-  remediation/       Remediation advice and tracking
+  remediation/       Remediation advice
   database/          SQLite access through JDBC
   reports/           CSV and PDF export
   service/           Coordinates the other layers
@@ -136,10 +170,8 @@ src/main/java/com/leaklens/
   util/              Shared helpers
 src/main/resources/  FXML views, CSS and icons
 src/test/java/       JUnit tests
-reports/             Default folder for exported reports (contents not committed)
+reports/             A place for your own exported reports (contents not committed)
 ```
-
-Packages for later phases currently contain only a description of their purpose.
 
 ## Progress
 
@@ -148,7 +180,7 @@ Packages for later phases currently contain only a description of their purpose.
 - [x] Phase 3: Detection engine
 - [x] Phase 4: Database
 - [x] Phase 5: JavaFX interface
-- [ ] Phase 6: Advanced functionality
+- [x] Phase 6: Advanced functionality
 - [ ] Phase 7: Testing and polish
 - [ ] Phase 8: Final delivery
 

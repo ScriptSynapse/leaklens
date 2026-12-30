@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fitToWidth="true" hbarPolicy="NEVER">
+    <VBox styleClass="screen">
+        <VBox>
+            <Label text="Settings" styleClass="screen-title"/>
+            <Label text="Changes apply to new scans. Saved scans stay as they are." styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="panel, form" maxWidth="820">
+            <Label text="File types to scan" labelFor="$extensionsField" styleClass="details-heading"/>
+            <TextArea fx:id="extensionsField" wrapText="true" prefRowCount="2" minHeight="58"/>
+            <Label text="Separate them with spaces. env includes variants such as .env.local." styleClass="muted" wrapText="true"/>
+            <Label text="Folders to skip" labelFor="$foldersField" styleClass="details-heading"/>
+            <TextArea fx:id="foldersField" wrapText="true" prefRowCount="2" minHeight="58"/>
+            <Label text="Separate them with commas. A folder with this name is skipped wherever it is." styleClass="muted" wrapText="true"/>
+            <Label text="Largest file to scan, in MB" labelFor="$sizeField" styleClass="details-heading"/>
+            <TextField fx:id="sizeField" maxWidth="100"/>
+            <Label text="Suggested folder for reports" labelFor="$reportFolderField" styleClass="details-heading"/>
+            <HBox spacing="8">
+                <TextField fx:id="reportFolderField" HBox.hgrow="ALWAYS"/>
+                <Button text="Browse..." onAction="#chooseReportFolder" minWidth="-Infinity"/>
+            </HBox>
+            <Label fx:id="message" styleClass="error-message" wrapText="true"/>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Button fx:id="saveButton" text="Save settings" onAction="#save" styleClass="primary" minWidth="-Infinity"/>
+                <Button fx:id="defaultsButton" text="Fill in defaults" onAction="#restoreDefaults" minWidth="-Infinity"/>
+                <Label fx:id="status" styleClass="muted"/>
+            </HBox>
+        </VBox>
+        <VBox styleClass="panel, form" maxWidth="820">
+            <Label text="Where your data is" styleClass="details-heading"/>
+            <Label fx:id="dataFolder" wrapText="true"/>
+            <Label text="This folder holds the scan history, these settings and the key that recognises secrets between scans. If the key is lost, old findings can no longer be matched." styleClass="muted" wrapText="true"/>
+            <Button text="Open folder" onAction="#openDataFolder"/>
+        </VBox>
+    </VBox>
+</ScrollPane>

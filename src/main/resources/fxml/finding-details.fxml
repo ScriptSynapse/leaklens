@@ -27,6 +27,7 @@
                     <HBox fx:id="severityBox" alignment="CENTER_RIGHT"/>
                 </VBox>
             </HBox>
+            <Label fx:id="timelineLabel" wrapText="true"/>
             <Label text="The detected value is never stored, so open the file to see it." styleClass="muted" wrapText="true"/>
             <VBox styleClass="details-section">
                 <Label text="Your decision" styleClass="details-heading"/>

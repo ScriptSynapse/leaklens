@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox>
+        <Label text="Reports" styleClass="screen-title"/>
+        <Label text="Save a scan as a file. Detected values are never included." styleClass="muted"/>
+    </VBox>
+    <VBox styleClass="panel, form" maxWidth="820">
+        <Label text="Scan" labelFor="$scanChoice" styleClass="details-heading"/>
+        <ComboBox fx:id="scanChoice" maxWidth="Infinity"/>
+        <Label fx:id="summary" styleClass="muted"/>
+        <Label text="Format" labelFor="$formatChoice" styleClass="details-heading"/>
+        <ComboBox fx:id="formatChoice" prefWidth="160"/>
+        <Label text="PDF is best for reading and printing. CSV opens in Excel for sorting and filtering." styleClass="muted" wrapText="true"/>
+        <CheckBox fx:id="notesBox" text="Include my notes"/>
+        <Label text="Notes are your own text. Before sharing a report, check that they contain nothing private." styleClass="muted" wrapText="true"/>
+        <Label fx:id="message" styleClass="error-message" wrapText="true"/>
+        <Button fx:id="saveButton" text="Save report..." onAction="#chooseFile" styleClass="primary"/>
+    </VBox>
+    <VBox fx:id="savedPanel" visible="false" styleClass="panel" maxWidth="820">
+        <Label fx:id="savedLabel" wrapText="true"/>
+        <HBox spacing="8">
+            <Button text="Open report" onAction="#openReport"/>
+            <Button text="Open folder" onAction="#openFolder"/>
+        </HBox>
+    </VBox>
+</VBox>

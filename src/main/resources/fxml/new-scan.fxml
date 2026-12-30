@@ -33,9 +33,13 @@
             <Label fx:id="resultTitle" styleClass="section-title"/>
             <Label fx:id="resultSummary"/>
             <FlowPane fx:id="resultSeverities" hgap="28" vgap="8" styleClass="result-severities"/>
+            <Label fx:id="resultChanges" wrapText="true"/>
             <Label fx:id="resultIgnored" styleClass="muted" wrapText="true"/>
             <Label fx:id="resultSkipped" styleClass="muted" wrapText="true"/>
-            <Button fx:id="viewFindingsButton" text="View findings" onAction="#openFindings" styleClass="primary"/>
+            <HBox spacing="8">
+                <Button fx:id="viewFindingsButton" text="View findings" onAction="#openFindings" styleClass="primary"/>
+                <Button fx:id="compareButton" text="Compare with previous" onAction="#openComparison"/>
+            </HBox>
         </VBox>
     </StackPane>
 </VBox>

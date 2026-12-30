@@ -10,6 +10,12 @@ interface Navigator {
 
     void openHistory();
 
+    /** Compares a scan with the one before it. */
+    void openComparison(ScanSummary scan);
+
+    /** Prepares a report of one scan. */
+    void openReport(ScanSummary scan);
+
     /** Opens the findings of one scan. */
     void openFindings(ScanSummary scan);
 

@@ -28,8 +28,20 @@
                 <ToggleButton fx:id="findingsButton" text="Findings" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
                     <graphic><SVGPath styleClass="nav-icon" content="M1 2h3v3H1z M6 2.5h9v2H6z M1 6.5h3v3H1z M6 7h9v2H6z M1 11h3v3H1z M6 11.5h9v2H6z"/></graphic>
                 </ToggleButton>
+                <ToggleButton fx:id="remediationButton" text="Remediation" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
+                    <graphic><SVGPath styleClass="nav-icon" content="M6 11.2L2.8 8L1.4 9.4L6 14L15 5L13.6 3.6z"/></graphic>
+                </ToggleButton>
                 <ToggleButton fx:id="historyButton" text="Scan History" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
                     <graphic><SVGPath fillRule="EVEN_ODD" styleClass="nav-icon" content="M8 1a7 7 0 1 0 0 14a7 7 0 1 0 0 -14z M8 3a5 5 0 1 1 0 10a5 5 0 1 1 0 -10z M7.2 4.5h1.6v3.2l2.3 1.4l-0.8 1.3l-3.1 -1.9z"/></graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="comparisonButton" text="Compare Scans" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
+                    <graphic><SVGPath styleClass="nav-icon" content="M1 4h9V1l5 4l-5 4V6H1z M15 12H6v3l-5 -4l5 -4v3h9z"/></graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="reportsButton" text="Reports" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
+                    <graphic><SVGPath fillRule="EVEN_ODD" styleClass="nav-icon" content="M1 1h10l4 4v10H1z M4 6.5v1.5h8V6.5z M4 10.5v1.5h8v-1.5z"/></graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="settingsButton" text="Settings" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
+                    <graphic><SVGPath styleClass="nav-icon" content="M1 3h8V1.5h2V3h4v2h-4v1.5H9V5H1z M1 11h3V9.5h2V11h9v2H6v1.5H4V13H1z"/></graphic>
                 </ToggleButton>
             </VBox>
             <Region VBox.vgrow="ALWAYS"/>

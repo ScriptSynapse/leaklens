@@ -1,13 +1,17 @@
 package com.leaklens.controller;
 
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
+import com.leaklens.model.Finding;
 import com.leaklens.model.ScanSummary;
+import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
 import com.leaklens.util.Formats;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -61,6 +65,56 @@ final class TableColumns {
                 create(title, width, value, (cell, number) -> cell.setText(Formats.number(number)));
         column.getStyleClass().add("number-column");
         return column;
+    }
+
+    /** Adds the columns that describe a finding and returns the score, so tables can sort by it. */
+    static <R> TableColumn<R, Integer> addFindingColumns(TableView<R> table,
+            Function<R, Finding> finding) {
+        TableColumn<R, Severity> severity = create("Severity", 96,
+                row -> finding.apply(row).getSeverity(),
+                (cell, value) -> cell.setGraphic(SeverityStyle.createLabel(value)));
+        TableColumn<R, Integer> score =
+                number("Score", 74, row -> finding.apply(row).getRiskScore());
+        score.setSortType(TableColumn.SortType.DESCENDING);
+        fixWidth(severity);
+        fixWidth(score);
+        table.getColumns().add(severity);
+        table.getColumns().add(score);
+        TableColumn<R, String> type =
+                text("Type", 150, row -> finding.apply(row).getType().displayName());
+        type.setMinWidth(70);
+        TableColumn<R, String> location = create("Location", 210, row -> location(finding.apply(row)),
+                (cell, text) -> {
+                    cell.setText(text);
+                    cell.setTooltip(new Tooltip(text));
+                    // The file name at the end of a long path matters most.
+                    cell.setTextOverrun(OverrunStyle.LEADING_ELLIPSIS);
+                });
+        location.setMinWidth(110);
+        table.getColumns().add(type);
+        table.getColumns().add(location);
+        return score;
+    }
+
+    static <R> TableColumn<R, String> status(Function<R, Finding> finding) {
+        return fixWidth(text("Status", 112, row -> finding.apply(row).getStatus().displayName()));
+    }
+
+    /** Keeps a short column at its width, so that all remaining space goes to longer values. */
+    static <R, V> TableColumn<R, V> fixWidth(TableColumn<R, V> column) {
+        column.setMinWidth(column.getPrefWidth());
+        column.setMaxWidth(column.getPrefWidth());
+        return column;
+    }
+
+    static String location(Finding finding) {
+        return finding.getRelativePath() + ":" + finding.getLineNumber();
+    }
+
+    /** Checks a finding against search text that is already in lower case. */
+    static boolean matches(ScannedFinding item, String search) {
+        return (location(item.finding()) + " " + item.finding().getType().displayName() + " "
+                + item.scan().projectName()).toLowerCase(Locale.ROOT).contains(search);
     }
 
     /** Sets up a table of scans. Double-clicking a row, or pressing Enter, opens it. */

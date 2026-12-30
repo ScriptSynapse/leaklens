@@ -30,6 +30,10 @@ public class MainController implements Navigator {
     private NewScanController newScan;
     private FindingsController findings;
     private HistoryController history;
+    private RemediationController remediation;
+    private ComparisonController comparison;
+    private ReportsController reports;
+    private SettingsController settings;
 
     @FXML
     private VBox navigation;
@@ -43,6 +47,14 @@ public class MainController implements Navigator {
     private ToggleButton findingsButton;
     @FXML
     private ToggleButton historyButton;
+    @FXML
+    private ToggleButton remediationButton;
+    @FXML
+    private ToggleButton comparisonButton;
+    @FXML
+    private ToggleButton reportsButton;
+    @FXML
+    private ToggleButton settingsButton;
     @FXML
     private Label systemStatus;
     @FXML
@@ -88,10 +100,18 @@ public class MainController implements Navigator {
         newScan = new NewScanController(services, this);
         findings = new FindingsController(services.history(), background);
         history = new HistoryController(services.history(), background, this);
+        remediation = new RemediationController(services.history(), background);
+        comparison = new ComparisonController(services.history(), background, this);
+        reports = new ReportsController(services, background);
+        settings = new SettingsController(services, background);
         addScreen("dashboard", dashboard, dashboardButton);
         addScreen("new-scan", newScan, newScanButton);
         addScreen("findings", findings, findingsButton);
         addScreen("history", history, historyButton);
+        addScreen("remediation", remediation, remediationButton);
+        addScreen("comparison", comparison, comparisonButton);
+        addScreen("reports", reports, reportsButton);
+        addScreen("settings", settings, settingsButton);
         content.getChildren().remove(startupPanel);
         navigation.setDisable(false);
         dashboardButton.fire();
@@ -117,6 +137,18 @@ public class MainController implements Navigator {
     }
 
     @Override
+    public void openComparison(ScanSummary scan) {
+        comparison.selectScan(scan);
+        comparisonButton.fire();
+    }
+
+    @Override
+    public void openReport(ScanSummary scan) {
+        reports.selectScan(scan);
+        reportsButton.fire();
+    }
+
+    @Override
     public void openFindings(ScanSummary scan) {
         findings.selectScan(scan);
         findingsButton.fire();
@@ -126,6 +158,11 @@ public class MainController implements Navigator {
     public void openFindingsNeedingAction(Severity severity) {
         findings.selectNeedingAction(severity);
         findingsButton.fire();
+    }
+
+    /** Lets tests save a report without the file dialog of the operating system. */
+    ReportsController reports() {
+        return reports;
     }
 
     /** Stops a running scan and waits briefly for unfinished saving. */

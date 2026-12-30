@@ -40,6 +40,7 @@ import com.leaklens.model.Severity;
 import com.leaklens.model.SkipReason;
 import com.leaklens.model.SkippedPath;
 import com.leaklens.model.SourceFile;
+import com.leaklens.model.TrackedFinding;
 import com.leaklens.scanner.ScanOptions;
 
 class HistoryServiceTest {
@@ -113,6 +114,56 @@ class HistoryServiceTest {
 
         assertEquals(List.of("blog.yml", "new.yml"), history.findFindings(latest).stream()
                 .map(item -> item.finding().getRelativePath()).toList());
+    }
+
+    @Test
+    void comparesTwoScansOfAProject() throws Exception {
+        ScanSummary first = history.save(scan("shop", START, finding("back.yml", 90, FINGERPRINT_A)));
+        ScanSummary second = history.save(scan("shop", START.plusSeconds(60),
+                finding("same.yml", 50, FINGERPRINT_A), finding("gone.yml", 50, FINGERPRINT_B)));
+        ScanSummary third = history.save(scan("shop", START.plusSeconds(120),
+                finding("same.yml", 50, FINGERPRINT_A), finding("back.yml", 90, FINGERPRINT_A),
+                finding("new.yml", 40, FINGERPRINT_B)));
+        history.save(scan("blog", START.plusSeconds(90), finding("new.yml", 40, FINGERPRINT_B)));
+
+        assertEquals(second, history.findPreviousScan(third).orElseThrow());
+        assertTrue(history.findPreviousScan(first).isEmpty());
+        assertEquals(List.of("NEW new.yml", "RECURRING back.yml", "UNCHANGED same.yml",
+                "NOT_DETECTED gone.yml"), history.compare(second, third).findings().stream()
+                .map(row -> row.change() + " " + row.item().finding().getRelativePath()).toList());
+    }
+
+    @Test
+    void followsEachExposureThroughAllScans() throws Exception {
+        ScanSummary first = history.save(scan("shop", START, finding("a.yml", 50, FINGERPRINT_A),
+                finding("a.yml", 50, FINGERPRINT_A), finding("gone.yml", 70, FINGERPRINT_B)));
+        Finding decided = history.findFindings(first.id()).get(1);
+        history.updateFinding(first.projectId(), decided, FindingStatus.RESOLVED, "");
+        Instant later = Instant.now().plusSeconds(60);
+        history.save(scan("shop", later, finding("a.yml", 55, FINGERPRINT_A)));
+
+        List<TrackedFinding> tracked = history.findTrackedFindings();
+
+        assertEquals(2, tracked.size());
+        TrackedFinding gone = tracked.getFirst();
+        assertEquals("gone.yml", gone.finding().getRelativePath());
+        assertEquals(1, gone.sightings().scans());
+        assertFalse(gone.stillDetected());
+        assertTrue(gone.goneButOpen());
+        TrackedFinding again = tracked.getLast();
+        assertEquals(55, again.finding().getRiskScore(), "Shows the newest scan");
+        assertEquals(2, again.sightings().scans());
+        assertEquals(START.plusSeconds(2), again.sightings().firstSeen());
+        assertTrue(again.foundAfterResolving());
+    }
+
+    @Test
+    void doesNotReportAFreshDecisionAsFoundAgain() throws Exception {
+        ScanSummary scan = history.save(scan("shop", START, finding("a.yml", 50, FINGERPRINT_A)));
+        history.updateFinding(scan.projectId(), history.findFindings(scan.id()).getFirst(),
+                FindingStatus.RESOLVED, "");
+
+        assertFalse(history.findTrackedFindings().getFirst().foundAfterResolving());
     }
 
     @Test

@@ -6,7 +6,8 @@ public enum AuditAction {
     SCAN_SAVED("Scan saved"),
     FINDING_UPDATED("Finding updated"),
     SCAN_DELETED("Scan deleted"),
-    PROJECT_DELETED("Project deleted");
+    PROJECT_DELETED("Project deleted"),
+    REPORT_EXPORTED("Report exported");
 
     private final String displayName;
 

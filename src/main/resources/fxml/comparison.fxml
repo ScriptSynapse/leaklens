@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <HBox styleClass="screen-header">
+        <VBox>
+            <Label text="Compare scans" styleClass="screen-title"/>
+            <Label text="What changed between two scans of the same project" styleClass="muted"/>
+        </VBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="viewButton" text="View findings" onAction="#openFindings"/>
+    </HBox>
+    <HBox spacing="16" alignment="BOTTOM_LEFT">
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="Scan" labelFor="$currentChoice" styleClass="muted"/>
+            <ComboBox fx:id="currentChoice" maxWidth="Infinity" prefWidth="260"/>
+        </VBox>
+        <VBox spacing="4" HBox.hgrow="ALWAYS">
+            <Label text="Compare with earlier scan" labelFor="$baselineChoice" styleClass="muted"/>
+            <ComboBox fx:id="baselineChoice" maxWidth="Infinity" prefWidth="260"/>
+        </VBox>
+        <VBox spacing="4">
+            <Label text="Show" labelFor="$changeChoice" styleClass="muted"/>
+            <ComboBox fx:id="changeChoice" prefWidth="180"/>
+        </VBox>
+    </HBox>
+    <Label fx:id="message" styleClass="error-message" wrapText="true"/>
+    <HBox styleClass="panel, stat-strip" minHeight="-Infinity">
+        <VBox styleClass="stat, stat-first" HBox.hgrow="ALWAYS">
+            <Label fx:id="newCount" text="0" styleClass="stat-value"/>
+            <Label text="New" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="recurringCount" text="0" styleClass="stat-value"/>
+            <Label text="Recurring" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="unchangedCount" text="0" styleClass="stat-value"/>
+            <Label text="Unchanged" styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+            <Label fx:id="notDetectedCount" text="0" styleClass="stat-value"/>
+            <Label text="No longer detected" styleClass="muted"/>
+        </VBox>
+    </HBox>
+    <Label fx:id="hint" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+    <TableView fx:id="table" VBox.vgrow="ALWAYS"/>
+</VBox>

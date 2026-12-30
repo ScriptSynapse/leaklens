@@ -22,12 +22,10 @@ import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 
 /** Lists findings with filters, and shows the details of the selected one. */
 class FindingsController implements Screen {
@@ -138,37 +136,14 @@ class FindingsController implements Screen {
 
     private void setUpTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        TableColumn<ScannedFinding, Severity> severity = TableColumns.create("Severity", 96,
-                item -> item.finding().getSeverity(),
-                (cell, value) -> cell.setGraphic(SeverityStyle.createLabel(value)));
         TableColumn<ScannedFinding, Integer> score =
-                TableColumns.number("Score", 74, item -> item.finding().getRiskScore());
-        score.setSortType(TableColumn.SortType.DESCENDING);
-        TableColumn<ScannedFinding, String> status = TableColumns.text("Status", 112,
-                item -> item.finding().getStatus().displayName());
-        // Short values keep a fixed width, so that all remaining space goes to the longer ones.
-        for (TableColumn<ScannedFinding, ?> column : List.of(severity, score, status)) {
-            column.setMinWidth(column.getPrefWidth());
-            column.setMaxWidth(column.getPrefWidth());
-        }
-        TableColumn<ScannedFinding, String> location = TableColumns.create("Location", 210,
-                FindingsController::location, (cell, text) -> {
-                    cell.setText(text);
-                    cell.setTooltip(new Tooltip(text));
-                    // The file name at the end of a long path matters most.
-                    cell.setTextOverrun(OverrunStyle.LEADING_ELLIPSIS);
-                });
+                TableColumns.addFindingColumns(table, ScannedFinding::finding);
         TableColumn<ScannedFinding, String> project =
                 TableColumns.text("Project", 95, item -> item.scan().projectName());
         // In a narrow window the details panel still names the project.
         project.visibleProperty().bind(table.widthProperty().greaterThan(600));
-        table.getColumns().add(severity);
-        table.getColumns().add(score);
-        table.getColumns().add(TableColumns.text("Type", 150,
-                item -> item.finding().getType().displayName()));
-        table.getColumns().add(location);
         table.getColumns().add(project);
-        table.getColumns().add(status);
+        table.getColumns().add(TableColumns.status(ScannedFinding::finding));
 
         SortedList<ScannedFinding> sorted = new SortedList<>(filtered);
         sorted.comparatorProperty().bind(table.comparatorProperty());
@@ -182,8 +157,7 @@ class FindingsController implements Screen {
         updatingScans = true;
         scanChoice.getItems().setAll(List.of(LATEST));
         for (ScanSummary scan : scans) {
-            scanChoice.getItems().add(new Choice<>(
-                    scan.projectName() + ", " + Formats.dateTime(scan.finishedAt()), scan));
+            scanChoice.getItems().add(ScanChoices.choiceOf(scan));
         }
         // A deleted scan is no longer in the list, so the latest scans are shown instead.
         Optional<Choice<ScanSummary>> selected = scanChoice.getItems().stream()
@@ -231,8 +205,7 @@ class FindingsController implements Screen {
         String search = searchField.getText().strip().toLowerCase(Locale.ROOT);
         filtered.setPredicate(item -> (severity == null || item.finding().getSeverity() == severity)
                 && status.test(item.finding())
-                && (location(item) + " " + item.finding().getType().displayName() + " "
-                        + item.scan().projectName()).toLowerCase(Locale.ROOT).contains(search));
+                && TableColumns.matches(item, search));
         countLabel.setText(filtered.size() == findings.size()
                 ? Formats.count(findings.size(), "finding")
                 : Formats.number(filtered.size()) + " of " + Formats.count(findings.size(), "finding"));
@@ -254,9 +227,5 @@ class FindingsController implements Screen {
 
     private static Choice<Severity> choiceOf(Severity severity) {
         return new Choice<>(severity.displayName(), severity);
-    }
-
-    private static String location(ScannedFinding item) {
-        return item.finding().getRelativePath() + ":" + item.finding().getLineNumber();
     }
 }

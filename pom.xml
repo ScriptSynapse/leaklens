@@ -19,6 +19,7 @@
 
         <javafx.version>21.0.13.1</javafx.version>
         <sqlite.version>3.55.0.0</sqlite.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <junit.version>5.14.5</junit.version>
     </properties>
 
@@ -40,6 +41,12 @@
             <groupId>org.xerial</groupId>
             <artifactId>sqlite-jdbc</artifactId>
             <version>${sqlite.version}</version>
+        </dependency>
+        <!-- Creates PDF reports. Java has no PDF support of its own -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
         <!-- Test framework; never shipped with the application -->
         <dependency>

@@ -32,6 +32,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.layout.Pane;
 
 /** Uses the real screens the way a person would, without opening a window. */
@@ -41,6 +42,10 @@ class MainViewTest {
     private static final int NEW_SCAN = 1;
     private static final int FINDINGS = 2;
     private static final int HISTORY = 3;
+    private static final int REMEDIATION = 4;
+    private static final int COMPARISON = 5;
+    private static final int REPORTS = 6;
+    private static final int SETTINGS = 7;
 
     @TempDir
     private Path folder;
@@ -229,6 +234,95 @@ class MainViewTest {
     }
 
     @Test
+    void comparesAScanWithTheOneBeforeIt() throws Exception {
+        openWindow();
+        scan(project.toString());
+        assertEquals("This is the first scan of this project.", text(NEW_SCAN, "#resultChanges"));
+        Files.delete(project.resolve("App.java"));
+        Files.writeString(project.resolve("b.py"), "password = \"daffodil\"\n");
+        scan(project.toString());
+
+        assertEquals("Since the previous scan: 1 new, 0 recurring, 1 unchanged, "
+                + "1 no longer detected", text(NEW_SCAN, "#resultChanges"));
+        click(NEW_SCAN, "#compareButton");
+        waitUntil("the changes are listed", () -> table(COMPARISON).getItems().size() == 3);
+        assertEquals("1", text(COMPARISON, "#newCount"));
+        assertEquals("1", text(COMPARISON, "#notDetectedCount"));
+
+        onFx(() -> {
+            comboBox(COMPARISON, "#currentChoice").getSelectionModel().selectLast();
+            return null;
+        });
+        waitUntil("the oldest scan has nothing to compare", () ->
+                table(COMPARISON).getItems().isEmpty());
+        assertEquals("0", text(COMPARISON, "#newCount"));
+    }
+
+    @Test
+    void warnsWhenAResolvedSecretIsStillThere() throws Exception {
+        openWindow();
+        scan(project.toString());
+        navigate("#remediationButton");
+        waitUntil("the exposures are listed", () -> table(REMEDIATION).getItems().size() == 2);
+        onFx(() -> {
+            table(REMEDIATION).getSelectionModel().select(0);
+            comboBox(REMEDIATION, "#statusChoice").getSelectionModel().select(2);
+            return null;
+        });
+        click(REMEDIATION, "#saveButton");
+        waitUntil("it is no longer listed as work", () -> table(REMEDIATION).getItems().size() == 1);
+        assertEquals("50%", text(REMEDIATION, "#resolvedPercentage"));
+
+        scan(project.toString());
+        navigate("#remediationButton");
+
+        waitUntil("it is listed as work again", () -> table(REMEDIATION).getItems().size() == 2);
+        assertEquals("1", text(REMEDIATION, "#foundAgainCount"));
+    }
+
+    @Test
+    void savesAReport() throws Exception {
+        openWindow();
+        scan(project.toString());
+        navigate("#reportsButton");
+        waitUntil("the scan is offered", () -> !find(REPORTS, "#saveButton").isDisabled());
+        Path file = folder.resolve("report.pdf");
+
+        onFx(() -> {
+            controller.reports().save(file);
+            return null;
+        });
+
+        waitUntil("the report is saved", () -> find(REPORTS, "#savedPanel").isVisible());
+        assertTrue(Files.size(file) > 1000);
+    }
+
+    @Test
+    void usesChangedSettingsInTheNextScan() throws Exception {
+        openWindow();
+        navigate("#settingsButton");
+        onFx(() -> {
+            ((TextInputControl) find(SETTINGS, "#extensionsField")).setText("no/slash");
+            return null;
+        });
+        click(SETTINGS, "#saveButton");
+        assertTrue(text(SETTINGS, "#message").contains("not a file type"));
+
+        onFx(() -> {
+            ((TextInputControl) find(SETTINGS, "#extensionsField")).setText(".java, java");
+            return null;
+        });
+        click(SETTINGS, "#saveButton");
+        waitUntil("the settings are saved", () ->
+                ((Label) find(SETTINGS, "#status")).getText().startsWith("Saved."));
+        assertEquals("java", onFx(() ->
+                ((TextInputControl) find(SETTINGS, "#extensionsField")).getText()));
+        scan(project.toString());
+
+        assertEquals("1 potential credential found", text(NEW_SCAN, "#resultTitle"));
+    }
+
+    @Test
     void recoversWhenTheDatabaseCannotBeOpened() throws Exception {
         Files.createDirectory(dataFolder());
         Path database = Files.writeString(dataFolder().resolve("leaklens.db"), "not a database ".repeat(99));
@@ -278,6 +372,7 @@ class MainViewTest {
         });
         click(NEW_SCAN, "#startButton");
         waitUntil("the scan is finished", () -> find(NEW_SCAN, "#resultPanel").isVisible());
+        layout();
     }
 
     private void navigate(String button) throws Exception {
@@ -332,6 +427,14 @@ class MainViewTest {
 
     private TextArea note() {
         return (TextArea) find(FINDINGS, "#noteField");
+    }
+
+    private TableView<?> table(int screen) {
+        return (TableView<?>) find(screen, "#table");
+    }
+
+    private ComboBox<?> comboBox(int screen, String id) {
+        return (ComboBox<?>) find(screen, id);
     }
 
     @SuppressWarnings("unchecked")

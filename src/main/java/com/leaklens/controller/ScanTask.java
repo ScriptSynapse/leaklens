@@ -1,6 +1,9 @@
 package com.leaklens.controller;
 
+import java.util.Optional;
+
 import com.leaklens.exception.LeakLensException;
+import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.scanner.DirectoryValidator;
@@ -21,10 +24,11 @@ class ScanTask extends Task<ScanTask.Outcome> {
     /**
      * A finished scan.
      *
-     * @param result what the scan found, including the files it skipped
-     * @param saved  the entry in the scan history
+     * @param result  what the scan found, including the files it skipped
+     * @param saved   the entry in the scan history
+     * @param changes what changed since the project's previous scan, if there was one
      */
-    record Outcome(ScanResult result, ScanSummary saved) {
+    record Outcome(ScanResult result, ScanSummary saved, Optional<ScanComparison> changes) {
     }
 
     private final ApplicationServices services;
@@ -60,6 +64,9 @@ class ScanTask extends Task<ScanTask.Outcome> {
         }
         Platform.runLater(onSaving);
         updateMessage("Saving the results...");
-        return new Outcome(result, services.history().save(result));
+        ScanSummary saved = services.history().save(result);
+        Optional<ScanSummary> previous = services.history().findPreviousScan(saved);
+        return new Outcome(result, saved, previous.isPresent()
+                ? Optional.of(services.history().compare(previous.get(), saved)) : Optional.empty());
     }
 }

@@ -28,6 +28,10 @@ class HistoryController implements Screen {
     @FXML
     private Button viewButton;
     @FXML
+    private Button reportButton;
+    @FXML
+    private Button compareButton;
+    @FXML
     private Button deleteButton;
     @FXML
     private HBox confirmPanel;
@@ -48,8 +52,9 @@ class HistoryController implements Screen {
         Views.collapseWhenHidden(confirmPanel);
         TableColumns.setUpScanTable(table, this::openSelectedScan);
         var nothingSelected = table.getSelectionModel().selectedItemProperty().isNull();
-        viewButton.disableProperty().bind(nothingSelected);
-        deleteButton.disableProperty().bind(nothingSelected);
+        for (Button button : List.of(viewButton, compareButton, reportButton, deleteButton)) {
+            button.disableProperty().bind(nothingSelected);
+        }
     }
 
     @Override
@@ -64,6 +69,16 @@ class HistoryController implements Screen {
         if (selected != null) {
             navigator.openFindings(selected);
         }
+    }
+
+    @FXML
+    private void compareWithPrevious() {
+        navigator.openComparison(table.getSelectionModel().getSelectedItem());
+    }
+
+    @FXML
+    private void createReport() {
+        navigator.openReport(table.getSelectionModel().getSelectedItem());
     }
 
     @FXML

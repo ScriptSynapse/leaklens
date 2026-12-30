@@ -3,19 +3,28 @@ package com.leaklens.service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import com.leaklens.analysis.ScanComparator;
 import com.leaklens.database.Database;
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.model.AuditAction;
 import com.leaklens.model.AuditEntry;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.SavedProject;
+import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
+import com.leaklens.model.Sightings;
+import com.leaklens.model.TrackedFinding;
 
 /**
  * Saves scans and reads them back.
@@ -44,6 +53,10 @@ public class HistoryService {
                     + " findings", now);
             return summary;
         });
+    }
+
+    public Optional<SavedProject> findProject(long projectId) throws DatabaseException {
+        return database.inTransaction(daos -> daos.projects().findById(projectId));
     }
 
     public List<SavedProject> findProjects() throws DatabaseException {
@@ -82,6 +95,69 @@ public class HistoryService {
             findings.sort(Comparator.comparingInt(
                     (ScannedFinding item) -> item.finding().getRiskScore()).reversed());
             return findings;
+        });
+    }
+
+    /** Returns the scan of the same project that came just before the given one. */
+    public Optional<ScanSummary> findPreviousScan(ScanSummary scan) throws DatabaseException {
+        return findScans(scan.projectId()).stream()
+                .dropWhile(other -> other.id() != scan.id())
+                .skip(1)
+                .findFirst();
+    }
+
+    /** Shows what changed between two scans of the same project. */
+    public ScanComparison compare(ScanSummary baseline, ScanSummary current)
+            throws DatabaseException {
+        return database.inTransaction(daos -> new ScanComparator().compare(
+                baseline, daos.findings().findByScan(baseline.id()),
+                current, daos.findings().findByScan(current.id()),
+                daos.findings().findKeysBefore(baseline)));
+    }
+
+    /**
+     * Returns every secret found in any saved scan, highest risk first. Each secret in each file
+     * appears once, as it was in the newest scan that found it.
+     */
+    public List<TrackedFinding> findTrackedFindings() throws DatabaseException {
+        return database.inTransaction(daos -> {
+            List<TrackedFinding> tracked = new ArrayList<>();
+            for (ScanSummary latest : daos.scans().findLatestOfEachProject()) {
+                Map<FindingKey, Sightings> sightings =
+                        daos.findings().findSightings(latest.projectId());
+                Map<FindingKey, Instant> decisions =
+                        daos.remediations().findDecisionTimes(latest.projectId());
+                // Only scans that were the last to see something need to be loaded.
+                Set<Long> lastScans = sightings.values().stream()
+                        .map(Sightings::lastScanId).collect(Collectors.toSet());
+                List<ScanSummary> scans = daos.scans().findByProject(latest.projectId()).stream()
+                        .filter(scan -> lastScans.contains(scan.id())).toList();
+                for (ScanSummary scan : scans) {
+                    Set<FindingKey> added = new HashSet<>();
+                    for (Finding finding : daos.findings().findByScan(scan.id())) {
+                        FindingKey key = FindingKey.of(finding);
+                        Sightings seen = sightings.get(key);
+                        if (seen.lastScanId() == scan.id() && added.add(key)) {
+                            tracked.add(new TrackedFinding(new ScannedFinding(scan, finding), seen,
+                                    seen.lastScanId() == latest.id(),
+                                    Optional.ofNullable(decisions.get(key))));
+                        }
+                    }
+                }
+            }
+            tracked.sort(Comparator.comparingInt(
+                    (TrackedFinding item) -> item.finding().getRiskScore()).reversed());
+            return tracked;
+        });
+    }
+
+    /** Records that a report left the application. */
+    public void logReport(ScanSummary scan, String format) throws DatabaseException {
+        database.inTransaction(daos -> {
+            daos.auditLogs().insert(scan.projectId(), AuditAction.REPORT_EXPORTED,
+                    scan.projectName() + ": " + format + " report of the scan from "
+                            + scan.finishedAt(), Instant.now());
+            return null;
         });
     }
 
