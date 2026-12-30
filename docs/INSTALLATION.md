@@ -10,8 +10,8 @@ LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, 
 
 ## Install
 
-1. Get `LEAKLENS-2.0.0.exe`. If you have the source code, you can [build it yourself](#build-the-installer-yourself).
-2. If you also have the file `LEAKLENS-2.0.0.exe.sha256`, check that the installer is unchanged. This command must show the same value as the file:
+1. Download `LEAKLENS-2.0.0.exe` and `LEAKLENS-2.0.0.exe.sha256` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest). If you have the source code, you can also [build them yourself](#build-the-installer-yourself).
+2. Check that the installer is unchanged. In the folder with the downloaded files, this command must show the same value as the `.sha256` file:
 
    ```powershell
    Get-FileHash .\LEAKLENS-2.0.0.exe -Algorithm SHA256

@@ -112,9 +112,9 @@ The screenshots show an invented project.
 
 ## Installation
 
-LEAKLENS runs on 64-bit Windows 11. Run `LEAKLENS-2.0.0.exe` and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.0.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
 
-The installer is not part of this repository, but you can [build it](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
+You can also [build the installer](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
 
 The database needs no setup. LEAKLENS creates it the first time it starts.
 
