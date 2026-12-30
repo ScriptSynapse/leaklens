@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,10 @@ import org.junit.jupiter.api.io.TempDir;
 import com.leaklens.SyntheticRepository;
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.exception.ConfigException;
+import com.leaklens.model.CredentialType;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingPlace;
+import com.leaklens.model.RiskAssessment;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SkipReason;
 import com.leaklens.output.BaselineOutput;
@@ -174,17 +178,17 @@ class ProjectConfigTest {
                 () -> create(ConfigReader.read(project), TODAY).runStaged(project, Map.of()));
     }
 
-    /** Names can contain anything, and the file has to be readable again. */
+    /** Names can contain anything in Linux and in Git, and the file has to be readable again. */
     @Test
     void readsEveryBaselineThatItWrites() throws Exception {
-        StringBuilder name = new StringBuilder("ü 日本 \uD83D\uDE00 '&*!#%,[]{} ");
-        name.append("\u202e\uDB40\uDC41"); // Invisible, the second one with two units.
-        write(name + ".yml", "password: x7Kp2mQ9\n");
-        List<Finding> findings = check(ProjectConfig.NONE, TODAY).findings();
-        write("base.json", BaselineOutput.write(findings));
+        // The last two are invisible, and one of them has two units.
+        String name = "ü 日本 \uD83D\uDE00 '&*!#%,[]{}: \"\\\n\t\u0007 \u202e\uDB40\uDC41.yml";
+        FindingPlace place = FindingPlace.of("named-value", name, "x", 1, 1);
+        write("base.json", BaselineOutput.write(List.of(new Finding(CredentialType.PASSWORD, name,
+                1, 80, Finding.MASK, new RiskAssessment(List.of()), "f", place))));
 
-        assertEquals(3, Baseline.read(project.resolve("base.json")).orElseThrow()
-                .findingIds().size());
+        assertEquals(Set.of(place.id()),
+                Baseline.read(project.resolve("base.json")).orElseThrow().findingIds());
     }
 
     private String id(String path) throws Exception {
