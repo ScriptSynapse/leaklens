@@ -2,7 +2,7 @@
 
 How the MSIX package is built, what was checked, and what is still open.
 
-**Status:** the package can be built and Microsoft's `makeappx` accepts it. It has **never been installed**, because that needs a signature or a changed Windows setting. The real package identity is missing.
+**Status:** the package can be built and Microsoft's `makeappx` accepts it. It has **never been installed**, because that needs a signature or a changed Windows setting. The package with the identity from Partner Center is built.
 
 ## Why MSIX
 
@@ -65,13 +65,15 @@ The three identity values are in Partner Center under **Product management > Pro
 
 ## What was checked
 
-On 30 December 2026, with the invented identity `CN=Test`, which only serves this test:
+On 30 December 2026. The first checks used the invented identity `CN=Test`:
 
 | Check | Result |
 |---|---|
 | `makeappx pack` (10.0.28000), including its check of the manifest | Passed. 52.3 MB |
 | Unpacking again and comparing all 230 files | Identical |
 | Program started from a folder named like an installed package | Used `LocalState` and copied the three earlier scans |
+| **Package with the real identity:** its 226 program files compared with the released 2.1.1 | Identical |
+| **Package with the real identity:** program started from a folder named as Windows will name it | Used `LocalState` and copied the history of the `.exe` edition |
 | Installing, starting from the Start menu, updating, uninstalling | **Not done** |
 | Windows App Certification Kit | **Not done.** It is not on this computer |
 
