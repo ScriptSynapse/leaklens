@@ -4,6 +4,7 @@ import java.nio.file.Path;
 
 import com.leaklens.analysis.FingerprintKeyStore;
 import com.leaklens.analysis.Fingerprinter;
+import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.config.SettingsStore;
 import com.leaklens.database.Database;
 import com.leaklens.detection.DetectionEngine;
@@ -18,13 +19,16 @@ public final class ApplicationServices {
     private final SettingsStore settings;
     private final HistoryService history;
     private final ReportService reports;
+    private final Database database;
     private final DetectionEngine detectionEngine = DetectionEngine.createDefault();
-    private final Fingerprinter fingerprinter;
+    private final SourceAnalyzer analyzer;
 
     private ApplicationServices(DataFolder folder, Database database, byte[] key) {
         this.folder = folder;
+        this.database = database;
         this.settings = openSettings(folder);
-        this.fingerprinter = new Fingerprinter(key);
+        Fingerprinter fingerprinter = new Fingerprinter(key);
+        this.analyzer = new SourceAnalyzer(detectionEngine, fingerprinter);
         this.history = new HistoryService(database, new NoteGuard(detectionEngine, fingerprinter));
         this.reports = new ReportService(history);
     }
@@ -61,7 +65,12 @@ public final class ApplicationServices {
     }
 
     private ScanService scans(ScanOptions options) {
-        return new ScanService(options, detectionEngine, fingerprinter);
+        return new ScanService(options, analyzer);
+    }
+
+    /** Creates a service that investigates Git history with these options. */
+    public ExposureTimelineService timelines(ScanOptions options) {
+        return new ExposureTimelineService(database, analyzer, options);
     }
 
     public HistoryService history() {

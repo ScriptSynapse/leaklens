@@ -18,8 +18,13 @@ public final class FileTypes {
      * because they hold the same kind of settings as {@code .env}.
      */
     public static String extensionOf(Path file) {
+        return extensionOf(file.getFileName().toString());
+    }
+
+    /** Does the same for a name from Git, which may not be a valid file name in Windows. */
+    public static String extensionOf(String fileName) {
         // Locale.ROOT avoids surprises such as Turkish, where "I" does not become "i".
-        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        String name = fileName.toLowerCase(Locale.ROOT);
         if (name.startsWith(".env.")) {
             return ENV;
         }

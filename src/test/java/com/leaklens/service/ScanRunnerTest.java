@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.SyntheticProjects;
 import com.leaklens.analysis.Fingerprinter;
+import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.detection.Candidate;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.detection.DetectionRule;
@@ -113,8 +114,8 @@ class ScanRunnerTest {
                 throw new IllegalStateException("a defect in a rule");
             }
         }));
-        ScanRunner runner = new ScanRunner(new ScanService(ScanOptions.defaults(), broken,
-                new Fingerprinter(new byte[] {1, 2, 3})), services.history());
+        ScanRunner runner = new ScanRunner(new ScanService(ScanOptions.defaults(),
+                new SourceAnalyzer(broken, new Fingerprinter(new byte[] {1, 2, 3}))), services.history());
 
         assertThrows(ScanFailedException.class,
                 () -> runner.run(project.toString(), new SilentListener(), () -> { }));

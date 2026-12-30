@@ -70,6 +70,20 @@ class UpgradeTest {
     }
 
     @Test
+    void upgradesVersion2WithoutChangingItsData() throws Exception {
+        try (Connection connection = connect(file)) {
+            new SchemaManager().upgrade(connection, 2);
+        }
+
+        Database.open(file);
+
+        assertEquals(2, number(folder.resolve("leaklens-backup-v2.db"), "PRAGMA user_version"));
+        assertEquals(2, number(file, "SELECT COUNT(*) FROM findings"));
+        assertEquals(1, number(file, "SELECT COUNT(*) FROM remediations"));
+        assertEquals(0, number(file, "SELECT COUNT(*) FROM investigations"));
+    }
+
+    @Test
     void backsUpTheOldDatabaseOnce() throws Exception {
         Database.open(file);
 

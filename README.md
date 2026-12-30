@@ -280,6 +280,7 @@ The screen also shows where the database is, the version and facts about LEAKLEN
 
 - **Local only:** the application opens no network connections.
 - **Read only:** scanned files are never run or changed.
+- **Isolated Git:** to read history, LEAKLENS starts the installed Git program with read commands only. It never uses a repository's own settings, hooks or attributes, because those can start other programs.
 - **No stored secrets:** each value is replaced by an HMAC-SHA256 fingerprint, made with a random key. The same secret can be recognised later without knowing its value.
 - **Masked previews:** LEAKLENS stores a preview that shows only the public start of a known format, such as `ghp_••••••••`. Passwords are only dots, and the number of dots never shows the length.
 - **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs. The details of an unexpected error name only the kind of error and the place in the code. They are never sent anywhere.
@@ -295,7 +296,9 @@ LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside s
 | `settings.properties` | Your settings |
 | `window.properties` | The size and position of the window |
 | `leaklens.lock` | Prevents two copies of LEAKLENS from running at once |
-| `leaklens-backup-v1.db` | Your history as it was before it was upgraded, if it came from version 1 |
+| `leaklens-backup-v1.db`, `leaklens-backup-v2.db` | Your history as it was before an upgrade. The number is the old database version |
+
+A version that is still being developed uses `%LOCALAPPDATA%\LEAKLENS-dev`, so it cannot change the data of the installed version.
 
 Version 1 used the `.leaklens` folder in your user folder. The first time a newer version starts, it copies that history, key and settings. The old folder is never changed, so version 1 still works, but new scans are only added to the new folder.
 
@@ -309,6 +312,10 @@ flowchart TD
     S --> R["reports<br/>PDF and CSV"]
     S --> DB["database<br/>JDBC and SQLite"]
     S --> A["analysis<br/>context, risk, fingerprints, comparison"]
+    S --> F["forensics<br/>exposure timelines"]
+    F --> G["git<br/>reads history safely"]
+    F --> A
+    G --> M
     S --> C["config<br/>settings"]
     A --> D["detection<br/>rules"]
     D --> SC["scanner<br/>finds and reads files"]
@@ -334,6 +341,8 @@ leaklens/
     scanner/                   File discovery
     detection/                 Secret detection rules
     analysis/                  Context, risk scoring, fingerprints and comparison
+    git/                       Safe reading of Git history
+    forensics/                 Exposure timelines from Git history
     remediation/               Remediation advice
     database/                  SQLite access through JDBC
     reports/                   PDF and CSV export
@@ -356,13 +365,16 @@ Up to four threads analyse files at the same time. Scans and database work never
 | `findings` | What each scan found: type, file, line, confidence, masked preview, score and fingerprint |
 | `risk_factors` | The factors that explain each score |
 | `remediations` | The user's status and note for a finding |
-| `audit_logs` | Saved scans, decisions, deletions and exported reports |
+| `audit_logs` | Saved scans and investigations, decisions, deletions and exported reports |
+| `investigations`, `investigation_gaps` | What was examined in a Git history, and what could not be |
+| `git_commits` | Commits that are evidence, without their messages |
+| `exposures`, `exposure_events`, `exposure_refs`, `exposure_locations` | The timeline of each credential, the branches and tags that lead to it, and where it is now |
 
 - A scan is saved completely or not at all.
 - All values are passed to SQL through prepared statements.
 - The database rejects any fingerprint that is not 64 hexadecimal characters, so a raw secret cannot be stored there by mistake.
 
-The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql).
+The tables are defined by the scripts in [`database`](src/main/resources/database).
 
 ## Java concepts
 
@@ -388,7 +400,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 361 tests in one to two minutes. No windows open.
+This runs 396 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -396,6 +408,7 @@ This runs 361 tests in one to two minutes. No windows open.
 | Integration tests | A project is scanned, saved, fixed, rescanned, compared and reported. Every written file is then searched for secrets |
 | Sample projects | Exactly the expected findings, and no false alarms |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
+| Git history | Timelines of invented repositories are compared with what Git itself finds. Hostile, damaged and incomplete repositories are included |
 | Interface tests | Every screen works, and text fits in the smallest window |
 | Performance | Large scans and long histories stay fast |
 
@@ -414,7 +427,7 @@ Detection was measured on the source code of Java itself: 8,616 files, 137 MB, u
 ## Limits
 
 - No scanner finds everything, and some findings will be false alarms.
-- Only the current files are scanned, not the Git history.
+- Scans and screens only cover the current files. Git history can be investigated by the code, but there is no screen for it yet.
 - Unnamed hexadecimal values are not reported, because they are usually checksums.
 - Passphrases made only of words and spaces are treated as ordinary text.
 - Values built from several joined strings are not reassembled, except private keys.
@@ -422,7 +435,7 @@ Detection was measured on the source code of Java itself: 8,616 files, 137 MB, u
 
 ## Possible next steps
 
-- Scanning the Git history
+- Screens and reports for investigations of the Git history
 - Detection rules defined by the user
 - A digital signature for the installer
 
