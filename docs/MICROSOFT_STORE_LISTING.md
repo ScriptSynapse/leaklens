@@ -1,6 +1,6 @@
 # Microsoft Store listing
 
-Text and images for Partner Center.
+Text and images for Partner Center. The parts about Developer Mode and the command line are for version 2.2.0 and later.
 
 | Field | Value |
 |---|---|
@@ -37,6 +37,9 @@ Policy 10.2.4 requires the note about Git at the beginning.
 > PRIVATE BY DESIGN
 > Everything happens on your computer. LEAKLENS opens no network connections, needs no account and collects no telemetry. Detected values are never saved, only a keyed fingerprint and a masked preview.
 >
+> WHILE YOU DEVELOP
+> Developer Mode shows which credentials are new in a project and which ones you already know. The included command line, leaklens, checks a folder or the next Git commit from a terminal.
+>
 > SHARE SAFELY
 > Save PDF and CSV reports that never contain detected values.
 >
@@ -53,6 +56,8 @@ Policy 10.2.4 requires the note about Git at the beginning.
 - Replays when a credential appeared, moved and disappeared
 - Shows how far a credential spread in a repository
 - Keeps your statements and verified results apart
+- Developer Mode for new, existing and resolved findings of a project
+- Command line with a check before each Git commit
 - PDF and CSV reports without detected values
 - Works offline, without an account
 
@@ -88,7 +93,7 @@ Suggested captions:
 | `5-radius.png` | How far a credential spread inside the repository |
 | `6-closure.png` | What you state and what was verified stay apart |
 
-They show an invented project. Create them again if the program looks different.
+They show an invented project. Create them again if the program looks different. They are from 2.1.1, so the sidebar does not show **Developer Mode** yet.
 
 ## Age rating
 
@@ -96,4 +101,4 @@ Partner Center asks questions and calculates the rating. True answers for LEAKLE
 
 ## Notes for certification
 
-> LEAKLENS needs no account. To test it, open New Scan, choose any folder with source code and start the scan. Exposure Overview needs Git for Windows and a folder that contains a Git repository. runFullTrust is required because LEAKLENS is a Java desktop program that reads folders chosen by the user and starts the installed Git. It needs no administrator rights and opens no network connections.
+> The package has a second program, leaklens-cli.exe. It is the command line, which starts with "leaklens" in a terminal, for example "leaklens version". LEAKLENS needs no account. To test it, open New Scan, choose any folder with source code and start the scan. Exposure Overview needs Git for Windows and a folder that contains a Git repository. runFullTrust is required because LEAKLENS is a Java desktop program that reads folders chosen by the user and starts the installed Git. It needs no administrator rights and opens no network connections.

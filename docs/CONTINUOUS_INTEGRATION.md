@@ -28,7 +28,7 @@ Use a full scan in a build. `--incremental` only helps if a file from an earlier
 
 Copy [github-actions.yml](examples/github-actions.yml) to `.github/workflows/leaklens.yml` in your repository. It scans every pull request and every push to `main`.
 
-- There is no release with the command line yet, so the example builds it from a fixed commit. This takes a few minutes.
+- The example builds version 2.2.0 of the command line from a fixed commit. This takes a few minutes.
 - The findings are uploaded to GitHub code scanning. That is free for public repositories. A private one needs GitHub Code Security. Without it, remove the last step and the line `security-events: write`.
 - Pull requests from forks are scanned, but GitHub does not let them upload.
 - A pull request can change `.leaklens.yml` and the baseline, and the scan uses the changed files. Review those changes like code.

@@ -151,8 +151,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Builds the installer and the Store package, and uses both on this computer. They have the
-  # number of a version in development, so they are not kept.
+  # Builds the installer and the Store package, and uses both on this computer. They are not kept,
+  # because the publisher builds the released ones.
   installer:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -171,7 +171,19 @@ jobs:
         shell: pwsh
         run: ./packaging/build-installer.ps1 -Development -SkipTests -Maven mvn.cmd -WixFolder "$env:WIX\bin"
 
-      - name: Install, use and remove it
+      - name: Install and start the last release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = "$env:RUNNER_TEMP\LEAKLENS-2.1.1.exe"
+          Invoke-WebRequest https://github.com/ScriptSynapse/leaklens/releases/download/v2.1.1/LEAKLENS-2.1.1.exe -OutFile $release
+          if ((Get-FileHash $release).Hash -ne '4807eab0309662147dee58cbd9e3a3b223a38afd97268ec213df8296665efd6f') { throw 'This is not the released installer.' }
+          $done = Start-Process $release '/quiet', '/norestart' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "The installer failed: $($done.ExitCode)" }
+          ./packaging/try-window.ps1 -Program "$env:LOCALAPPDATA\Programs\LEAKLENS\LEAKLENS.exe"
+          if (!(Test-Path "$env:LOCALAPPDATA\LEAKLENS\leaklens.db")) { throw 'There is no history.' }
+
+      - name: Update, use and remove it
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -182,6 +194,13 @@ jobs:
           Get-ChildItem $installed, $installed\cli | Out-Host
           $links = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", ([Environment]::GetFolderPath('Desktop')) -Recurse -Filter *.lnk | Where-Object Name -Like '*leaklens*')
           if ($links.Count -ne 2) { throw "Expected two shortcuts: $($links.FullName)" }
+          # The update has to use the history and the key of the last release.
+          $data = "$env:LOCALAPPDATA\LEAKLENS"
+          $before = Get-ChildItem $data -Filter fingerprint.key | Get-FileHash
+          ./packaging/try-window.ps1 -Program "$installed\LEAKLENS.exe"
+          Get-ChildItem $data | Out-Host
+          if (!$before -or (Get-FileHash "$data\fingerprint.key").Hash -ne $before.Hash) { throw 'The key was replaced.' }
+          if (Get-ChildItem $data -Filter set-aside-*) { throw 'The history was not used.' }
           # The program has to bring its own Java.
           $env:JAVA_HOME = ''
           $env:PATH = "$installed\cli;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
@@ -190,8 +209,10 @@ jobs:
           Add-Type -Namespace Windows -Name Installer -MemberDefinition '[DllImport("msi.dll", CharSet = CharSet.Unicode)] public static extern int MsiEnumRelatedProducts(string upgradeCode, int reserved, int index, System.Text.StringBuilder product);'
           $product = [Text.StringBuilder]::new(39)
           if ([Windows.Installer]::MsiEnumRelatedProducts('{7B0E0C0A-5F0B-4D43-9A55-3C6F2F1B8E21}', 0, 0, $product) -ne 0) { throw 'The installed product was not found.' }
+          if ([Windows.Installer]::MsiEnumRelatedProducts('{7B0E0C0A-5F0B-4D43-9A55-3C6F2F1B8E21}', 0, 1, [Text.StringBuilder]::new(39)) -eq 0) { throw 'The last release is still installed.' }
           $done = Start-Process msiexec.exe '/x', $product.ToString(), '/quiet', '/norestart' -Wait -PassThru
           if ($done.ExitCode -ne 0 -or (Test-Path $installed)) { throw "Not removed: $($done.ExitCode)" }
+          if (!(Test-Path "$data\leaklens.db")) { throw 'The history was removed.' }
 
       - name: Pack, install and use the Store package
         if: ${{ !cancelled() }}

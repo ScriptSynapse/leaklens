@@ -57,6 +57,9 @@ Searching for secrets is not a new idea. LEAKLENS combines it with context analy
 | Remediation | Recommends steps for each type of credential, and keeps your status and notes |
 | Forensics | Reads the Git history of a project: when a credential appeared, how it spread, and whether it is really gone |
 | Reports | Saves a scan or a case as PDF or CSV, without the secrets |
+| Command line | Scans in a terminal, a build or before a Git commit, with text, JSON and SARIF reports |
+| Project rules | `.leaklens.yml` holds exclusions, own rules, suppressions with a reason and a baseline for old findings |
+| Developer Mode | Shows what is new, existing, resolved or suppressed in a project you are working on |
 | Dashboard | Shows what needs action, totals, risks, recent exposures, recent scans and the trend of the last scanned project |
 | Settings | Lets you choose a dark or light theme, file types, skipped folders, the largest file size and the report folder |
 
@@ -109,13 +112,14 @@ The screenshots show an invented project.
 | JavaFX | 21 | Desktop interface, styled with CSS |
 | SQLite, through JDBC | sqlite-jdbc 3.55 | Local database |
 | Apache PDFBox | 3.0 | PDF reports |
+| SnakeYAML Engine and RE2/J | 3.2 and 1.9 | Configuration of a project and its patterns |
 | Maven | 3.9 or later | Build management |
 | JUnit | 5.14 | Testing |
 | jpackage and WiX | JDK 21, WiX 3.14 | Windows installer |
 
 ## Installation
 
-LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.1.1.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.2.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
 
 You can also [build the installer](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
 
@@ -479,7 +483,6 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 
 ## Possible next steps
 
-- Detection rules defined by the user
 - A digital signature for the installer
 
 ## More documentation
@@ -487,12 +490,13 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 - [Installation guide](docs/INSTALLATION.md): install, update, uninstall and build the installer
 - [User guide](docs/USER_GUIDE.md): from the first scan to a closed case
 - [Troubleshooting](docs/TROUBLESHOOTING.md): problems and what to do
-- [Release test report](docs/RELEASE_TEST_REPORT.md): what was tested in version 2.1.1, and what was not. The [earlier report](docs/TEST_REPORT.md) covers 2.1.0
+- [Test report for 2.2.0](docs/TEST_REPORT_2.2.0.md): what was tested, and what was not. Earlier reports cover [2.1.1](docs/RELEASE_TEST_REPORT.md) and [2.1.0](docs/TEST_REPORT.md)
 - [Changelog](CHANGELOG.md): what is new in each version
-- [Command line](docs/COMMAND_LINE.md), in development: scans for terminals and scripts, with JSON and SARIF reports and a check before each Git commit
-- [Project configuration](docs/CONFIGURATION.md), in development: exclusions, own rules, suppressions and a baseline
-- [Developer Mode](docs/USER_GUIDE.md#use-developer-mode), in development: new, existing, resolved and suppressed findings of a project in the desktop application
-- [Extension for VS Code](vscode/README.md) and [guide for builds](docs/CONTINUOUS_INTEGRATION.md), in development
+- [Command line](docs/COMMAND_LINE.md): scans for terminals and scripts, with JSON and SARIF reports and a check before each Git commit
+- [Project configuration](docs/CONFIGURATION.md): exclusions, own rules, suppressions and a baseline
+- [Developer Mode](docs/USER_GUIDE.md#use-developer-mode): new, existing, resolved and suppressed findings of a project in the desktop application
+- [Guide for builds](docs/CONTINUOUS_INTEGRATION.md): LEAKLENS in GitHub Actions and other systems
+- [Extension for VS Code](vscode/README.md), in development and not in the Marketplace
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
 
