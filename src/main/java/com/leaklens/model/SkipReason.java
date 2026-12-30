@@ -10,7 +10,8 @@ public enum SkipReason {
     BINARY_CONTENT("Binary content", false),
     LINK("Link to another location", false),
     NOT_REGULAR_FILE("Not a regular file", false),
-    UNREADABLE("Could not be read", true);
+    UNREADABLE("Could not be read", true),
+    CONFLICT("Has a merge conflict", true);
 
     private final String displayName;
     private final boolean leavesGap;

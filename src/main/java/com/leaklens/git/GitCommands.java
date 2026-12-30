@@ -90,7 +90,8 @@ final class GitCommands implements AutoCloseable {
      *
      * @param lines     what the command reads. It comes from a file, because Git and LEAKLENS
      *                  could otherwise wait for each other forever
-     * @param arguments fixed text from LEAKLENS, never text from the repository
+     * @param arguments fixed text from LEAKLENS or a checked hash, never other text from the
+     *                  repository
      */
     Result run(Iterable<String> lines, Output output, String... arguments)
             throws IOException, GitHistoryException, ScanCancelledException {
@@ -205,12 +206,12 @@ final class GitCommands implements AutoCloseable {
         environment.put("GIT_ALLOC_LIMIT", LARGEST_OBJECT);
     }
 
-    /** The temporary folder, for tests. */
+    /** The temporary folder, which is also where Git looks for the list of staged files. */
     Path folder() {
         return folder;
     }
 
-    /** Removes the temporary folder, which only ever held hashes and fixed settings. */
+    /** Removes the temporary folder, which only ever held names, hashes and settings. */
     @Override
     public void close() {
         try (var paths = Files.walk(folder)) {

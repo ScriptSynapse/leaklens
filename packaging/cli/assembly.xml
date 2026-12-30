@@ -19,6 +19,11 @@
             <lineEnding>unix</lineEnding>
         </file>
         <file>
+            <source>packaging/cli/pre-commit</source>
+            <fileMode>0755</fileMode>
+            <lineEnding>unix</lineEnding>
+        </file>
+        <file>
             <source>LICENSE</source>
         </file>
         <file>

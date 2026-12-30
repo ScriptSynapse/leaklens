@@ -2,7 +2,7 @@
 
 `leaklens` finds exposed credentials from a terminal or a script. It uses the same detection and scoring as the desktop application, but it does not open or change your scan history.
 
-It is in development and not part of a release yet. Scanning staged Git changes and the project file `.leaklens.yml` will follow, see the [plan](DEVELOPER_EXPERIENCE_PLAN.md).
+It is in development and not part of a release yet. The project file `.leaklens.yml` will follow, see the [plan](DEVELOPER_EXPERIENCE_PLAN.md).
 
 ## Install
 
@@ -24,6 +24,7 @@ leaklens help
 
 | Option of `scan` | Meaning |
 |---|---|
+| `--staged` | Checks only what the next Git commit would add, see [Git](#git) |
 | `--format text\|json\|sarif` | Form of the report. The default is `text` |
 | `--fail-on SEVERITY` | Least severe finding that gives exit code 1: `critical`, `high`, `medium`, `low` or `informational`. The default is `medium` |
 | `--exclude PATTERN` | Leaves out files or folders. Can be used several times |
@@ -33,6 +34,7 @@ leaklens help
 ```powershell
 leaklens scan .
 leaklens scan . --fail-on high --exclude "docs/*.json"
+leaklens scan --staged
 leaklens scan . --format sarif --output results.sarif
 ```
 
@@ -49,10 +51,55 @@ Use `--output` for JSON and SARIF. Windows PowerShell 5 changes the encoding of 
 | 4 | The scan is incomplete or was cancelled, even if there are findings |
 
 - A scan is incomplete if a file or folder could not be read, if a file is larger than the limit, or if there was nothing to examine.
+- With `--staged`, a file with a merge conflict makes it incomplete too. Nothing to examine is normal there and gives 0.
 - Excluded folders, unsupported types, binary files and links do not make it incomplete. Every report counts them.
 - If a scan is cancelled or fails, no report is written. A report from an earlier run is not deleted, so check the exit code before you use the file.
 - Java itself ends with code 1 if it cannot start the program, for example because it is older than version 21. There is no report then.
 - When you press Ctrl+C in `leaklens.cmd`, Windows may ask whether to end the batch job. The exit code then depends on the answer.
+
+## Git
+
+`leaklens scan --staged` checks the staged version of each file that the next commit adds or changes, and not the version in the folder. Run it in the top folder of the repository.
+
+It only reports credentials that are **new in their file**, compared with the last commit. In a merge, it compares with both sides. Use `leaklens scan` to find the ones that are already there.
+
+### Check every commit
+
+The file `pre-commit` in the `leaklens-cli` folder stops a commit if there is a finding or if the check is incomplete. LEAKLENS never installs it by itself.
+
+1. Make sure that `leaklens version` works in a new terminal, so the folder is in `PATH`.
+2. In your repository, check whether `.git\hooks\pre-commit` already exists. If it does, do not replace it. Add this line to it instead: `leaklens scan --staged || exit 1`
+3. If it does not, copy the file:
+
+```powershell
+Copy-Item C:\Tools\leaklens-cli\pre-commit .git\hooks\pre-commit
+```
+
+In Linux and macOS, the copy has to be executable: `chmod +x .git/hooks/pre-commit`. If your repository sets `core.hooksPath`, use that folder instead of `.git\hooks`.
+
+To remove the check, delete `.git\hooks\pre-commit`, or only the line you added.
+
+If you use the [pre-commit](https://pre-commit.com) framework, add this to `.pre-commit-config.yaml` instead:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: leaklens
+        name: LEAKLENS
+        entry: leaklens scan --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+```
+
+### What to know
+
+- `git commit --no-verify` skips every hook, so this is a help and not a guarantee. Until findings can be suppressed, it is also the only way to commit a false alarm.
+- If you commit a credential and then use `git commit --amend`, it is no longer new.
+- Your repository is not changed, and none of its hooks, settings or filters are used. LEAKLENS reads a copy of the list of staged files.
+- Linked worktrees work. Submodules, separate Git folders, the `reftable` format and clones that borrow their objects (`--shared` or `--reference`) end with code 3, so the hook stops the commit.
+- For files in Git LFS, only the small text that replaces them is checked.
 
 ## Patterns
 
@@ -83,5 +130,6 @@ No report contains a credential or its length. If the name of a file contains a 
 ## Limits
 
 - Tested automatically in Windows. The effect of Ctrl+C is only tested in Linux, because a test cannot press it in Windows.
+- The hook is tested with real commits in Windows and Linux. The pre-commit framework was only tried in Linux, with version 4.7.0.
 - Uploading SARIF to GitHub has not been tried yet. The reports are checked against the official schema.
 - The [limits of detection](TECHNICAL_DOCUMENTATION.md#16-limits) apply here too.

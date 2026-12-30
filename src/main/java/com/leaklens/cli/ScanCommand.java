@@ -17,19 +17,21 @@ import com.leaklens.scanner.ScanOptions;
  * The arguments of "leaklens scan".
  *
  * @param folder     folder to scan
+ * @param staged     whether to check only what is staged for the next Git commit
  * @param format     form of the report
  * @param failOn     least severe finding that makes the command fail
  * @param options    which files are scanned
  * @param exclusions files and folders to leave out
  * @param output     file for the report, or empty to print it
  */
-record ScanCommand(String folder, OutputFormat format, Severity failOn, ScanOptions options,
-        PathExclusions exclusions, Optional<String> output) {
+record ScanCommand(String folder, boolean staged, OutputFormat format, Severity failOn,
+        ScanOptions options, PathExclusions exclusions, Optional<String> output) {
 
     private static final int BYTES_PER_MB = 1024 * 1024;
 
     static ScanCommand parse(List<String> arguments) throws UsageException {
         String folder = null;
+        boolean staged = false;
         OutputFormat format = OutputFormat.TEXT;
         Severity failOn = Severity.MEDIUM;
         ScanOptions options = ScanOptions.forDevelopers();
@@ -50,12 +52,19 @@ record ScanCommand(String folder, OutputFormat format, Severity failOn, ScanOpti
             // Both "--format json" and "--format=json" are usual.
             int equals = argument.indexOf('=');
             String name = equals < 0 ? argument : argument.substring(0, equals);
-            if (!Set.of("--format", "--fail-on", "--exclude", "--max-file-size", "--output")
-                    .contains(name)) {
+            if (!Set.of("--staged", "--format", "--fail-on", "--exclude", "--max-file-size",
+                    "--output").contains(name)) {
                 throw new UsageException("Unknown option: " + name);
             }
             if (!used.add(name) && !name.equals("--exclude")) {
                 throw new UsageException("This option can only be used once: " + name);
+            }
+            if (name.equals("--staged")) {
+                if (equals >= 0) {
+                    throw new UsageException("This option has no value: " + name);
+                }
+                staged = true;
+                continue;
             }
             String value = equals >= 0 ? argument.substring(equals + 1)
                     : ++i < arguments.size() ? arguments.get(i) : "";
@@ -71,8 +80,8 @@ record ScanCommand(String folder, OutputFormat format, Severity failOn, ScanOpti
                 default -> patterns.add(value);
             }
         }
-        return new ScanCommand(folder == null ? "." : folder, format, failOn, options,
-                parseExclusions(patterns), Optional.ofNullable(output));
+        return new ScanCommand(folder == null ? "." : folder, staged, format, failOn,
+                options, parseExclusions(patterns), Optional.ofNullable(output));
     }
 
     private static PathExclusions parseExclusions(List<String> patterns) throws UsageException {

@@ -59,6 +59,7 @@ class OutputFormatTest {
         assertValid(json, Files.readString(Path.of("docs/schema/leaklens-report-1.schema.json")));
         JsonNode root = JsonMapper.shared().readTree(json);
         assertFalse(root.at("/complete").asBoolean());
+        assertEquals("all", root.at("/scope").asString());
         assertEquals("critical", root.at("/failOn").asString());
         assertEquals("large.yml", root.at("/coverage/notExamined/0/path").asString());
         assertEquals("too-large", root.at("/coverage/notExamined/0/reason").asString());

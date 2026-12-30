@@ -41,6 +41,8 @@ final class CommandLine {
               leaklens help                      Show this text
 
             Options of scan:
+              --staged                   Check only what the next Git commit would add. The
+                                         folder must be the top folder of the repository
               --format text|json|sarif   Form of the report (default: text)
               --fail-on SEVERITY         Least severe finding that gives exit code 1: critical,
                                          high, medium, low or informational (default: medium)
@@ -132,8 +134,9 @@ final class CommandLine {
         Path folder = new DirectoryValidator().validate(command.folder());
         // Checked first, so nobody waits for a scan whose report cannot be saved.
         Path output = command.output().isEmpty() ? null : outputFile(command.output().get());
-        CheckReport report = new ProjectCheck(command.options(), command.exclusions())
-                .run(folder, new NoProgress());
+        ProjectCheck check = new ProjectCheck(command.options(), command.exclusions());
+        CheckReport report = command.staged() ? check.runStaged(folder, System.getenv())
+                : check.run(folder, new NoProgress());
         String text = command.format().write(report, command.failOn());
         if (Thread.currentThread().isInterrupted()) {
             throw new ScanCancelledException();

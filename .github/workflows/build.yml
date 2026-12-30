@@ -56,6 +56,24 @@ jobs:
           if ((Get-Content report.json -Raw | ConvertFrom-Json).findings[0].path -ne 'docs/b.yml') { throw 'Wrong path' }
           Expect 0 @('scan', '--exclude', 'docs\*.yml')
           Expect 2 @('scan', '--unknown')
+          # The hook, as the guide describes it.
+          $env:PATH = "$(Split-Path $leaklens);$env:PATH"
+          git init -q -b main ../repository
+          Set-Location ../repository
+          git config user.name T
+          git config user.email t@example.invalid
+          Copy-Item "$(Split-Path $leaklens)\pre-commit" .git\hooks\pre-commit
+          Set-Content a.yml 'password: sunflower'
+          git add a.yml
+          git commit -m x
+          if ($LASTEXITCODE -ne 1) { throw "The commit was not stopped: $LASTEXITCODE" }
+          Set-Content a.yml 'a: b'
+          Expect 1 @('scan', '--staged')
+          git add a.yml
+          git commit -m x
+          if ($LASTEXITCODE -ne 0) { throw "The commit was stopped: $LASTEXITCODE" }
+          Expect 0 @('scan', '--staged')
+          Set-Location $folder
           # A project must not be able to supply the Java program.
           Copy-Item "$env:SystemRoot/System32/whoami.exe" java.exe
           $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"

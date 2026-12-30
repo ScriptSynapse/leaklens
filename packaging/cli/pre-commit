@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stops a commit that would add a credential. Copy this file to .git/hooks/pre-commit to use it.
+if ! command -v leaklens >/dev/null 2>&1; then
+    echo "The commit was stopped, because leaklens is not in PATH." >&2
+    exit 1
+fi
+leaklens scan --staged && exit 0
+echo "The commit was stopped by LEAKLENS. Nothing was changed." >&2
+exit 1

@@ -63,7 +63,11 @@ final class ChangeReader {
 
     /** Returns the contents of a folder that does not exist, for hashes of the same length. */
     static String emptyFolder(String hash) {
-        return hash.length() == EMPTY_FOLDER.length() ? EMPTY_FOLDER : EMPTY_FOLDER_SHA256;
+        return emptyFolder(hash.length() != EMPTY_FOLDER.length());
+    }
+
+    static String emptyFolder(boolean sha256) {
+        return sha256 ? EMPTY_FOLDER_SHA256 : EMPTY_FOLDER;
     }
 
     /** Compares all pairs of folders, and the folders inside them, one level after another. */

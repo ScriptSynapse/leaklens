@@ -52,7 +52,7 @@ public final class GitHistoryReader implements AutoCloseable {
     private final GitRepository repository;
     private final HistoryLimits limits;
 
-    private GitHistoryReader(GitCommands commands, GitRepository repository, HistoryLimits limits) {
+    GitHistoryReader(GitCommands commands, GitRepository repository, HistoryLimits limits) {
         this.commands = commands;
         this.repository = repository;
         this.limits = limits;

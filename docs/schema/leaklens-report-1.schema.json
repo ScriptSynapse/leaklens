@@ -11,6 +11,10 @@
       "required": ["name", "version"],
       "properties": { "name": { "const": "LEAKLENS" }, "version": { "type": "string" } }
     },
+    "scope": {
+      "description": "What was checked: all files, or only what is staged for the next Git commit. Missing in reports of older versions, which always checked all files.",
+      "enum": ["all", "staged"]
+    },
     "complete": {
       "description": "Whether everything was examined. If not, missing findings prove nothing.",
       "type": "boolean"

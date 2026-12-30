@@ -34,6 +34,7 @@ final class JsonOutput {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("schemaVersion", SCHEMA_VERSION);
         root.put("tool", object("name", "LEAKLENS", "version", AppInfo.version()));
+        root.put("scope", report.coverage().staged() ? "staged" : "all");
         root.put("complete", report.coverage().isComplete());
         root.put("failOn", Names.of(failOn));
         root.put("findingsAtThreshold", report.findingsFrom(failOn).size());

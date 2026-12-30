@@ -1,6 +1,6 @@
 # Developer experience: architecture audit and plan
 
-Status: **approved**, with option A and the other recommendations in section 5. Phases 2a and 2b are done.
+Status: **approved**, with option A and the other recommendations in section 5. Phases 2a, 2b and 3 are done.
 
 The goal is a command line, a pre-commit check, a project configuration file, CI output and a Developer Mode in the desktop application, all using the detection engine that exists now.
 
@@ -147,6 +147,15 @@ Incremental results are never stored with a secret. A cached result is only used
 - The command line needs none of the libraries of the desktop application. The `.zip` contains only the `.jar` and two small start scripts.
 - `leaklens-cli.exe` in the Windows installer is still to be done. It has to be built and tried on Windows.
 - Java ends with code 1 if it cannot start at all. The number cannot be changed, so the guide mentions it.
+
+### Result of phase 3
+
+- `scan --staged` and a hook file work with real commits: partly staged files, `-a`, selected files, renames, deletions, merges, linked worktrees and SHA-256 repositories.
+- `FileSource` was not needed. `StagedCheck` shares the analysis and the scoring with a normal scan, and both return a `CheckReport`.
+- A file that was renamed from an excluded folder or an unsupported type counts as new. Otherwise a credential could get into the project in two steps.
+- Submodules are refused. Whether their Git folder really belongs to them is only written in the configuration of Git, which LEAKLENS does not trust.
+- A `hooks` folder that is a link is now accepted, because LEAKLENS never uses it. Other links are still refused.
+- Measured in Linux: 0.5 seconds for one staged file and 7 seconds for 12,000.
 
 ## 4. What this will not do
 

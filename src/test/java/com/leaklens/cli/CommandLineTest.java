@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.leaklens.SyntheticRepository;
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.config.AppInfo;
 
@@ -76,7 +77,8 @@ class CommandLineTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "unknown", "scan --unknown", "scan --format", "scan --format xml",
+    @ValueSource(strings = {"", "unknown", "scan --unknown", "scan --staged=x",
+        "scan --staged --staged", "scan --format", "scan --format xml",
         "scan --format --output", "scan --fail-on none", "scan --format json --format sarif",
         "scan --exclude **", "scan --exclude ../x", "scan --max-file-size 0", "scan --max-file-size 21",
         "scan --max-file-size x", "scan a b", "scan does-not-exist", "scan pom.xml",
@@ -132,6 +134,25 @@ class CommandLineTest {
         assertEquals(ExitCode.FAILED, new CommandLine(closed, StandardCharsets.UTF_8,
                 new PrintStream(messages)).run(List.of("scan", project.toString())));
         assertTrue(messages().contains("could not be written"));
+    }
+
+    @Test
+    void checksStagedChangesInEveryFormat() throws Exception {
+        assertEquals(ExitCode.FAILED, scan("--staged"));
+        assertTrue(messages().contains("top folder of a Git repository"));
+
+        SyntheticRepository.git(project, "init", "-q");
+        assertEquals(ExitCode.PASSED, scan("--staged"));
+        assertTrue(results().contains("No staged file has to be searched."));
+
+        write("a.yml", "password: " + SyntheticSecrets.PASSWORD);
+        SyntheticRepository.git(project, "add", ".");
+        for (String format : List.of("text", "json", "sarif")) {
+            assertEquals(ExitCode.FINDINGS, scan("--staged", "--format", format));
+            assertTrue(results().contains("a.yml"));
+            assertFalse(results().contains(SyntheticSecrets.PASSWORD));
+        }
+        assertEquals(ExitCode.PASSED, scan("--staged", "--fail-on", "critical"));
     }
 
     @Test

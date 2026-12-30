@@ -5,10 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -16,8 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import com.leaklens.analysis.Exposure;
-import com.leaklens.analysis.ExposureContext;
-import com.leaklens.analysis.RiskCalculator;
+import com.leaklens.analysis.FindingBuilder;
 import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.exception.InvalidDirectoryException;
 import com.leaklens.exception.ScanCancelledException;
@@ -43,7 +39,7 @@ public class ScanService {
     private final FileDiscoveryEngine discoveryEngine;
     private final SourceReader reader;
     private final SourceAnalyzer analyzer;
-    private final RiskCalculator riskCalculator = new RiskCalculator();
+    private final FindingBuilder findingBuilder = new FindingBuilder();
 
     public ScanService(ScanOptions options, SourceAnalyzer analyzer) {
         this(options, PathExclusions.NONE, analyzer);
@@ -64,7 +60,9 @@ public class ScanService {
         List<FileAnalysis> analyses = analyseAll(discovery.files(), listener);
 
         Path root = discovery.rootDirectory();
-        List<Finding> findings = createFindings(analyses, Files.exists(root.resolve(".git")));
+        List<Finding> findings = findingBuilder.build(analyses.stream()
+                .flatMap(analysis -> analysis.exposures().stream()).toList(),
+                Files.exists(root.resolve(".git")));
         return new ScanResult(Project.fromDirectory(root), startedAt, Instant.now(),
                 withUnreadableFiles(discovery, analyses), findings,
                 analyses.stream().mapToInt(FileAnalysis::ignored).sum());
@@ -111,29 +109,6 @@ public class ScanService {
         } catch (IOException e) {
             return new FileAnalysis(file, false, List.of(), 0);
         }
-    }
-
-    private List<Finding> createFindings(List<FileAnalysis> analyses, boolean versionControlled) {
-        List<Exposure> exposures = analyses.stream()
-                .flatMap(analysis -> analysis.exposures().stream())
-                .toList();
-        // Equal fingerprints mean the same secret, so counting them finds repeated secrets.
-        Map<String, Integer> occurrences = new HashMap<>();
-        for (Exposure exposure : exposures) {
-            occurrences.merge(exposure.fingerprint(), 1, Integer::sum);
-        }
-        return exposures.stream()
-                .map(exposure -> new Finding(exposure.type(), exposure.relativePath(),
-                        exposure.lineNumber(), exposure.context().confidence(),
-                        exposure.maskedPreview(),
-                        riskCalculator.assess(exposure.type(), exposure.context(),
-                                new ExposureContext(occurrences.get(exposure.fingerprint()),
-                                        versionControlled)),
-                        exposure.fingerprint(), exposure.place()))
-                .sorted(Comparator.comparingInt(Finding::getRiskScore).reversed()
-                        .thenComparing(Finding::getRelativePath)
-                        .thenComparingInt(Finding::getLineNumber))
-                .toList();
     }
 
     /** Moves files that could not be opened from the scanned list to the skipped list. */

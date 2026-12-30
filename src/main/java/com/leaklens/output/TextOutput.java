@@ -47,13 +47,17 @@ final class TextOutput {
 
     private void writeSummary() {
         int total = report.findings().size();
-        if (report.coverage().filesExamined() == 0) {
+        String kind = report.coverage().staged() ? "new potential credential" : "potential credential";
+        if (report.coverage().staged() && report.coverage().filesExamined() == 0
+                && report.coverage().isComplete()) {
+            line("No staged file has to be searched.");
+        } else if (report.coverage().filesExamined() == 0) {
             line("NOTHING EXAMINED: there was no file that LEAKLENS can search.");
         } else if (total == 0) {
-            line(report.coverage().isComplete() ? "No potential credentials found."
-                    : "No potential credentials found in the files that were examined.");
+            line(report.coverage().isComplete() ? "No " + kind + "s found."
+                    : "No " + kind + "s found in the files that were examined.");
         } else {
-            line(Formats.count(total, "potential credential") + " found, "
+            line(Formats.count(total, kind) + " found, "
                     + Formats.number(report.findingsFrom(failOn).size())
                     + " of severity " + failOn.displayName().toLowerCase(Locale.ROOT)
                     + " or higher.");
@@ -61,7 +65,8 @@ final class TextOutput {
     }
 
     private void writeCoverage(Coverage coverage) {
-        line(Formats.count(coverage.filesExamined(), "file") + " examined."
+        line(Formats.count(coverage.filesExamined(),
+                coverage.staged() ? "staged file" : "file") + " examined."
                 + (coverage.leftOut().isEmpty() ? "" : " Left out: " + coverage.leftOut().entrySet()
                         .stream().map(entry -> entry.getKey().displayName().toLowerCase(Locale.ROOT)
                                 + " (" + Formats.number(entry.getValue()) + ")")
@@ -70,7 +75,9 @@ final class TextOutput {
             return;
         }
         line("");
-        line("INCOMPLETE: this result does not cover the whole project. Not examined:");
+        line("INCOMPLETE: this result does not cover "
+                + (coverage.staged() ? "all staged changes" : "the whole project")
+                + ". Not examined:");
         coverage.notExamined().stream().limit(MAXIMUM_PATHS).forEach(this::writeNotExamined);
         int more = coverage.notExamined().size() - MAXIMUM_PATHS;
         if (more > 0) {
