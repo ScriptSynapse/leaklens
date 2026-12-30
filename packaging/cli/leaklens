@@ -8,7 +8,8 @@ while [ -h "$script" ]; do
         *) script=$(dirname "$script")/$target ;;
     esac
 done
-folder=$(cd "$(dirname "$script")" && pwd -P) || exit 3
+# In Git for Windows, only "pwd -W" gives a path that Java understands. Others do not know it.
+folder=$(cd "$(dirname "$script")" && { pwd -W 2>/dev/null || pwd -P; }) || exit 3
 if [ -n "$JAVA_HOME" ]; then
     java=$JAVA_HOME/bin/java
 else

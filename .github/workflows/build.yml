@@ -65,15 +65,22 @@ jobs:
           Copy-Item "$(Split-Path $leaklens)\pre-commit" .git\hooks\pre-commit
           Set-Content a.yml 'password: sunflower'
           git add a.yml
-          git commit -m x
-          if ($LASTEXITCODE -ne 1) { throw "The commit was not stopped: $LASTEXITCODE" }
+          $text = git commit -m x 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $text -notmatch '1 new potential credential found') { throw "Wrong result: $text" }
           Set-Content a.yml 'a: b'
           Expect 1 @('scan', '--staged')
           git add a.yml
           git commit -m x
           if ($LASTEXITCODE -ne 0) { throw "The commit was stopped: $LASTEXITCODE" }
           Expect 0 @('scan', '--staged')
+          # The other start script, which Git Bash uses. Java must not replace the star.
           Set-Location $folder
+          Set-Content docs/c.yml 'password: sunflower'
+          $bash = "$env:ProgramFiles\Git\bin\bash.exe"
+          & $bash -c 'leaklens scan'
+          if ($LASTEXITCODE -ne 1) { throw "Git Bash: $LASTEXITCODE" }
+          & $bash -c 'leaklens scan --exclude="docs/*.yml"'
+          if ($LASTEXITCODE -ne 0) { throw "Git Bash with a pattern: $LASTEXITCODE" }
           # A project must not be able to supply the Java program.
           Copy-Item "$env:SystemRoot/System32/whoami.exe" java.exe
           $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"

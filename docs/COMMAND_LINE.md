@@ -111,7 +111,7 @@ repos:
 | `docs/**/*.json` | JSON files in `docs` and all folders below it |
 | `docs` or `docs/**` | The folder and everything in it |
 
-Upper and lower case are different, also in Windows. Put patterns in quotes, because a terminal may replace the star. A pattern that would exclude everything is refused.
+Upper and lower case are different, also in Windows. Put patterns in quotes, because a terminal may replace the star. In Git Bash for Windows, also use an equals sign: `--exclude="docs/*.json"`. A pattern that would exclude everything is refused.
 
 These folders are always left out: `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
 
