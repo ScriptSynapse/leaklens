@@ -1,6 +1,6 @@
 # Developer experience: architecture audit and plan
 
-Status: **approved**, with option A and the other recommendations in section 5. Phases 2a to 4 are done.
+Status: **approved**, with option A and the other recommendations in section 5. Phases 2a to 5 are done.
 
 The goal is a command line, a pre-commit check, a project configuration file, CI output and a Developer Mode in the desktop application, all using the detection engine that exists now.
 
@@ -165,6 +165,13 @@ Incremental results are never stored with a secret. A cached result is only used
 - An expired suppression is not covered by the baseline, and `leaklens baseline` does not accept it either.
 - With `--staged`, the baseline is not used at all. Everything that is reported there is new.
 - RE2/J names a third library, JSpecify, which only contains annotations. It is left out.
+
+### Result of phase 5
+
+- The [extension](../vscode/README.md) starts Java directly, without a command shell, and reads the JSON report. It has no libraries. TypeScript, the packaging tool and the test tool of VS Code are only used to build it.
+- A project cannot choose the program that the extension starts. It is not active in a workspace that is not trusted.
+- The Windows build starts a real VS Code with the extension and the packed command line.
+- The [guide for builds](CONTINUOUS_INTEGRATION.md) lists what was tried and what was not. The upload to code scanning was not.
 
 ## 4. What this will not do
 

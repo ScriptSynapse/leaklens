@@ -136,5 +136,5 @@ No report contains a credential or its length. If the name of a file contains a 
 
 - Tested automatically in Windows. The effect of Ctrl+C is only tested in Linux, because a test cannot press it in Windows.
 - The hook is tested with real commits in Windows and Linux. The pre-commit framework was only tried in Linux, with version 4.7.0.
-- Uploading SARIF to GitHub has not been tried yet. The reports are checked against the official schema.
+- Uploading SARIF to GitHub has not been tried yet. The [guide for builds](CONTINUOUS_INTEGRATION.md) lists what was.
 - The [limits of detection](TECHNICAL_DOCUMENTATION.md#16-limits) apply here too.

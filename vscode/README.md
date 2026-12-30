@@ -27,3 +27,15 @@ For a problem, **Quick Fix** offers two actions. One shows what to do. The other
 - A file whose own name contains a credential is only listed under **Show Details**.
 - The extension does not work in a workspace that you do not trust, because a project can bring its own configuration.
 - With Remote or WSL, the command line has to be installed on that computer.
+
+## Build
+
+This needs Node.js 22 or later. Run these commands in the folder `vscode`:
+
+```
+npm ci --ignore-scripts
+npm test
+npm run package
+```
+
+`npm run test:vscode` downloads VS Code and tries the extension in it. Set `LEAKLENS_CLI` to the folder `leaklens-cli` first.

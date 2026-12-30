@@ -404,13 +404,14 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 762 tests. Those for Git history need Git.
+`mvn test` runs 763 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
 | Structure | `ArchitectureTest` fails if anything but the user interface uses JavaFX, or if a project check uses the database |
 | Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
 | Configuration | `ConfigReaderTest` tries more than 50 mistakes and hostile files. `ProjectConfigTest` checks expiry on the exact day, the baseline and severities. `CustomRuleTest` tries slow patterns and rules that would hide a finding |
+| VS Code extension | In `vscode/test`. The unit tests use reports that the command line wrote. `suite.ts` runs in a real VS Code in the Windows build |
 | Staged changes | `StagedCheckTest` uses real repositories, including damaged and hostile ones. `PreCommitTest` makes real commits with the hook |
 | Command line | `LeakLensCliTest` starts the program and checks its exit codes. `OutputFormatTest` compares reports with the official SARIF schema and the published JSON schema |
 | Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting |
