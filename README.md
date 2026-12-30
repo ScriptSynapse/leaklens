@@ -36,6 +36,7 @@ Everything happens on your computer. Files are never uploaded, and detected secr
 - [Limits](#limits)
 - [Possible next steps](#possible-next-steps)
 - [More documentation](#more-documentation)
+- [Privacy, vulnerabilities and contributions](#privacy-vulnerabilities-and-contributions)
 - [License](#license)
 
 ## The problem
@@ -114,7 +115,7 @@ The screenshots show an invented project.
 
 ## Installation
 
-LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.1.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.1.1.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
 
 You can also [build the installer](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
 
@@ -437,7 +438,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 443 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 444 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -486,9 +487,18 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 - [Installation guide](docs/INSTALLATION.md): install, update, uninstall and build the installer
 - [User guide](docs/USER_GUIDE.md): from the first scan to a closed case
 - [Troubleshooting](docs/TROUBLESHOOTING.md): problems and what to do
-- [Test report](docs/TEST_REPORT.md): what was tested in version 2.1.0, and what was not
+- [Release test report](docs/RELEASE_TEST_REPORT.md): what was tested in version 2.1.1, and what was not. The [earlier report](docs/TEST_REPORT.md) covers 2.1.0
+- [Changelog](CHANGELOG.md): what is new in each version
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
+
+For the release in the Microsoft Store: [audit](docs/RELEASE_AUDIT.md), [readiness](docs/RELEASE_READINESS_CHECKLIST.md), [packaging](docs/MICROSOFT_STORE_PACKAGING.md), [signing](docs/RELEASE_SIGNING.md), [installation tests](docs/WINDOWS_INSTALLATION_TESTS.md) and [listing](docs/MICROSOFT_STORE_LISTING.md).
+
+## Privacy, vulnerabilities and contributions
+
+- The [privacy policy](PRIVACY.md) explains what LEAKLENS processes, where it is saved and how to delete it.
+- Please report vulnerabilities as described in the [security policy](SECURITY.md), and not in a public issue.
+- Contributions are welcome. The [guide for contributors](CONTRIBUTING.md) explains how.
 
 ## License
 

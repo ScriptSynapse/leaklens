@@ -18,6 +18,7 @@
 
 - Privacy policy, security policy, guide for contributors and complete notices of other software
 - Automatic tests on GitHub for every change
+- Script and manifest for a Microsoft Store package. That edition keeps its data in the folder that Windows reserves for it
 
 The first start upgrades the history and saves a backup. Version 2.1.0 cannot open an upgraded history.
 

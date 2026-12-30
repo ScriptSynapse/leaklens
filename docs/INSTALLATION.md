@@ -10,11 +10,11 @@ LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, 
 
 ## Install
 
-1. Download `LEAKLENS-2.1.0.exe` and `LEAKLENS-2.1.0.exe.sha256` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest). If you have the source code, you can also [build them yourself](#build-the-installer-yourself).
+1. Download `LEAKLENS-2.1.1.exe` and `LEAKLENS-2.1.1.exe.sha256` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest). If you have the source code, you can also [build them yourself](#build-the-installer-yourself).
 2. Check that the installer is unchanged. In the folder with the downloaded files, this command must show the same value as the `.sha256` file:
 
    ```powershell
-   Get-FileHash .\LEAKLENS-2.1.0.exe -Algorithm SHA256
+   Get-FileHash .\LEAKLENS-2.1.1.exe -Algorithm SHA256
    ```
 
 3. Open the installer. Windows may show **Windows protected your PC**, because the installer has no paid digital signature. If you built it yourself or its SHA-256 value matches, select **More info**, then **Run anyway**.
@@ -73,6 +73,6 @@ The script runs all tests, then builds the installer and its SHA-256 file in `ta
 | `-Maven` | The full path of `mvn.cmd`, if Maven is not on `PATH` |
 | `-SkipTests` | Builds without running the tests |
 
-For a new version, change `<version>` in `pom.xml` first. It must be three numbers, such as `2.1.0`.
+For a new version, change `<version>` in `pom.xml` first. It must be three numbers, such as `2.1.1`.
 
 While `<version>` ends in `-SNAPSHOT`, LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS-dev`. A version in development therefore never changes your real history.
