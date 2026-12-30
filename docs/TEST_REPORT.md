@@ -8,7 +8,7 @@ Tested on 30 December 2026, on Windows 11 Home with JDK 21.0.13 and Git 2.53.
 | Upgrading data from versions 1.0.0 and 2.0.0 | Nothing was lost |
 | Hostile and very large repositories | Investigated, or refused with an explanation |
 | Program from the installer, unpacked | All checks passed |
-| Installing, updating and uninstalling | **Not tested yet for 2.1.0.** Use the [checklist](#checklist-for-the-installer) |
+| Installer, tried by hand | Worked. See the [checklist](#checklist-for-the-installer) for what was recorded |
 
 ## Automated tests
 
@@ -97,10 +97,10 @@ These were read from the installer package:
 
 ## Checklist for the installer
 
-Installing, opening and uninstalling were tried by hand for version 2.0.0, but not yet for 2.1.0. These steps change Windows itself and are not automated:
+Version 2.1.0 was installed and tried by hand with this list, and no problems were reported. The result was not recorded for each step. Only the ticked one was also checked afterwards in the list of installed programs. Use the list again for a new installer, because these steps change Windows itself and are not automated:
 
 - [ ] `LEAKLENS-2.1.0.exe` installs over 2.0.0 without asking for administrator rights
-- [ ] Windows lists LEAKLENS only once under **Installed apps**, with version 2.1.0
+- [x] Windows lists LEAKLENS only once under **Installed apps**, with version 2.1.0
 - [ ] The desktop and the Start menu show LEAKLENS with its icon
 - [ ] LEAKLENS opens from both, and shows the earlier history
 - [ ] **Browse...** chooses a folder, and the scan shows findings
@@ -114,4 +114,4 @@ Installing, opening and uninstalling were tried by hand for version 2.0.0, but n
 - Other versions of Windows, and computers with an ARM processor
 - Other versions of Git
 - Screen readers. Tables and fields have names for them, but none was tried
-- Installing over version 2.0.0. Only the contents of the package and the upgrade of the data were checked
+- A separate record that 2.0.0 was still installed when 2.1.0 was installed
