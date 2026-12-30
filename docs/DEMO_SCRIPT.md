@@ -103,7 +103,7 @@ A live demonstration of about 10 minutes. It uses an invented online shop from t
 
 > Every detection rule extends one abstract class, and the engine treats them all alike. That is polymorphism with a practical use: a new rule does not change the rest of the program.
 >
-> Up to four threads read files at the same time, and SQLite stores the history through prepared statements and transactions. More than 300 tests check the result.
+> Up to four threads read files at the same time, and SQLite stores the history through prepared statements and transactions. More than 400 tests check the result.
 
 ## Questions you may be asked
 

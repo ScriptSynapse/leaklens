@@ -8,6 +8,8 @@ This guide shows how to find an exposed credential, fix it and check that it is 
 - [Record your decision](#record-your-decision)
 - [Check your fix](#check-your-fix)
 - [Follow what is left](#follow-what-is-left)
+- [Investigate the Git history](#investigate-the-git-history)
+- [Close a case](#close-a-case)
 - [Save a report](#save-a-report)
 - [Change the settings](#change-the-settings)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -52,7 +54,7 @@ Follow the recommended steps. For most credentials they come down to this:
 2. **Move** the new value out of the code, for example into an environment variable.
 3. **Check** whether someone has used the old one.
 
-Deleting the line is not enough. The old value stays in the Git history, where others can still find it.
+Deleting the line is not enough. The old value stays in the Git history, where others can still find it. You can [check the history](#investigate-the-git-history) with LEAKLENS.
 
 ## Record your decision
 
@@ -96,6 +98,53 @@ Two numbers deserve attention:
 
 **Activity** shows your earlier decisions.
 
+## Investigate the Git history
+
+A scan only looks at the current files. If your project uses Git, the section **LEAKLENS FORENSICS** in the sidebar also looks at every earlier version. This needs [Git](https://git-scm.com/downloads).
+
+1. Open **Exposure Overview**.
+2. Select **Browse...** and choose the top folder of the repository, which contains the folder `.git`.
+3. Select **Investigate**.
+
+![Credentials that were found in the files and history of a repository](screenshots/exposure-overview.png)
+
+LEAKLENS only reads the repository. Most investigations take seconds, and a very long history can take a few minutes. Choose a credential here, and the other five screens show it too.
+
+**Exposure Replay** goes through the commits that changed where the credential is. Use **Next** and **Previous**, or **Play**.
+
+![One commit in the history of a credential](screenshots/exposure-replay.png)
+
+**Secret Lineage** shows the commits, files, branches and other credentials that it is connected with. Select an element to see its evidence.
+
+**Blast Radius** shows how far it spread inside the repository, from 0 to 100. Select a factor to see its evidence.
+
+![Score for the spread of a credential, with its factors](screenshots/blast-radius.png)
+
+Keep in mind what an investigation can show:
+
+- It covers your copy of the repository, not the server, forks or the copies of other people.
+- It shows where a credential was. It cannot show whether anyone outside saw or used it.
+- If something could not be examined, the result says so. LEAKLENS then says "Not verified" and never "absent".
+- Names, email addresses and dates come from the commits. Whoever creates a commit can choose them freely.
+
+## Close a case
+
+LEAKLENS opens a case for every credential that an investigation finds. **Remediation Closure** leads you through it.
+
+![Steps to close the case of a credential](screenshots/remediation-closure.png)
+
+1. Select **Start investigating**, and find out what the credential gives access to.
+2. Replace it at the service it belongs to, then select **I have rotated it**. **Only you can know this**, because LEAKLENS never contacts the service.
+3. Remove the old value from your files, and select **Investigate again**.
+4. Decide about the Git history:
+   - Clean it with a tool of your choice, then investigate again. This rewrites commits, so agree on it with everyone who uses the repository.
+   - Or leave it, and give the reason. The case is then shown as "Closed, history remains".
+5. Select **Close case**.
+
+If it was never a real credential, select **Not a real credential** and give the reason. A closed case opens again by itself if a later investigation finds that the value came back.
+
+**Exposure Casebook** keeps the evidence, your notes and everything that was done. You can save a case as a PDF or CSV report there. Your notes, and names and email addresses from commits, are only included if you choose that.
+
 ## Save a report
 
 1. Open **Reports** and choose a scan.
@@ -115,6 +164,7 @@ Reports never contain detected credentials. They do contain file names and the p
 | Keys | Action |
 |---|---|
 | `Ctrl+1` to `Ctrl+8` | Open a screen, in the order of the sidebar |
+| `Ctrl+Shift+1` to `Ctrl+Shift+6` | Open a screen of LEAKLENS FORENSICS |
 | `Ctrl+N` | Open New Scan |
 | `F5` | Load the open screen again |
 | `Tab`, `Enter` and arrow keys | Move, select and choose |

@@ -1,5 +1,6 @@
 package com.leaklens.controller;
 
+import com.leaklens.exception.GitHistoryException;
 import com.leaklens.exception.LeakLensException;
 import com.leaklens.exception.ScanFailedException;
 
@@ -12,7 +13,8 @@ final class ErrorText {
     /** Whether a failure is a defect in LEAKLENS, and not something the user can correct. */
     static boolean isUnexpected(Throwable failure) {
         return failure instanceof RuntimeException || failure instanceof Error
-                || failure instanceof ScanFailedException && isUnexpected(failure.getCause());
+                || (failure instanceof ScanFailedException
+                || failure instanceof GitHistoryException) && isUnexpected(failure.getCause());
     }
 
     static String describe(Throwable failure) {

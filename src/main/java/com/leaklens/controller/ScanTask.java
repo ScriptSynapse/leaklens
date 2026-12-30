@@ -1,13 +1,11 @@
 package com.leaklens.controller;
 
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import com.leaklens.exception.LeakLensException;
 import com.leaklens.service.ScanListener;
 import com.leaklens.service.ScanRunner;
 
-import javafx.application.Platform;
 import javafx.concurrent.Task;
 
 /**
@@ -32,16 +30,14 @@ class ScanTask extends Task<ScanRunner.Outcome> {
 
     private final ScanRunner runner;
     private final String folder;
-    private final Consumer<Progress> onProgress;
-    /** The newest progress that is not on the screen yet. */
-    private final AtomicReference<Progress> waiting = new AtomicReference<>();
+    private final ProgressRelay<Progress> relay;
     private Progress latest = new Progress(Step.FINDING_FILES, 0, 0, 0);
 
     /** @param onProgress called on the JavaFX thread */
     ScanTask(ScanRunner runner, String folder, Consumer<Progress> onProgress) {
         this.runner = runner;
         this.folder = folder;
-        this.onProgress = onProgress;
+        this.relay = new ProgressRelay<>(onProgress);
     }
 
     @Override
@@ -61,14 +57,8 @@ class ScanTask extends Task<ScanRunner.Outcome> {
                 latest.findings())));
     }
 
-    /**
-     * Thousands of files a second would flood the JavaFX thread. A new update is only sent once
-     * the one before it is on the screen, and it then shows the newest numbers.
-     */
     private void publish(Progress progress) {
         latest = progress;
-        if (waiting.getAndSet(progress) == null) {
-            Platform.runLater(() -> onProgress.accept(waiting.getAndSet(null)));
-        }
+        relay.send(progress);
     }
 }

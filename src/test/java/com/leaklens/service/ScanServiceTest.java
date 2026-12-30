@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.analysis.Fingerprinter;
+import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.detection.Candidate;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.detection.DetectionRule;
@@ -205,7 +206,8 @@ class ScanServiceTest {
     }
 
     private static ScanService service(DetectionEngine engine) {
-        return new ScanService(ScanOptions.defaults(), engine, new Fingerprinter(new byte[] {1, 2, 3}));
+        return new ScanService(ScanOptions.defaults(),
+                new SourceAnalyzer(engine, new Fingerprinter(new byte[] {1, 2, 3})));
     }
 
     private static List<String> describe(ScanResult result) {

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
+import com.leaklens.config.AppInfo;
 import com.leaklens.database.Database;
 import com.leaklens.exception.DatabaseException;
 
@@ -15,12 +16,20 @@ import com.leaklens.exception.DatabaseException;
  */
 public record DataFolder(Path path) {
 
-    /** Returns the usual folder, which Windows reserves for the data of programs. */
+    /**
+     * Returns the usual folder, which Windows reserves for the data of programs. A development
+     * version has a folder of its own. Otherwise it would upgrade the user's real history, which
+     * the installed version could then no longer open.
+     */
     public static DataFolder current() {
         String localData = System.getenv("LOCALAPPDATA");
         // Only Windows has this variable.
         return localData == null || localData.isBlank()
-                ? earlier() : new DataFolder(Path.of(localData, "LEAKLENS"));
+                ? earlier() : new DataFolder(Path.of(localData, folderName()));
+    }
+
+    private static String folderName() {
+        return AppInfo.isDevelopmentVersion() ? "LEAKLENS-dev" : "LEAKLENS";
     }
 
     /** Returns the folder that version 1 used. */

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.analysis.Fingerprinter;
+import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.database.Database;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.DatabaseException;
@@ -280,8 +281,9 @@ class HistoryServiceTest {
             content.append("password").append(i).append(" = \"").append(secrets.get(i)).append("\"\n");
         }
         Files.writeString(project.resolve("leaky.py"), content);
-        ScanResult result = new ScanService(ScanOptions.defaults(), DetectionEngine.createDefault(),
-                new Fingerprinter(new byte[] {1, 2, 3})).scan(project, new ScanListener() {
+        ScanResult result = new ScanService(ScanOptions.defaults(),
+                new SourceAnalyzer(DetectionEngine.createDefault(),
+                        new Fingerprinter(new byte[] {1, 2, 3}))).scan(project, new ScanListener() {
                     @Override
                     public void onDiscovery(int filesExamined) {
                         // Progress is not needed here.

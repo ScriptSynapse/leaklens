@@ -8,7 +8,6 @@ import java.util.function.Consumer;
 import com.leaklens.model.Finding;
 import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
-import com.leaklens.model.RiskFactor;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.remediation.RemediationAdvisor;
 import com.leaklens.service.HistoryService;
@@ -18,12 +17,9 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /** Explains one finding, recommends what to do, and records the user's decision. */
@@ -133,7 +129,7 @@ class FindingDetailsController {
         scoreLabel.setText(String.valueOf(finding.getRiskScore()));
         severityBox.getChildren().setAll(List.of(SeverityStyle.createLabel(finding.getSeverity())));
         factorList.getChildren().setAll(
-                finding.getRisk().factors().stream().map(this::createFactorRow).toList());
+                finding.getRisk().factors().stream().map(FactorRows::create).toList());
         List<String> steps = advisor.stepsFor(finding.getType());
         stepList.getChildren().clear();
         for (int i = 0; i < steps.size(); i++) {
@@ -220,27 +216,6 @@ class FindingDetailsController {
             saveButton.setDisable(!hasChanges());
             saveMessage.setText(hasChanges() ? "Unsaved changes" : "");
         }
-    }
-
-    private VBox createFactorRow(RiskFactor factor) {
-        Label name = new Label(factor.name());
-        name.setWrapText(true);
-        name.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(name, Priority.ALWAYS);
-        Label points = new Label(factor.points() + " / " + factor.maximum());
-        points.getStyleClass().add("factor-points");
-        points.setMinWidth(Region.USE_PREF_SIZE);
-        ProgressBar bar = new ProgressBar((double) factor.points() / factor.maximum());
-        bar.getStyleClass().add("factor-bar");
-        bar.setMaxWidth(Double.MAX_VALUE);
-        Label explanation = new Label(capitalise(factor.explanation()));
-        explanation.getStyleClass().add("muted");
-        explanation.setWrapText(true);
-        return new VBox(4, new HBox(8, name, points), bar, explanation);
-    }
-
-    private static String capitalise(String text) {
-        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     private static HBox createStepRow(int number, String step) {

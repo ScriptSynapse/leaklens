@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox minHeight="-Infinity">
+        <Label text="Blast-radius analysis" styleClass="screen-title"/>
+        <Label text="How far the credential spread inside the repository. Choose a factor to see its evidence" styleClass="muted"/>
+    </VBox>
+    <VBox fx:id="pickerBox" minHeight="-Infinity"/>
+    <Label fx:id="message" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="emptyPanel" styleClass="centre-panel">
+            <Label fx:id="emptyLabel" styleClass="muted" wrapText="true"/>
+            <Button text="Open Exposure Overview" onAction="#openOverview" styleClass="primary"/>
+        </VBox>
+        <HBox fx:id="contentPanel" spacing="12">
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" HBox.hgrow="ALWAYS" prefWidth="560" styleClass="details">
+                <VBox styleClass="details-content">
+                    <HBox spacing="14" alignment="CENTER_LEFT">
+                        <Label fx:id="scoreLabel" styleClass="stat-value" minWidth="-Infinity"/>
+                        <VBox>
+                            <Label fx:id="levelLabel" styleClass="section-title"/>
+                            <Label text="Out of 100" styleClass="muted"/>
+                        </VBox>
+                    </HBox>
+                    <Label fx:id="disclaimer" wrapText="true"/>
+                    <Label fx:id="oldLabel" wrapText="true"/>
+                    <VBox fx:id="factorList" spacing="4"/>
+                </VBox>
+            </ScrollPane>
+            <VBox styleClass="panel" prefWidth="360" minWidth="260">
+                <Label fx:id="evidenceTitle" styleClass="section-title" wrapText="true"/>
+                <ListView fx:id="evidenceList" accessibleText="Evidence" VBox.vgrow="ALWAYS"/>
+            </VBox>
+        </HBox>
+    </StackPane>
+</VBox>

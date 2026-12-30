@@ -13,6 +13,8 @@ public final class Daos {
     private final FindingDao findings;
     private final RemediationDao remediations;
     private final AuditLogDao auditLogs;
+    private final InvestigationDao investigations;
+    private final CaseDao cases;
 
     Daos(Connection connection) {
         this.projects = new ProjectDao(connection);
@@ -20,6 +22,8 @@ public final class Daos {
         this.findings = new FindingDao(connection);
         this.remediations = new RemediationDao(connection);
         this.auditLogs = new AuditLogDao(connection);
+        this.investigations = new InvestigationDao(connection);
+        this.cases = new CaseDao(connection);
     }
 
     public ProjectDao projects() {
@@ -40,5 +44,13 @@ public final class Daos {
 
     public AuditLogDao auditLogs() {
         return auditLogs;
+    }
+
+    public InvestigationDao investigations() {
+        return investigations;
+    }
+
+    public CaseDao cases() {
+        return cases;
     }
 }

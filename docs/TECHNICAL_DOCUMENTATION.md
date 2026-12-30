@@ -1,6 +1,6 @@
 # LEAKLENS technical documentation
 
-This document explains how LEAKLENS 2.0.0 is built and why. To install and use it, see the [installation guide](INSTALLATION.md) and the [user guide](USER_GUIDE.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
+This document explains how LEAKLENS is built and why. To install and use it, see the [installation guide](INSTALLATION.md) and the [user guide](USER_GUIDE.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
 
 1. [Overview](#1-overview)
 2. [Architecture](#2-architecture)
@@ -18,6 +18,7 @@ This document explains how LEAKLENS 2.0.0 is built and why. To install and use i
 14. [Packaging](#14-packaging)
 15. [Design decisions](#15-design-decisions)
 16. [Limits](#16-limits)
+17. [Git history](#17-git-history)
 
 ## 1. Overview
 
@@ -35,6 +36,10 @@ flowchart TD
     S --> R["reports<br/>PDF and CSV"]
     S --> DB["database<br/>JDBC and SQLite"]
     S --> A["analysis<br/>context, risk, fingerprints, comparison"]
+    S --> F["forensics<br/>exposure timelines"]
+    F --> G["git<br/>reads history safely"]
+    F --> A
+    G --> M
     S --> C["config<br/>settings"]
     A --> D["detection<br/>rules"]
     D --> SC["scanner<br/>finds and reads files"]
@@ -47,13 +52,15 @@ flowchart TD
 
 | Package | Main classes |
 |---|---|
-| `controller` | `MainController`, one controller for each screen, `Background`, `ScanTask` |
-| `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ReportService`, `NoteGuard`, `DataFolder` |
+| `controller` | `MainController`, one controller for each screen, `ForensicsContext`, `Background`, `ScanTask`, `InvestigationTask` |
+| `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ExposureTimelineService`, `SecretLineageService`, `BlastRadiusService`, `RemediationVerificationService`, `ExposureCaseService`, `ReportService`, `NoteGuard`, `DataFolder` |
 | `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
 | `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy`, `CredentialMask` |
-| `analysis` | `ContextAnalyzer`, `RiskCalculator`, `Fingerprinter`, `ScanComparator` |
-| `database` | `Database`, `SchemaManager`, `AbstractDao` and five DAOs |
-| `reports` | `ReportWriter`, `PdfReportWriter`, `CsvReportWriter` |
+| `git` | `GitProgram`, `GitRepository`, `GitCommands`, `GitHistoryReader` |
+| `forensics` | `HistoryInvestigator`, `HistoryScanner`, `TimelineBuilder` |
+| `analysis` | `SourceAnalyzer`, `ContextAnalyzer`, `RiskCalculator`, `Fingerprinter`, `ScanComparator` |
+| `database` | `Database`, `SchemaManager`, `AbstractDao` and seven DAOs |
+| `reports` | `ReportWriter`, `PdfReportWriter`, `CsvReportWriter`, `CaseReportWriter` and its two writers |
 | `remediation` | `RemediationAdvisor` |
 | `config` | `Settings`, `SettingsStore`, `Theme`, `WindowStateStore`, `AppInfo` |
 
@@ -238,15 +245,15 @@ erDiagram
     }
 ```
 
-**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction followed by [`upgrade-2.sql`](../src/main/resources/database/upgrade-2.sql), and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction, followed by the scripts [`upgrade-2.sql`](../src/main/resources/database/upgrade-2.sql), [`upgrade-3.sql`](../src/main/resources/database/upgrade-3.sql) and [`upgrade-4.sql`](../src/main/resources/database/upgrade-4.sql), and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
 
-**Upgrading.** The saved version shows which scripts still have to run. An older database is first copied to `leaklens-backup-v1.db`. All missing scripts then run in one transaction, so a failed upgrade changes nothing. If the backup fails, there is no upgrade. New databases run the same scripts, so both always have the same tables.
+**Upgrading.** The saved version shows which scripts still have to run. An older database is first copied to a file such as `leaklens-backup-v1.db`, named after its version. All missing scripts then run in one transaction, so a failed upgrade changes nothing. If the backup fails, there is no upgrade. New databases run the same scripts, so both always have the same tables.
 
 **Data from version 1.** Version 1 used `.leaklens` in the user folder. [`DataFolder`](../src/main/java/com/leaklens/service/DataFolder.java) copies the key, the settings and then the database, once. The old folder is opened for reading only. The database is copied last, so an interrupted copy starts again the next time.
 
 **Unfinished scans.** A cancelled or failed scan has a row in `scans` but no findings. It is left out of every list, comparison and count of completed scans, where it would look like a clean project. Only `HistoryService.findScanLog` includes it, for the Scan History screen. There it can be deleted, but not opened, compared or reported.
 
-**Access.** Each table has a DAO, except `risk_factors`, which `FindingDao` handles together with findings. Values are always passed as parameters of prepared statements. A plain `Statement` is only used for the fixed text that creates the tables.
+**Access.** Each table has a DAO, except `risk_factors`, which `FindingDao` handles together with findings, and the tables for Git history, which all belong to `InvestigationDao`. `CaseDao` handles cases and their events. Values are always passed as parameters of prepared statements. A plain `Statement` is only used for the fixed text that creates the tables.
 
 **Transactions.** `Database.inTransaction` saves all changes or none. If another program is writing, it waits up to five seconds.
 
@@ -254,7 +261,7 @@ erDiagram
 
 `remediations` belongs to a project and not to a scan. A decision therefore still applies when a later scan finds the same secret in the same file.
 
-`audit_logs` records saved and stopped scans, decisions, deletions and exported reports. The Remediation screen lists the decisions under **Activity**. Any SQLite viewer can show the rest.
+`audit_logs` records saved and stopped scans, saved investigations, decisions, steps in cases, deletions and exported reports. The Remediation screen lists the decisions under **Activity**. Any SQLite viewer can show the rest.
 
 ## 7. History and remediation
 
@@ -291,6 +298,7 @@ Each screen has an FXML file for its layout and a controller for its behaviour. 
 |---|---|
 | JavaFX thread | Drawing and input only |
 | `ScanTask` thread | One scan and saving its result |
+| `InvestigationTask` thread | One investigation of a Git history and saving its result |
 | Up to 4 worker threads | Reading and analysing files |
 | `leaklens-background` | Database queries, reports and saved decisions, one at a time and in order |
 
@@ -303,7 +311,7 @@ The window therefore never freezes, and an old query result cannot replace a new
 | Themes | `leaklens.css` holds the shapes and the dark colours. `light.css` is added after it and only replaces colours |
 | Window position | `WindowMemory` saves the size and position when LEAKLENS closes. They are ignored if that place is no longer on a screen |
 | One copy at a time | `SingleInstance` locks a file in the data folder. Windows releases the lock even after a crash. A second copy creates a small request file, the first copy shows its window, and the second one ends. No network port is used |
-| Closing | `MainController.findLosses` lists a running scan and unsaved changes. If there are any, LEAKLENS asks first, and Enter chooses "Keep open" |
+| Closing | `MainController.findLosses` lists a running scan or investigation and unsaved changes. If there are any, LEAKLENS asks first, and Enter chooses "Keep open" |
 | Notifications | `Notifications` shows up to three short messages in the corner, only if the open screen does not show the same thing. They wait while LEAKLENS is in the background. Errors stay until they are closed |
 | Confirmations | Closing with unsaved work, deleting a scan and resetting the settings ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
 | Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
@@ -331,7 +339,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Requirement | How it is met | Checked by |
 |---|---|---|
 | Work locally, upload nothing | No code opens a network connection | Code review |
-| Never run scanned files | Files are only read, as text | Code review |
+| Never run scanned files | Files are only read, as text. Git runs isolated from the repository's settings and hooks, see [Git history](#17-git-history) | `GitSafetyTest`, code review |
 | Never store raw secrets | Only fingerprints and masked previews are saved, and notes are checked | `CredentialMaskTest`, `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
 | No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed | `DetectionEngineTest` |
 | No secrets in error messages | Messages never include file contents, and unexpected errors are shown without their message | `NoteGuardTest`, `ErrorDetailsTest`, `MainViewTest` |
@@ -373,7 +381,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 361 tests.
+`mvn test` runs 433 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
@@ -382,7 +390,8 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Interface tests | `MainViewTest` uses every screen |
-| Upgrades | `UpgradeTest` opens a version 1 database, and `DataFolderTest` copies earlier data |
+| Upgrades | `ReleaseDataTest` upgrades data that the released versions 1.0.0 and 2.0.0 really wrote. `UpgradeTest` covers every database version, and `DataFolderTest` copies earlier data |
+| Git history | `HistoryInvestigatorTest` compares timelines with what `git grep` finds in every commit. `GitSafetyTest` and `HostileRepositoryTest` use repositories that try to start programs, leave the project folder, or use up memory and time |
 | Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
 
 To run one class:
@@ -438,7 +447,7 @@ The version comes from `pom.xml` and appears in the application, the installer a
 ## 16. Limits
 
 - Finding every secret cannot be guaranteed, and some findings will be false alarms.
-- Only the current files are scanned, not the Git history.
+- Scans only cover the current files. Section 17 describes the limits of investigations.
 - Credentials are not tested, so a finding may already be invalid.
 - Only Windows 11 has been tested.
 - Unnamed hexadecimal values are not reported, because they are usually checksums.
@@ -446,4 +455,100 @@ The version comes from `pom.xml` and appears in the application, the installer a
 - Values built from several joined strings are not reassembled, except private keys.
 - Algorithm names that look random can still be reported, normally as Low.
 
-Possible next steps are scanning the Git history, rules defined by the user, and a digital signature for the installer.
+Possible next steps are rules defined by the user, and a digital signature for the installer.
+
+## 17. Git history
+
+`ExposureTimelineService` scans the current files of a project, reads its Git history, and saves when each credential appeared, moved, disappeared and returned. The section LEAKLENS FORENSICS in the sidebar shows the results.
+
+### Reading a repository safely
+
+A repository can contain settings that start programs or open files on another computer. Ordinary commands such as `git status` and `git log` can use them. LEAKLENS therefore works like this:
+
+- **Its own repository.** Git starts in an empty temporary repository that only borrows the object folder of the scanned one. It never sees the scanned repository's settings, hooks or attributes.
+- **Read commands only.** `rev-list`, `diff-tree` and `cat-file` are started with a list of arguments, without a command shell and without any setting of the user or computer.
+- **The installed Git.** It is started by its full path. A `git.exe` inside the scanned project is never used.
+- **No other places.** LEAKLENS reads the lists of branches and tags itself. It refuses links, linked worktrees and history borrowed from another folder. Missing objects are never downloaded.
+- **Checked contents.** The hash of every file version is calculated again, so contents that were swapped do not count as evidence.
+- **Limits.** Commits, changes, data and time are limited. Cancelling stops Git too.
+- **One folder at a time.** Git normally collects all changes of a commit before it prints them. In a repository of 80 KB, whose folders contain the same folder again and again, that list needs gigabytes. [`ChangeReader`](../src/main/java/com/leaklens/git/ChangeReader.java) therefore lets Git compare single folders, each pair once, and joins the results itself. Its limits apply before the memory is used.
+
+| Limit | Value | When it is reached |
+|---|---|---|
+| Commits | 200,000 | The oldest are left out, and the result says so |
+| File changes | 2,000,000 | The investigation stops with an explanation |
+| Folders inside each other | 100 | The investigation stops |
+| Contents of old versions | 4 GB | The rest is listed as not examined |
+| Credentials in all versions | 1,000,000 | The investigation stops |
+| Credentials, counted for each branch and tag | 1,000,000 | The investigation stops |
+| Branches and tags | 10,000 | The investigation stops |
+| Memory for one Git object | 256 MB | Git stops, and the history counts as damaged |
+| Reading with Git | 30 minutes | The rest is listed as not examined, or the investigation stops |
+
+### Building a timeline
+
+1. List every commit that a branch, tag or other name leads to.
+2. Compare each commit with its first parent to see which files changed.
+3. Analyse each different file version once, with the same rules and file choices as a scan.
+4. Read the versions and current files again, and compare the fingerprint of every named value with the known ones. This finds a credential whose variable got a harmless name. Values shorter than six characters are left out, because they are often equal by chance.
+5. Visit the commits from old to new and record what each one did to each credential. What a commit contained is only kept until the commits that follow it have been visited, so a long history needs little memory.
+
+| Event | Meaning |
+|---|---|
+| Introduced | No earlier commit on this line had it. Separate branches can each introduce it |
+| Already present | The oldest commit that is available had it, so it may be older |
+| Added to another file, Moved | It was also, or only, in another file before |
+| File changed | The file has a new version that still contains it |
+| Removed, Returned | It left a file, or came back later |
+| Arrived or removed through a merge | Another branch had already made this change |
+| Could not be checked | The new version is too large or damaged, so this is not counted as a removal |
+
+The order comes from the commits' parents and never from their times, because the person who creates a commit chooses its times and names.
+
+### What the result can and cannot show
+
+An investigation lists its gaps, such as a shallow clone, a damaged object or a limit that was reached. **Only one without gaps can show that a credential is absent**, and only for the file types, folders and rules it used. Those settings are saved with it.
+
+- It covers this copy of the repository, not the server, forks or other copies.
+- Objects that no name leads to are left out, although Git may keep them for some time.
+- A credential must be recognised by detection at least once, in any version or in an earlier investigation. Otherwise its value is not known.
+- Two accounts with the same password look like one credential.
+
+Commit messages are never read. Author names and addresses are saved in the local database. Credentials with a known format are hidden in the names of files, branches and authors.
+
+### Lineage graph
+
+`SecretLineageService` turns a saved timeline into nodes and links. A link exists only for something the investigation saved: an event links a commit with a file, a path links a file with a credential, and a branch or tag that leads to the credential links it with that name. Large graphs show the most important nodes first and state how many are left out.
+
+### Blast radius
+
+`BlastRadiusService` adds seven factors:
+
+| Factor | Most points | Full points for |
+|---|---|---|
+| Current code | 20 | Any place in the files on disk |
+| Files | 15 | 5 files |
+| Branches and tags | 15 | 8 names |
+| Git history | 15 | Any commit |
+| Deployment files | 15 | Production, environment and deployment files. A configuration file gives 8 |
+| Commits | 10 | 100 commits |
+| Duration | 10 | 365 days |
+
+Counted factors rise in three steps. Without usable commit times, the duration gives no points. The weights are estimates, chosen so that each factor can be explained. The score is separate from the risk score of a finding, which describes the credential itself.
+
+### Cases
+
+Every credential has one case in its project. A case stores only events, and [`CaseProgress`](../src/main/java/com/leaklens/model/CaseProgress.java) works out the state from them, so the state cannot disagree with its history.
+
+| State | When |
+|---|---|
+| Detected, Investigating, Rotation requested | Until the user states that the credential was rotated |
+| Rotation stated by you | No investigation has verified the current files since then |
+| Current-code absence verified | Current files are clean, but the history could not be checked completely |
+| Historical cleanup required | Current files are clean, and old commits still contain the value |
+| Historical cleanup verified | Neither contains it |
+| Closed | The user closed it. This needs a stated rotation, a later check of the current files, and a reason if the history is not verified |
+
+`RemediationVerificationService` decides what an investigation proves. Finding a credential is always proof. Not finding it counts as absence only if nothing was skipped, and if the investigation covered at least the file types, folders and sizes of every earlier one that found it. An investigation that began before the user stated the rotation does not count as a check of it.
+
+A case can also be dismissed as not being a real credential, which needs a reason. A closed case opens again if the value returns to the current files, or to a history that was verified as clean.

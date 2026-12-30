@@ -70,6 +70,7 @@ class ContextAnalyzerTest {
 
     private Optional<ContextAssessment> analyse(String file, String content) {
         SourceText source = TestSources.source(file, content);
-        return analyzer.analyze(engine.detect(source).getFirst(), source);
+        return analyzer.analyze(engine.detect(source).getFirst(), source,
+                new ConnectionWords(source.content()));
     }
 }

@@ -13,15 +13,20 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.leaklens.SyntheticRepository;
+import com.leaklens.SyntheticSecrets;
 import com.leaklens.model.CredentialType;
 import com.leaklens.model.DiscoveryResult;
+import com.leaklens.model.ExposureTimeline;
 import com.leaklens.model.Finding;
 import com.leaklens.model.Project;
 import com.leaklens.model.RiskAssessment;
 import com.leaklens.model.RiskFactor;
+import com.leaklens.model.SavedInvestigation;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.reports.ReportFormat;
+import com.leaklens.scanner.ScanOptions;
 
 /**
  * Guards against changes that make LEAKLENS much slower. The limits are many times longer than
@@ -32,6 +37,7 @@ class PerformanceTest {
     private static final int FILES = 1_000;
     private static final int SCANS = 10;
     private static final int FINDINGS = 1_000;
+    private static final int COMMITS = 5_000;
 
     @TempDir
     private Path folder;
@@ -78,6 +84,31 @@ class PerformanceTest {
                     history.findPreviousScan(last).orElseThrow(), last).findings().size());
             services.reports().export(last, ReportFormat.PDF, false, folder.resolve("report.pdf"));
         });
+    }
+
+    /** 5,000 commits on a file with a password, which is also added to and removed from others. */
+    @Test
+    void investigatesALongGitHistory() throws Exception {
+        Path project = folder.resolve("repository");
+        SyntheticRepository repository = new SyntheticRepository(project);
+        String password = "password=" + SyntheticSecrets.RANDOM_TEXT + "\n";
+        for (int i = 0; i < COMMITS; i++) {
+            String other = "module" + i % 100 + "/app.properties";
+            repository.commit("main", "main.properties", "# version " + i + "\n" + password,
+                    other, i / 100 % 2 == 0 ? password + "# " + i : "# " + i);
+        }
+        repository.create();
+        ApplicationServices services = ApplicationServices.open(folder.resolve("data"));
+
+        SavedInvestigation saved = assertTimeout(Duration.ofSeconds(60),
+                () -> services.timelines(ScanOptions.defaults()).investigate(project.toString(),
+                        new SilentListener(), (finished, total) -> { }));
+
+        assertEquals(COMMITS, saved.investigation().commits());
+        ExposureTimeline timeline = saved.investigation().timelines().getFirst();
+        assertEquals(COMMITS, timeline.commits());
+        // One event for the main file and one for the other file in every commit.
+        assertEquals(2 * COMMITS, timeline.events().size());
     }
 
     /** Each scan finds one new secret and no longer finds the oldest one. */

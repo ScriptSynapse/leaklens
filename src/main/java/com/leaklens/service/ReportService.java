@@ -13,6 +13,7 @@ import com.leaklens.exception.DatabaseException;
 import com.leaklens.exception.ReportException;
 import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanSummary;
+import com.leaklens.reports.CaseReportData;
 import com.leaklens.reports.ReportData;
 import com.leaklens.reports.ReportFormat;
 
@@ -20,9 +21,11 @@ import com.leaklens.reports.ReportFormat;
 public class ReportService {
 
     private final HistoryService history;
+    private final ExposureCaseService cases;
 
-    ReportService(HistoryService history) {
+    ReportService(HistoryService history, ExposureCaseService cases) {
         this.history = history;
+        this.cases = cases;
     }
 
     /**
@@ -40,20 +43,40 @@ public class ReportService {
                         .orElseThrow(() -> new DatabaseException("This scan no longer exists."))
                         .project(),
                 scan, history.findFindings(scan.id()), comparison, includeNotes, Instant.now());
-        write(report, format, file);
+        write(output -> format.createWriter().write(report, output), file);
         history.logReport(scan, format.displayName());
     }
 
+    /**
+     * Saves the report of a case, replacing the file if it exists.
+     *
+     * @param includeNotes   whether to include the user's notes and reasons
+     * @param includeAuthors whether to include names and addresses from commits
+     */
+    public void exportCase(long caseId, ReportFormat format, boolean includeNotes,
+            boolean includeAuthors, Path file) throws DatabaseException, ReportException {
+        CaseReportData report = new CaseReportData(cases.findCase(caseId)
+                .orElseThrow(() -> new DatabaseException("This case no longer exists.")),
+                includeNotes, includeAuthors, Instant.now());
+        write(output -> format.createCaseWriter().write(report, output), file);
+        cases.logReport(report.file().exposureCase(), format.displayName());
+    }
+
+    /** Fills a report file. */
+    @FunctionalInterface
+    private interface Contents {
+        void write(OutputStream output) throws IOException;
+    }
+
     /** Writes a temporary file first, so a failure cannot damage an existing report. */
-    private static void write(ReportData report, ReportFormat format, Path file)
-            throws ReportException {
+    private static void write(Contents contents, Path file) throws ReportException {
         Path temporary = null;
         try {
             Path target = file.toAbsolutePath();
             Files.createDirectories(target.getParent());
             temporary = Files.createTempFile(target.getParent(), "leaklens-", ".tmp");
             try (OutputStream output = new BufferedOutputStream(Files.newOutputStream(temporary))) {
-                format.createWriter().write(report, output);
+                contents.write(output);
             }
             Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {

@@ -2,12 +2,16 @@ package com.leaklens.controller;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Map;
 
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Region;
 
 /** Loads screen layouts from FXML files. */
 final class Views {
@@ -43,6 +47,22 @@ final class Views {
             }
         }
         return true;
+    }
+
+    /** Fills a grid with names on the left and values on the right. */
+    static void fillFacts(GridPane grid, Map<String, String> facts) {
+        grid.getChildren().clear();
+        int row = 0;
+        for (Map.Entry<String, String> fact : facts.entrySet()) {
+            Label name = new Label(fact.getKey());
+            name.getStyleClass().add("muted");
+            name.setMinWidth(Region.USE_PREF_SIZE);
+            GridPane.setValignment(name, VPos.TOP);
+            Label value = new Label(fact.getValue());
+            value.setWrapText(true);
+            value.setMinHeight(Region.USE_PREF_SIZE);
+            grid.addRow(row++, name, value);
+        }
     }
 
     /** Makes a node take up no space while it is hidden. */

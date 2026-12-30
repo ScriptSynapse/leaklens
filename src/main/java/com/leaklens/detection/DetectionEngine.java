@@ -31,6 +31,19 @@ public class DetectionEngine {
         return new DetectionEngine(rules);
     }
 
+    /** A named value, whether or not it looks like a credential. */
+    @FunctionalInterface
+    public interface ValueVisitor {
+        void visit(String value, int position);
+    }
+
+    /** Visits every value that a file gives a name. They are as sensitive as candidates. */
+    public void visitValues(SourceText source, ValueVisitor visitor) {
+        for (Assignment assignment : parser.parse(source)) {
+            visitor.visit(assignment.value(), assignment.start());
+        }
+    }
+
     public List<Candidate> detect(SourceText source) {
         List<Candidate> matches = new ArrayList<>();
         for (DetectionRule rule : rules) {

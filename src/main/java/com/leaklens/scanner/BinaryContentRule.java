@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
 import java.util.Optional;
 
 import com.leaklens.model.SkipReason;
@@ -17,7 +18,7 @@ import com.leaklens.model.SkipReason;
  * start. The exception is UTF-16 text, which Windows tools often write. It starts with a
  * two-byte marker and is accepted.
  */
-class BinaryContentRule implements FileRule {
+public class BinaryContentRule implements FileRule {
 
     private static final int SAMPLE_BYTES = 8 * 1024;
 
@@ -28,9 +29,16 @@ class BinaryContentRule implements FileRule {
         try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             sample = input.readNBytes(SAMPLE_BYTES);
         }
-        return !hasUtf16Marker(sample) && containsZeroByte(sample)
+        return isBinary(sample)
                 ? Optional.of(SkipReason.BINARY_CONTENT)
                 : Optional.empty();
+    }
+
+    /** Judges a file by its first bytes. Later ones are ignored. */
+    public static boolean isBinary(byte[] content) {
+        byte[] sample = content.length > SAMPLE_BYTES
+                ? Arrays.copyOf(content, SAMPLE_BYTES) : content;
+        return !hasUtf16Marker(sample) && containsZeroByte(sample);
     }
 
     private static boolean hasUtf16Marker(byte[] sample) {

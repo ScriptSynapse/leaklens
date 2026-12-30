@@ -20,10 +20,7 @@ public class ContextAnalyzer {
     private static final int REPEATS_NAME_PENALTY = 30;
     private static final int TEST_FILE_PENALTY = 15;
 
-    private static final int NEARBY_CHARACTERS = 200;
 
-    private static final Pattern CONNECTION_WORDS = Pattern.compile(
-            "(?i)host|user|endpoint|jdbc|login|authoriz|connect|[a-z]://");
     private static final Pattern COMMON_TEST_VALUE = Pattern.compile("(?i)change[-_]?(?:me|it)|test");
 
     /** Names of values that are random by design but are not secret. */
@@ -31,14 +28,19 @@ public class ContextAnalyzer {
             "integrity|checksum|sha\\d|md5|hash|digest|commit|revision|etag|fingerprint|uuid|guid");
     private static final Pattern CHECKSUM_VALUE = Pattern.compile("^sha\\d{3}-");
 
-    /** Returns an empty result if the candidate is clearly not an exposed credential. */
-    public Optional<ContextAssessment> analyze(Candidate candidate, SourceText source) {
+    /**
+     * Returns an empty result if the candidate is clearly not an exposed credential.
+     *
+     * @param connections the words in the same file, shared by all its candidates
+     */
+    public Optional<ContextAssessment> analyze(Candidate candidate, SourceText source,
+            ConnectionWords connections) {
         if (isOrdinaryValue(candidate)) {
             return Optional.empty();
         }
         FileContext fileContext = FileContext.of(source.file());
         boolean looksRandom = Entropy.looksRandom(candidate.value());
-        boolean connectionNearby = mentionsConnection(candidate, source.content());
+        boolean connectionNearby = connections.near(candidate.start(), candidate.end());
         List<String> reasons = new ArrayList<>();
         int confidence = candidate.baseConfidence();
 
@@ -98,13 +100,5 @@ public class ContextAnalyzer {
         String value = SensitiveNames.normalise(candidate.value());
         return !value.isEmpty()
                 && SensitiveNames.normalise(candidate.variableName()).endsWith(value);
-    }
-
-    /** Looks at the text on both sides, limited so that very long lines stay fast. */
-    private static boolean mentionsConnection(Candidate candidate, String content) {
-        int from = Math.max(0, candidate.start() - NEARBY_CHARACTERS);
-        int to = Math.min(content.length(), candidate.end() + NEARBY_CHARACTERS);
-        return CONNECTION_WORDS.matcher(content.substring(from, candidate.start())).find()
-                || CONNECTION_WORDS.matcher(content.substring(candidate.end(), to)).find();
     }
 }

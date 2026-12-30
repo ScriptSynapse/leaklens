@@ -28,6 +28,20 @@
 | A scan takes very long | Cancel it. Choose a smaller folder, or add large folders to **Folders to skip** |
 | Many findings are suddenly "No longer detected" | Check whether that scan covered fewer files, for example because of different options |
 
+## Investigating the Git history
+
+| Problem | What to do |
+|---|---|
+| Git was not found | Install [Git](https://git-scm.com/downloads), then start LEAKLENS again. Scans work without it |
+| "This folder has no Git history" | Choose the top folder of the repository, which contains the folder `.git` |
+| The history is stored elsewhere, or borrowed from another folder | LEAKLENS does not read outside the chosen folder. Choose the main folder of the repository, or make a full clone |
+| The Git folder contains links | Links are not followed. Make a full clone and choose that |
+| The history is damaged or incomplete | Run `git fsck` in the repository to find the problem, or use a fresh clone |
+| The result says "Not verified" | Something could not be examined. The overview lists the reasons, such as a clone without the full history. `git fetch --unshallow` downloads the rest |
+| More changes, folders, branches or credentials than LEAKLENS can examine | These limits protect your computer from repositories that are made to overload it. If you trust the repository, exclude folders or file types in **Settings**, or use a clone with fewer branches |
+| A credential is missing | A value that always had a harmless name stays unknown. See the [limits](../README.md#limits) |
+| A closed case is open again | The value came back into the files or the history. The case shows where |
+
 ## Reports
 
 | Problem | What to do |

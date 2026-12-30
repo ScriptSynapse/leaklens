@@ -94,6 +94,25 @@
 .nav-button:focus-visible { -fx-border-color: -ll-focus; }
 .nav-icon { -fx-fill: -ll-text-muted; }
 .nav-button:selected .nav-icon { -fx-fill: -ll-text; }
+.navigation-scroll { -fx-padding: 0; }
+.navigation-section { -fx-spacing: 4; -fx-padding: 14 0 8 0; }
+.navigation-list { -fx-spacing: 4; }
+.nav-heading {
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 8;
+    -fx-padding: 6 6 6 10;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-text-fill: -ll-text-muted;
+}
+.nav-heading:hover { -fx-text-fill: -ll-text; }
+.nav-heading:focus-visible { -fx-border-color: -ll-focus; }
+.nav-arrow { -fx-fill: -ll-text-muted; }
+.nav-heading:selected .nav-arrow { -fx-rotate: 90; }
 .system-status { -fx-font-size: 12px; -fx-padding: 0 0 0 10; }
 
 /* Screens and panels */
@@ -153,6 +172,57 @@
 .axis-tick-mark, .axis-minor-tick-mark { -fx-stroke: transparent; }
 .chart-bar { -fx-background-color: -ll-text-muted; -fx-background-radius: 4 4 0 0; }
 .chart-bar:hover { -fx-background-color: -ll-text; }
+
+/* Forensic screens */
+.event-line { -fx-background-color: -ll-control-border; }
+.event-strip StackPane { -fx-cursor: hand; }
+.event-mark { -fx-background-color: -severity; -fx-background-radius: 6; }
+.event-selected {
+    -fx-background-color: -ll-text, -ll-surface, -severity;
+    -fx-background-insets: -5, -3, 0;
+    -fx-background-radius: 11, 9, 6;
+}
+.graph { -fx-background-color: -ll-surface; -fx-background-radius: 8; -fx-padding: 14 16 14 16; }
+.lineage-node {
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 8;
+    -fx-padding: 5 10 5 10;
+    -fx-background-color: -ll-raised;
+    -fx-background-radius: 6;
+    -fx-border-color: -ll-border;
+    -fx-border-radius: 6;
+    -fx-text-fill: -ll-text;
+}
+.lineage-node:hover { -fx-background-color: -ll-hover; }
+.lineage-node:selected { -fx-background-color: -ll-selected; -fx-border-color: -ll-text; }
+.lineage-node:focus-visible { -fx-border-color: -ll-focus; }
+.lineage-far { -fx-text-fill: -ll-text-muted; -fx-background-color: -ll-surface; }
+.lineage-link { -fx-fill: transparent; -fx-stroke: -ll-border; -fx-stroke-width: 1.5; }
+.lineage-link-on { -fx-stroke: -ll-text-muted; -fx-stroke-width: 2; }
+.factor-row {
+    -fx-padding: 8 10 8 10;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+.factor-row:hover { -fx-background-color: -ll-raised; }
+.factor-row-selected { -fx-background-color: -ll-hover; }
+.factor-row:focus-visible { -fx-border-color: -ll-focus; }
+.state-chip {
+    -fx-padding: 4 10 4 10;
+    -fx-background-color: -ll-surface;
+    -fx-background-radius: 12;
+    -fx-text-fill: -ll-text-muted;
+}
+.state-chip-current { -fx-background-color: -ll-text; -fx-text-fill: -ll-background; -fx-font-weight: bold; }
+.list-view { -fx-background-color: transparent; -fx-padding: 0; }
+.list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-padding: 6 4 6 4;
+    -fx-background-color: transparent;
+    -fx-text-fill: -ll-text;
+}
+.list-view .placeholder .label { -fx-text-fill: -ll-text-muted; }
 
 /* Buttons and fields */
 .button {
@@ -256,6 +326,7 @@
 .factor-bar { -fx-pref-height: 5; }
 .factor-bar > .bar { -fx-background-color: -ll-text-muted; -fx-padding: 2.5; }
 .scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; }
+.scroll-pane.details, .scroll-pane.graph { -fx-background-color: -ll-surface; }
 
 /* Scroll bars */
 .scroll-bar { -fx-background-color: transparent; }
@@ -272,6 +343,7 @@
 .form { -fx-spacing: 7; }
 .form .details-heading { -fx-padding: 8 0 0 0; }
 .check-box { -fx-text-fill: -ll-text; -fx-padding: 8 0 0 0; }
+.inline-check { -fx-padding: 0; }
 .check-box .box {
     -fx-background-color: -ll-field;
     -fx-background-radius: 3;

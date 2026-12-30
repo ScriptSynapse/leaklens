@@ -28,6 +28,11 @@ public class SourceReader {
         if (bytes.length > maximumBytes) {
             throw new IOException("File is larger than the size limit");
         }
+        return decode(file, bytes);
+    }
+
+    /** Turns the contents of a file into text, wherever they were read from. */
+    public static SourceText decode(SourceFile file, byte[] bytes) {
         return new SourceText(file, decode(bytes));
     }
 

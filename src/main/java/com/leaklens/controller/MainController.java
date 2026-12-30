@@ -1,5 +1,6 @@
 package com.leaklens.controller;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -18,10 +19,12 @@ import com.leaklens.util.ErrorDetails;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
@@ -45,9 +48,32 @@ public final class MainController implements Navigator {
     private ComparisonController comparison;
     private ReportsController reports;
     private SettingsController settings;
+    private ExposureOverviewController exposureOverview;
+    private RemediationClosureController closure;
+    private CasebookController casebook;
 
     @FXML
+    private ScrollPane navigationScroll;
+    @FXML
     private VBox navigation;
+    @FXML
+    private VBox forensicsSection;
+    @FXML
+    private ToggleButton forensicsToggle;
+    @FXML
+    private VBox forensicsNavigation;
+    @FXML
+    private ToggleButton overviewButton;
+    @FXML
+    private ToggleButton replayButton;
+    @FXML
+    private ToggleButton lineageButton;
+    @FXML
+    private ToggleButton radiusButton;
+    @FXML
+    private ToggleButton closureButton;
+    @FXML
+    private ToggleButton casebookButton;
     @FXML
     private ToggleGroup screens;
     @FXML
@@ -104,6 +130,15 @@ public final class MainController implements Navigator {
     @FXML
     private void initialize() {
         Views.keepOneSelected(screens);
+        forensicsNavigation.visibleProperty().bind(forensicsToggle.selectedProperty());
+        Views.collapseWhenHidden(forensicsNavigation);
+        // An open screen must stay visible in the sidebar, however it was opened.
+        screens.selectedToggleProperty().addListener((observable, before, selected) -> {
+            if (forensicsNavigation.getChildren().contains(selected)) {
+                forensicsToggle.setSelected(true);
+            }
+            showInSidebar((Node) selected);
+        });
         version.setText("Version " + AppInfo.version());
         background.run(() -> new SystemCheckService(new DatabaseProbe()).runChecks(),
                 this::showSystemChecks, failure -> systemStatus.setText("System check failed"));
@@ -144,28 +179,83 @@ public final class MainController implements Navigator {
         addScreen("comparison", comparison, comparisonButton);
         addScreen("reports", reports, reportsButton);
         addScreen("settings", settings, settingsButton);
+        addForensicScreens(services);
         // Settings copied from an earlier version were not there yet when the window opened.
         Appearance.apply(content.getScene(), services.settings().current().theme());
         content.getChildren().remove(startupPanel);
         addShortcuts();
+        forensicsSection.setDisable(false);
         navigation.setDisable(false);
         dashboardButton.fire();
         services.settings().problem().ifPresent(problem -> notifications.show(
                 Notifications.Kind.ERROR, problem, "Open settings", settingsButton::fire));
     }
 
-    /** Ctrl+1 to Ctrl+8 open the screens in the order of the sidebar. F5 loads one again. */
+    /** Scrolls the sidebar if a button is outside the visible part of a small window. */
+    private void showInSidebar(Node button) {
+        if (button == null || button.getScene() == null) {
+            return;
+        }
+        Node list = navigationScroll.getContent();
+        // Opening the forensic section has just changed the positions.
+        navigationScroll.applyCss();
+        navigationScroll.layout();
+        double hidden = list.getLayoutBounds().getHeight()
+                - navigationScroll.getViewportBounds().getHeight();
+        if (hidden <= 0) {
+            return;
+        }
+        Bounds place = list.sceneToLocal(button.localToScene(button.getLayoutBounds()));
+        double top = navigationScroll.getVvalue() * hidden;
+        double visible = navigationScroll.getViewportBounds().getHeight();
+        if (place.getMinY() < top) {
+            navigationScroll.setVvalue(place.getMinY() / hidden);
+        } else if (place.getMaxY() > top + visible) {
+            navigationScroll.setVvalue((place.getMaxY() - visible) / hidden);
+        }
+    }
+
+    private void addForensicScreens(ApplicationServices services) {
+        ForensicsContext context = new ForensicsContext(services.cases(), background);
+        exposureOverview = new ExposureOverviewController(services, context, this, notifications,
+                this::reportUnexpected);
+        closure = new RemediationClosureController(services.cases(), background, notifications,
+                context, this);
+        casebook = new CasebookController(services, background, notifications, context, this);
+        addScreen("exposure-overview", exposureOverview, overviewButton);
+        addScreen("exposure-replay", new ExposureReplayController(context, this), replayButton);
+        addScreen("secret-lineage", new SecretLineageController(context, this), lineageButton);
+        addScreen("blast-radius", new BlastRadiusController(context, this), radiusButton);
+        addScreen("remediation-closure", closure, closureButton);
+        addScreen("casebook", casebook, casebookButton);
+    }
+
+    /**
+     * Ctrl+1 to Ctrl+8 open the screens in the order of the sidebar, and Ctrl+Shift+1 to
+     * Ctrl+Shift+6 the forensic ones. F5 loads one again.
+     */
     private void addShortcuts() {
         var shortcuts = content.getScene().getAccelerators();
-        int number = 1;
-        for (Node button : navigation.getChildren()) {
-            String key = String.valueOf(number++);
-            shortcuts.put(KeyCombination.valueOf("Shortcut+" + key), ((ToggleButton) button)::fire);
-            ((ToggleButton) button).setTooltip(new Tooltip("Ctrl+" + key));
-        }
+        addShortcuts(navigation, "Shortcut+", "Ctrl+");
+        addShortcuts(forensicsNavigation, "Shortcut+Shift+", "Ctrl+Shift+");
         shortcuts.put(KeyCombination.valueOf("Shortcut+N"), this::openNewScan);
         shortcuts.put(KeyCombination.valueOf("F5"),
                 () -> ((ToggleButton) screens.getSelectedToggle()).fire());
+    }
+
+    private void addShortcuts(VBox buttons, String keys, String shownKeys) {
+        int number = 1;
+        for (Node button : buttons.getChildren()) {
+            content.getScene().getAccelerators().put(KeyCombination.valueOf(keys + number),
+                    ((ToggleButton) button)::fire);
+            ((ToggleButton) button).setTooltip(new Tooltip(shownKeys + number));
+            button.focusedProperty().addListener((observable, before, focused) -> {
+                if (focused) {
+                    showInSidebar(button);
+                }
+            });
+            number++;
+        }
     }
 
     /** Screens stay loaded, so a running scan or an unsaved note survives switching away. */
@@ -217,9 +307,45 @@ public final class MainController implements Navigator {
         findingsButton.fire();
     }
 
+    @Override
+    public void openExposureOverview() {
+        overviewButton.fire();
+    }
+
+    @Override
+    public void openExposureReplay() {
+        replayButton.fire();
+    }
+
+    @Override
+    public void openClosure() {
+        closureButton.fire();
+    }
+
+    @Override
+    public void openCasebook() {
+        casebookButton.fire();
+    }
+
+    @Override
+    public void investigate(Path folder) {
+        overviewButton.fire();
+        exposureOverview.investigate(folder);
+    }
+
+    /** Lets tests save a report without the file dialog of the operating system. */
+    CasebookController casebook() {
+        return casebook;
+    }
+
     /** Lets tests save a report without the file dialog of the operating system. */
     ReportsController reports() {
         return reports;
+    }
+
+    /** Lets tests wait for data. */
+    void waitForBackground() throws InterruptedException {
+        background.waitUntilIdle();
     }
 
     /** The theme to open the window with. */
@@ -242,6 +368,13 @@ public final class MainController implements Navigator {
         }
         if (newScan.isScanning()) {
             losses.add("A scan is still running. It will stop, and its results are not saved.");
+        }
+        if (exposureOverview.isInvestigating()) {
+            losses.add("An investigation is still running. It will stop, and nothing of it is "
+                    + "saved.");
+        }
+        if (closure.hasUnsavedChanges() || casebook.hasUnsavedChanges()) {
+            losses.add("You have typed a note or reason for a case without saving it.");
         }
         if (findings.hasUnsavedChanges() || remediation.hasUnsavedChanges()) {
             losses.add("You have changed a finding's status or note without saving it.");
@@ -285,6 +418,7 @@ public final class MainController implements Navigator {
     public void shutdown() {
         if (newScan != null) {
             newScan.shutdown();
+            exposureOverview.shutdown();
         }
         background.shutdown();
     }

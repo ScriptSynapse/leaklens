@@ -15,18 +15,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import com.leaklens.analysis.ContextAnalyzer;
-import com.leaklens.analysis.ContextAssessment;
+import com.leaklens.analysis.Exposure;
 import com.leaklens.analysis.ExposureContext;
-import com.leaklens.analysis.Fingerprinter;
 import com.leaklens.analysis.RiskCalculator;
-import com.leaklens.detection.Candidate;
-import com.leaklens.detection.CredentialMask;
-import com.leaklens.detection.DetectionEngine;
+import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.exception.InvalidDirectoryException;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.exception.ScanFailedException;
-import com.leaklens.model.CredentialType;
 import com.leaklens.model.DiscoveryResult;
 import com.leaklens.model.Finding;
 import com.leaklens.model.Project;
@@ -37,7 +32,6 @@ import com.leaklens.model.SourceFile;
 import com.leaklens.scanner.FileDiscoveryEngine;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.scanner.SourceReader;
-import com.leaklens.scanner.SourceText;
 
 /** Runs a complete scan: find files, detect candidates, judge their context and score them. */
 public class ScanService {
@@ -47,17 +41,13 @@ public class ScanService {
 
     private final FileDiscoveryEngine discoveryEngine;
     private final SourceReader reader;
-    private final DetectionEngine detectionEngine;
-    private final Fingerprinter fingerprinter;
-    private final ContextAnalyzer contextAnalyzer = new ContextAnalyzer();
+    private final SourceAnalyzer analyzer;
     private final RiskCalculator riskCalculator = new RiskCalculator();
 
-    public ScanService(ScanOptions options, DetectionEngine detectionEngine,
-            Fingerprinter fingerprinter) {
+    public ScanService(ScanOptions options, SourceAnalyzer analyzer) {
         this.discoveryEngine = new FileDiscoveryEngine(options);
         this.reader = new SourceReader(options.maxFileSizeBytes());
-        this.detectionEngine = detectionEngine;
-        this.fingerprinter = fingerprinter;
+        this.analyzer = analyzer;
     }
 
     /** Scans a folder. Interrupting the current thread cancels the scan. */
@@ -110,26 +100,12 @@ public class ScanService {
 
     /** Runs on a worker thread. Raw values are replaced by fingerprints before it returns. */
     private FileAnalysis analyse(SourceFile file) {
-        SourceText source;
         try {
-            source = reader.read(file);
+            SourceAnalyzer.Analysis analysis = analyzer.analyze(reader.read(file));
+            return new FileAnalysis(file, true, analysis.exposures(), analysis.ignored());
         } catch (IOException e) {
             return new FileAnalysis(file, false, List.of(), 0);
         }
-        List<Exposure> exposures = new ArrayList<>();
-        int ignored = 0;
-        for (Candidate candidate : detectionEngine.detect(source)) {
-            Optional<ContextAssessment> context = contextAnalyzer.analyze(candidate, source);
-            if (context.isPresent()) {
-                exposures.add(new Exposure(candidate.type(), file.relativePath(),
-                        source.lineNumberAt(candidate.start()), context.get(),
-                        CredentialMask.preview(candidate),
-                        fingerprinter.fingerprint(candidate.value())));
-            } else {
-                ignored++;
-            }
-        }
-        return new FileAnalysis(file, true, exposures, ignored);
     }
 
     private List<Finding> createFindings(List<FileAnalysis> analyses, boolean versionControlled) {
@@ -168,11 +144,6 @@ public class ScanService {
             }
         }
         return new DiscoveryResult(discovery.rootDirectory(), scanned, skipped);
-    }
-
-    /** A likely credential, already reduced to its preview and fingerprint. */
-    private record Exposure(CredentialType type, String relativePath, int lineNumber,
-            ContextAssessment context, String maskedPreview, String fingerprint) {
     }
 
     private record FileAnalysis(SourceFile file, boolean readable, List<Exposure> exposures,

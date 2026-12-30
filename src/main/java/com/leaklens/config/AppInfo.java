@@ -13,6 +13,18 @@ public final class AppInfo {
     private AppInfo() {
     }
 
+    /**
+     * Whether this copy is still being worked on. A build without Maven has no version, so it
+     * cannot be a release either.
+     */
+    public static boolean isDevelopmentVersion() {
+        return isDevelopmentVersion(version());
+    }
+
+    static boolean isDevelopmentVersion(String version) {
+        return version.equals(UNKNOWN) || version.endsWith("-SNAPSHOT");
+    }
+
     /** Returns the version from pom.xml, so that it is written down in only one place. */
     public static String version() {
         try (InputStream stream = AppInfo.class.getResourceAsStream(FILE)) {

@@ -32,7 +32,12 @@ class NoteGuard {
     }
 
     void check(String note, Finding finding) throws SecretInNoteException {
-        if (containsKnownFormat(note) || contains(note, finding.getFingerprint())) {
+        check(note, finding.getFingerprint());
+    }
+
+    /** @param fingerprint the secret that the note is about */
+    void check(String note, String fingerprint) throws SecretInNoteException {
+        if (containsKnownFormat(note) || contains(note, fingerprint)) {
             throw new SecretInNoteException();
         }
     }

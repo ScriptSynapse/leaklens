@@ -43,7 +43,9 @@ class DatabaseTest {
         Database.open(file);
 
         assertEquals(Set.of("projects", "scans", "findings", "risk_factors", "remediations",
-                "audit_logs"), tableNames());
+                "audit_logs", "investigations", "investigation_gaps", "git_commits", "exposures",
+                "exposure_events", "exposure_refs", "exposure_locations",
+                "exposure_cases", "case_events"), tableNames());
     }
 
     @Test
