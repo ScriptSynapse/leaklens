@@ -41,10 +41,11 @@ public final class Dialogs {
     }
 
     /** Tells the user something before the main window exists. */
-    public static void inform(Theme theme, Image icon, String heading, String explanation) {
+    public static void inform(Theme theme, List<Image> icons, String heading,
+            String explanation) {
         Alert alert = style(new Alert(AlertType.NONE, explanation, ButtonType.OK), heading,
                 Appearance.stylesheets(theme));
-        ((Stage) alert.getDialogPane().getScene().getWindow()).getIcons().add(icon);
+        ((Stage) alert.getDialogPane().getScene().getWindow()).getIcons().setAll(icons);
         alert.showAndWait();
     }
 

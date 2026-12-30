@@ -251,8 +251,10 @@ class FindingsController implements Screen {
         countLabel.setText(filtered.size() == findings.size()
                 ? Formats.count(findings.size(), "finding")
                 : Formats.number(filtered.size()) + " of " + Formats.count(findings.size(), "finding"));
-        table.setPlaceholder(new Label(findings.isEmpty()
-                ? "No findings in this scan" : "No findings match these filters"));
+        boolean noScans = scanChoice.getItems().size() <= 1; // Only "Latest scan" is there.
+        table.setPlaceholder(new Label(noScans ? "No scans yet. Scan a folder to see its findings."
+                : findings.isEmpty() ? "No findings in this scan"
+                : "No findings match these filters"));
     }
 
     /** Called after a decision is saved. One decision can cover several rows. */

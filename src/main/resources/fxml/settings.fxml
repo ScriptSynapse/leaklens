@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.*?>
 
 <ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fitToWidth="true" hbarPolicy="NEVER">
@@ -42,7 +44,10 @@
             <Button text="Open folder" onAction="#openDataFolder"/>
         </VBox>
         <VBox fx:id="aboutPanel" styleClass="panel, form" maxWidth="820">
-            <Label text="About LEAKLENS" styleClass="section-title"/>
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <ImageView fitWidth="40" fitHeight="40" smooth="true"><Image url="@/icons/leaklens.png" requestedWidth="80" requestedHeight="80" smooth="true"/></ImageView>
+                <Label text="About LEAKLENS" styleClass="section-title"/>
+            </HBox>
             <Label text="LEAKLENS finds passwords, API keys and other credentials left in source code, explains how risky each one is, and follows it until it is fixed." wrapText="true"/>
             <GridPane hgap="14" vgap="6">
                 <columnConstraints>

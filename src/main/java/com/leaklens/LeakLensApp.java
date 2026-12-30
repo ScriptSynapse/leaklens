@@ -2,6 +2,7 @@ package com.leaklens;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -23,7 +24,9 @@ import javafx.stage.Stage;
 public class LeakLensApp extends Application {
 
     private static final String MAIN_VIEW = "/fxml/main.fxml";
-    private static final String ICON = "/icons/leaklens.png";
+    /** Windows picks the size it needs, for example for the title bar or the taskbar. */
+    private static final List<String> ICONS = List.of("/icons/leaklens-16.png",
+            "/icons/leaklens-32.png", "/icons/leaklens-48.png", "/icons/leaklens.png");
 
     private final DataFolder dataFolder = DataFolder.current();
     private SingleInstance instance;
@@ -51,7 +54,7 @@ public class LeakLensApp extends Application {
         if (alreadyRunning) {
             if (!otherWindowShown) {
                 Dialogs.inform(ApplicationServices.openSettings(dataFolder).current().theme(),
-                        icon(), "LEAKLENS is already open", "Look for its window on the taskbar.");
+                        icons(), "LEAKLENS is already open", "Look for its window on the taskbar.");
             }
             Platform.exit();
             return;
@@ -60,7 +63,7 @@ public class LeakLensApp extends Application {
         Thread.setDefaultUncaughtExceptionHandler(
                 (thread, error) -> controller.reportUnexpected(error));
         stage.setTitle("LEAKLENS");
-        stage.getIcons().add(icon());
+        stage.getIcons().setAll(icons());
         stage.setScene(createMainScene(controller));
         stage.setMinWidth(1080);
         stage.setMinHeight(660);
@@ -110,8 +113,8 @@ public class LeakLensApp extends Application {
         window.requestFocus();
     }
 
-    private static Image icon() {
-        return new Image(resource(ICON).toExternalForm());
+    private static List<Image> icons() {
+        return ICONS.stream().map(name -> new Image(resource(name).toExternalForm())).toList();
     }
 
     private static URL resource(String path) {

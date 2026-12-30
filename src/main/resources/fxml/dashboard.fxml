@@ -93,7 +93,7 @@
                             <Region HBox.hgrow="ALWAYS"/>
                             <Button fx:id="viewExposureButton" text="View finding" onAction="#openSelectedExposure"/>
                         </HBox>
-                        <TableView fx:id="recentExposures" minHeight="150" prefHeight="200" VBox.vgrow="ALWAYS"/>
+                        <TableView fx:id="recentExposures" accessibleText="Recently detected" minHeight="150" prefHeight="200" VBox.vgrow="ALWAYS"/>
                     </VBox>
                     <VBox styleClass="panel" HBox.hgrow="ALWAYS" minWidth="0" prefWidth="100">
                         <HBox spacing="8" alignment="CENTER_LEFT" minHeight="34">
@@ -102,7 +102,7 @@
                             <Button fx:id="viewButton" text="View findings" onAction="#openSelectedScan"/>
                             <Button text="All scans" onAction="#openHistory"/>
                         </HBox>
-                        <TableView fx:id="recentScans" minHeight="150" prefHeight="200" VBox.vgrow="ALWAYS"/>
+                        <TableView fx:id="recentScans" accessibleText="Recent scans" minHeight="150" prefHeight="200" VBox.vgrow="ALWAYS"/>
                     </VBox>
                 </HBox>
             </VBox>

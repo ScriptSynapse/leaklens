@@ -172,6 +172,8 @@ In VS Code, open the project folder, install the recommended Java extensions and
 | Reports | Save a scan as a PDF or CSV file |
 | Settings | Change what is scanned and where reports are saved |
 
+**Shortcuts:** `Ctrl+1` to `Ctrl+8` open the screens in the order of the sidebar, `Ctrl+N` opens New Scan, and `F5` loads the open screen again.
+
 You can keep working on another screen during a scan. A message in the corner tells you when it has finished. Messages disappear after a few seconds, but errors stay until you close them.
 
 ## Sample projects
@@ -380,7 +382,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 360 tests in one to two minutes. No windows open.
+This runs 361 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|

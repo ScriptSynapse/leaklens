@@ -46,9 +46,9 @@
     <Label fx:id="message" styleClass="error-message" wrapText="true"/>
     <StackPane VBox.vgrow="ALWAYS">
         <SplitPane fx:id="splitPane">
-            <TableView fx:id="table" minWidth="480"/>
+            <TableView fx:id="table" accessibleText="Exposures" minWidth="480"/>
         </SplitPane>
-        <TableView fx:id="activityTable">
+        <TableView fx:id="activityTable" accessibleText="Earlier decisions">
             <placeholder><Label text="Your decisions about findings will appear here"/></placeholder>
         </TableView>
     </StackPane>

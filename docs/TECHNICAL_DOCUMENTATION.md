@@ -372,7 +372,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 360 tests.
+`mvn test` runs 361 tests.
 
 | Tests | Check |
 |---|---|

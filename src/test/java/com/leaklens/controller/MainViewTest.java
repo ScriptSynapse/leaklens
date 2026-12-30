@@ -63,6 +63,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.Pane;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -682,6 +683,24 @@ class MainViewTest {
                 text(SETTINGS, "#databaseFile"));
         assertTrue(text(SETTINGS, "#version").matches("\\d+\\.\\d+\\.\\d+.*"));
         assertTrue(text(SETTINGS, "#runtime").matches("Java 21\\S*, JavaFX 21\\S*"));
+    }
+
+    @Test
+    void opensScreensWithTheKeyboard() throws Exception {
+        openWindow();
+        press("Shortcut+6");
+        assertTrue(onFx(() -> screen(COMPARISON).isVisible()), "the sixth button in the sidebar");
+        press("Shortcut+N");
+        assertTrue(onFx(() -> screen(NEW_SCAN).isVisible()));
+        press("F5");
+        assertTrue(onFx(() -> screen(NEW_SCAN).isVisible()));
+    }
+
+    private void press(String shortcut) throws Exception {
+        onFx(() -> {
+            scene.getAccelerators().get(KeyCombination.valueOf(shortcut)).run();
+            return null;
+        });
     }
 
     @Test

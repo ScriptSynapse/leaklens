@@ -20,7 +20,7 @@
         <Button fx:id="viewButton" text="View findings" onAction="#openSelectedScan" styleClass="primary"/>
     </HBox>
     <Label fx:id="message" styleClass="error-message" wrapText="true"/>
-    <TableView fx:id="table" VBox.vgrow="ALWAYS">
-        <placeholder><Label text="No scans yet"/></placeholder>
+    <TableView fx:id="table" accessibleText="Scans" VBox.vgrow="ALWAYS">
+        <placeholder><Label text="No scans yet. Scan a folder to start its history."/></placeholder>
     </TableView>
 </VBox>

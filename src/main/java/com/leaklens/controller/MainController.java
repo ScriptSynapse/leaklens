@@ -18,11 +18,14 @@ import com.leaklens.util.ErrorDetails;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -76,6 +79,8 @@ public final class MainController implements Navigator {
     @FXML
     private VBox startupActions;
     @FXML
+    private ProgressIndicator startupProgress;
+    @FXML
     private Notifications notifications;
 
     /**
@@ -110,10 +115,12 @@ public final class MainController implements Navigator {
     private void start() {
         startupMessage.setText("Opening LEAKLENS...");
         startupActions.setVisible(false);
+        startupProgress.setVisible(true);
         background.run(() -> ApplicationServices.open(dataFolder, earlierFolder),
                 this::createScreens, failure -> {
             startupMessage.setText(ErrorText.describe(failure));
             startupActions.setVisible(true);
+            startupProgress.setVisible(false);
         });
     }
 
@@ -140,10 +147,25 @@ public final class MainController implements Navigator {
         // Settings copied from an earlier version were not there yet when the window opened.
         Appearance.apply(content.getScene(), services.settings().current().theme());
         content.getChildren().remove(startupPanel);
+        addShortcuts();
         navigation.setDisable(false);
         dashboardButton.fire();
         services.settings().problem().ifPresent(problem -> notifications.show(
                 Notifications.Kind.ERROR, problem, "Open settings", settingsButton::fire));
+    }
+
+    /** Ctrl+1 to Ctrl+8 open the screens in the order of the sidebar. F5 loads one again. */
+    private void addShortcuts() {
+        var shortcuts = content.getScene().getAccelerators();
+        int number = 1;
+        for (Node button : navigation.getChildren()) {
+            String key = String.valueOf(number++);
+            shortcuts.put(KeyCombination.valueOf("Shortcut+" + key), ((ToggleButton) button)::fire);
+            ((ToggleButton) button).setTooltip(new Tooltip("Ctrl+" + key));
+        }
+        shortcuts.put(KeyCombination.valueOf("Shortcut+N"), this::openNewScan);
+        shortcuts.put(KeyCombination.valueOf("F5"),
+                () -> ((ToggleButton) screens.getSelectedToggle()).fire());
     }
 
     /** Screens stay loaded, so a running scan or an unsaved note survives switching away. */
