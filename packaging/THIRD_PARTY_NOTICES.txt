@@ -1,0 +1,28 @@
+LEAKLENS is available under the MIT License. See the file LICENSE.
+
+It includes these components, which have their own licenses:
+
+OpenJDK 21 (Eclipse Temurin)
+    GNU General Public License, version 2, with the Classpath Exception
+    License texts: the folder runtime\legal
+    Source code: https://github.com/adoptium/jdk21u
+
+OpenJFX 21
+    GNU General Public License, version 2, with the Classpath Exception
+    License text: runtime\legal\java.base\LICENSE and ASSEMBLY_EXCEPTION
+    Source code: https://github.com/openjdk/jfx21u
+
+SQLite JDBC, with SQLite
+    Apache License 2.0. SQLite itself is in the public domain
+    License text: META-INF inside sqlite-jdbc-*.jar
+    Source code: https://github.com/xerial/sqlite-jdbc
+
+Apache PDFBox and FontBox
+    Apache License 2.0
+    License and notice texts: META-INF inside pdfbox-*.jar and fontbox-*.jar
+    Source code: https://pdfbox.apache.org
+
+Apache Commons Logging
+    Apache License 2.0
+    License and notice texts: META-INF inside commons-logging-*.jar
+    Source code: https://commons.apache.org/logging
