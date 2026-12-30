@@ -186,10 +186,11 @@ jobs:
           $env:JAVA_HOME = ''
           $env:PATH = "$installed\cli;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
           ./packaging/try-command.ps1 -Command "$installed\cli\leaklens.cmd" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
-          $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
-          $product = @($windowsInstaller.Products | Where-Object { $windowsInstaller.ProductInfo($_, 'ProductName') -eq 'LEAKLENS' })
-          if ($product.Count -ne 1) { throw "Expected one installed product: $product" }
-          $done = Start-Process msiexec.exe '/x', $product[0], '/quiet', '/norestart' -Wait -PassThru
+          # Windows Installer knows the product by the identifier that stays the same in all versions.
+          Add-Type -Namespace Windows -Name Installer -MemberDefinition '[DllImport("msi.dll", CharSet = CharSet.Unicode)] public static extern int MsiEnumRelatedProducts(string upgradeCode, int reserved, int index, System.Text.StringBuilder product);'
+          $product = [Text.StringBuilder]::new(39)
+          if ([Windows.Installer]::MsiEnumRelatedProducts('{7B0E0C0A-5F0B-4D43-9A55-3C6F2F1B8E21}', 0, 0, $product) -ne 0) { throw 'The installed product was not found.' }
+          $done = Start-Process msiexec.exe '/x', $product.ToString(), '/quiet', '/norestart' -Wait -PassThru
           if ($done.ExitCode -ne 0 -or (Test-Path $installed)) { throw "Not removed: $($done.ExitCode)" }
 
       - name: Pack, install and use the Store package
@@ -208,4 +209,5 @@ jobs:
           $env:JAVA_HOME = ''
           $env:PATH = "$env:LOCALAPPDATA\Microsoft\WindowsApps;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
           ./packaging/try-command.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\leaklens.exe" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
-          powershell -NoProfile -Command "Get-AppxPackage Test.LEAKLENS | Remove-AppxPackage"
+          & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-AppxPackage Test.LEAKLENS | Remove-AppxPackage"
+          if ($LASTEXITCODE -ne 0 -or (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\leaklens.exe")) { throw 'The package was not removed.' }

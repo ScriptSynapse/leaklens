@@ -32,6 +32,7 @@ flowchart LR
 | Architecture | x64 |
 | Windows | 11 or later (10.0.22000) |
 | Java | Included, only the needed parts |
+| Command line | From version 2.2.0: `leaklens-cli.exe`, which Windows starts with `leaklens` |
 | JavaFX and SQLite | Included. Their libraries are in `bin`, so nothing is unpacked elsewhere |
 | Git | **Not included.** LEAKLENS uses the installed Git. Without it, everything except investigations works |
 | Capabilities | Only `runFullTrust` |
@@ -76,6 +77,8 @@ On 30 December 2026. The first checks used the invented identity `CN=Test`:
 | **Package with the real identity:** program started from a folder named as Windows will name it | Used `LocalState` and copied the history of the `.exe` edition |
 | Installing, starting from the Start menu, updating, uninstalling | **Not done** |
 | Windows App Certification Kit | **Not done.** It is not on this computer |
+
+From version 2.2.0, every change is also tried on GitHub with Windows Server and the identity `CN=Test`: the package is packed, its folder is registered as in option 2 below, `leaklens` is used with a repository, and the package is removed. The window of the program is not opened there.
 
 ## Test the package before submitting
 

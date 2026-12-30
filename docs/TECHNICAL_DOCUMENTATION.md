@@ -467,6 +467,7 @@ flowchart LR
 | Only the needed parts of Java are included | The installer is about 51 MB, and users do not need Java |
 | Installed for one user, in `%LOCALAPPDATA%\Programs\LEAKLENS` | No administrator rights are needed |
 | Program and data are in separate folders | Updating or uninstalling cannot delete the scan history. jpackage would normally use `%LOCALAPPDATA%\LEAKLENS`, which holds the data |
+| `leaklens-cli.exe` is a second launcher in the same installation | A program for windows cannot write to a terminal. Both use the same Java. The folder `cli` only holds the short name, so nothing else gets into `PATH` |
 | The upgrade code never changes | Windows recognises a newer version and replaces the old one |
 | One rule is added to the template of jpackage | Without it, WiX refuses to build, because nothing removes the folder `Programs`. Windows only removes it if it is empty |
 | The Windows libraries of JavaFX and SQLite are in the folder `bin` | Otherwise both unpack them into folders of the user at every start, where another program could replace them, and leave them there |

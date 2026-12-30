@@ -6,7 +6,9 @@ It is in development and not part of a release yet, see the [plan](DEVELOPER_EXP
 
 ## Install
 
-You need [Java 21](https://adoptium.net/temurin/releases/?version=21).
+The installer and the Microsoft Store package of version 2.2.0 will contain it, see the [installation guide](INSTALLATION.md#use-the-command-line). Then no Java is needed, and the hook file is in the folder `cli` of the program.
+
+Without them, you need [Java 21](https://adoptium.net/temurin/releases/?version=21).
 
 1. Run `mvn package`. This creates `target\leaklens-<version>-cli.zip`.
 2. Extract it to a folder that only you can change.

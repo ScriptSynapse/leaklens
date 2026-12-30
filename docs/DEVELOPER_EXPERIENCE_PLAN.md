@@ -145,7 +145,7 @@ Incremental results are never stored with a secret. A cached result is only used
 - `scan`, `version` and `help` work with text, JSON and SARIF. The [guide](COMMAND_LINE.md) describes the options and exit codes.
 - `--exclude` was added now instead of in phase 4, because it is the way to accept a file that is too large.
 - The command line needs none of the libraries of the desktop application. The `.zip` contains only the `.jar` and two small start scripts.
-- `leaklens-cli.exe` in the Windows installer is still to be done. It has to be built and tried on Windows.
+- `leaklens-cli.exe` in the Windows installer was added in the last phase.
 - Java ends with code 1 if it cannot start at all. The number cannot be changed, so the guide mentions it.
 
 ### Result of phase 3
@@ -189,6 +189,24 @@ Incremental results are never stored with a secret. A cached result is only used
 - The screen New Scan said "No potential credentials found" although files could not be read. That is corrected. The history does not store the reason why a file was skipped, so PDF reports now say that nothing was found "in the files that were scanned".
 - Reports name the other places of the same credential.
 - The time limit for a whole scan was left out. A build system has its own, and every single file is limited already.
+
+### Result of phases 8 and 9
+
+The review compared every point of the request with the code and the tests.
+
+| Requirement | Result |
+|---|---|
+| Local, no uploads, no provider contacted | No code opens a network connection |
+| No secrets saved or shown | `SecretCanaryTest` and a new test for every command look for credentials, their hashes and other forms |
+| Protected correlation | HMAC with a random key. Files in a project never contain anything that comes from a credential |
+| Nothing of a project is run | Files are only read. The only programs started are Git, an editor and what opens reports and folders |
+| History is never rewritten, project files never changed | The only file that is written is the baseline, on request |
+| Hostile projects | **Found and corrected:** the name of a file could contain a command that Azure DevOps or GitHub runs when it is in a log |
+| Limits | Twelve hostile files of 5 MB needed at most 2.1 seconds each |
+| Libraries | A build tool of the extension used a version of `minimatch` with a known weakness. It is replaced, and `npm audit` finds nothing. The Java libraries could not be compared with a list of weaknesses automatically |
+| Its own repository | 29 findings, all of them invented values or false alarms |
+
+`leaklens-cli.exe` is in the installer and in the Store package. A Windows job builds both, installs them, uses the command with a repository and removes them.
 
 ## 4. What this will not do
 

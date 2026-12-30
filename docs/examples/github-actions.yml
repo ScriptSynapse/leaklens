@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ScriptSynapse/leaklens
-          ref: 1ecd6d821d430d8bc244b0690b5703020bf9bd57
+          ref: b9f8c1c4ac714aaed2af1aaf852b20af0d60fe0b
           path: leaklens
           persist-credentials: false
 
