@@ -265,7 +265,9 @@ Reports contain the project's folder path, which can include your Windows user n
 
 ## Settings
 
-You can change the file types, skipped folders, largest file size and suggested report folder. Changes to scanning apply to new scans. A new theme is used and saved at once. If the settings file is damaged, LEAKLENS uses the default settings and says so.
+You can change the file types, skipped folders, largest file size and suggested report folder. Changes to scanning apply to new scans. A new theme is used and saved at once. If the settings file is damaged, LEAKLENS uses the default settings and says so. **Reset all settings** returns everything to its original value after you confirm it.
+
+The screen also shows where the database is, the version and facts about LEAKLENS.
 
 ## Security and privacy
 
@@ -378,7 +380,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 358 tests in one to two minutes. No windows open.
+This runs 360 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|

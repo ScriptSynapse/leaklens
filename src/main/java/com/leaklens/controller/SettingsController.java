@@ -5,10 +5,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 
+import com.leaklens.config.AppInfo;
 import com.leaklens.config.Settings;
 import com.leaklens.config.Theme;
 import com.leaklens.exception.SettingsException;
 import com.leaklens.service.ApplicationServices;
+import com.leaklens.service.DataFolder;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -24,9 +26,13 @@ class SettingsController implements Screen {
 
     private final ApplicationServices services;
     private final Background background;
+    private final Questions questions;
+    private final Notifications notifications;
     private final Consumer<Theme> onThemeChosen;
     /** The text of all fields when they were last loaded or saved. */
     private List<String> savedText;
+    /** Whether the theme on the screen is being changed to one that is already saved. */
+    private boolean showingSaved;
 
     @FXML
     private ComboBox<Choice<Theme>> themeChoice;
@@ -39,7 +45,11 @@ class SettingsController implements Screen {
     @FXML
     private TextField reportFolderField;
     @FXML
-    private Label dataFolder;
+    private Label databaseFile;
+    @FXML
+    private Label version;
+    @FXML
+    private Label runtime;
     @FXML
     private Label message;
     @FXML
@@ -48,10 +58,12 @@ class SettingsController implements Screen {
     private Button saveButton;
 
     /** @param onThemeChosen shows a theme at once */
-    SettingsController(ApplicationServices services, Background background,
-            Consumer<Theme> onThemeChosen) {
+    SettingsController(ApplicationServices services, Background background, Questions questions,
+            Notifications notifications, Consumer<Theme> onThemeChosen) {
         this.services = services;
         this.background = background;
+        this.questions = questions;
+        this.notifications = notifications;
         this.onThemeChosen = onThemeChosen;
     }
 
@@ -66,7 +78,10 @@ class SettingsController implements Screen {
                 changeTheme(after.value()));
         fill(services.settings().current());
         savedText = currentText();
-        dataFolder.setText(services.dataFolder().toString());
+        databaseFile.setText(new DataFolder(services.dataFolder()).database().toString());
+        version.setText(AppInfo.version());
+        runtime.setText("Java " + System.getProperty("java.version") + ", JavaFX "
+                + System.getProperty("javafx.runtime.version"));
         services.settings().problem().ifPresent(message::setText);
         for (TextInputControl field : fields()) {
             field.textProperty().addListener(observable -> showChanges());
@@ -110,6 +125,9 @@ class SettingsController implements Screen {
 
     /** A theme is saved at once, without the text fields, because its effect is visible at once. */
     private void changeTheme(Theme theme) {
+        if (showingSaved) {
+            return;
+        }
         onThemeChosen.accept(theme);
         background.run(() -> {
             services.settings().save(services.settings().current().withTheme(theme));
@@ -117,10 +135,29 @@ class SettingsController implements Screen {
         }, saved -> { }, failure -> message.setText(ErrorText.describe(failure)));
     }
 
-    /** Only fills in the fields, so the user can still change their mind. */
+    /** Saves at once, because the user has already confirmed it. */
     @FXML
-    private void restoreDefaults() {
-        fill(Settings.defaults());
+    private void reset() {
+        if (!questions.confirm("Reset all settings?", "The theme, file types, skipped folders, "
+                + "largest file size and report folder return to their original values. Your scan "
+                + "history is not affected.", "Reset settings", "Keep")) {
+            return;
+        }
+        Settings defaults = Settings.defaults();
+        message.setText("");
+        background.run(() -> {
+            services.settings().save(defaults);
+            return defaults;
+        }, saved -> {
+            fill(saved);
+            savedText = currentText();
+            showChanges();
+            showingSaved = true;
+            themeChoice.setValue(choiceOf(saved.theme()));
+            showingSaved = false;
+            onThemeChosen.accept(saved.theme());
+            notifications.show(Notifications.Kind.SUCCESS, "Settings reset");
+        }, failure -> message.setText(ErrorText.describe(failure)));
     }
 
     @FXML

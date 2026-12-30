@@ -304,7 +304,7 @@ The window therefore never freezes, and an old query result cannot replace a new
 | One copy at a time | `SingleInstance` locks a file in the data folder. Windows releases the lock even after a crash. A second copy creates a small request file, the first copy shows its window, and the second one ends. No network port is used |
 | Closing | `MainController.findLosses` lists a running scan and unsaved changes. If there are any, LEAKLENS asks first, and Enter chooses "Keep open" |
 | Notifications | `Notifications` shows up to three short messages in the corner, only if the open screen does not show the same thing. They wait while LEAKLENS is in the background. Errors stay until they are closed |
-| Confirmations | Closing with unsaved work and deleting a scan ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
+| Confirmations | Closing with unsaved work, deleting a scan and resetting the settings ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
 | Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
 
 ## 10. Error handling
@@ -372,7 +372,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 358 tests.
+`mvn test` runs 360 tests.
 
 | Tests | Check |
 |---|---|

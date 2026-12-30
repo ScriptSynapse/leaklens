@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.LeakLensApp;
 import com.leaklens.SyntheticSecrets;
+import com.leaklens.config.Settings;
 import com.leaklens.config.Theme;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.exception.ScanFailedException;
@@ -645,6 +646,42 @@ class MainViewTest {
         });
 
         waitUntil("the dashboard opens", () -> !scene.lookup("#navigation").isDisabled());
+    }
+
+    @Test
+    void resetsAllSettingsOnlyAfterConfirmation() throws Exception {
+        openWindow();
+        onFx(() -> {
+            themeChoice().setValue(new Choice<>(Theme.LIGHT.displayName(), Theme.LIGHT));
+            ((TextInputControl) find(SETTINGS, "#sizeField")).setText("9");
+            return null;
+        });
+        click(SETTINGS, "#saveButton");
+        waitUntil("the settings are saved", () ->
+                ((Label) find(SETTINGS, "#status")).getText().startsWith("Saved."));
+
+        click(SETTINGS, "#resetButton");
+        assertEquals("Reset all settings?", question);
+        assertEquals("9", onFx(() -> ((TextInputControl) find(SETTINGS, "#sizeField")).getText()));
+        answer = true;
+        click(SETTINGS, "#resetButton");
+        waitUntil("the user is told", () -> notificationText().equals("Settings reset"));
+
+        assertEquals("5", onFx(() -> ((TextInputControl) find(SETTINGS, "#sizeField")).getText()));
+        assertEquals(1, onFx(() -> scene.getStylesheets().size()), "the dark theme is shown");
+        assertEquals(List.of(), onFx(controller::findLosses));
+        Settings saved = ApplicationServices.openSettings(new DataFolder(dataFolder())).current();
+        assertEquals(Settings.defaults(), saved, "a restart uses the original settings too");
+    }
+
+    @Test
+    void showsWhereTheDatabaseIsAndFactsAboutTheApplication() throws Exception {
+        openWindow();
+
+        assertEquals(dataFolder().resolve("leaklens.db").toString(),
+                text(SETTINGS, "#databaseFile"));
+        assertTrue(text(SETTINGS, "#version").matches("\\d+\\.\\d+\\.\\d+.*"));
+        assertTrue(text(SETTINGS, "#runtime").matches("Java 21\\S*, JavaFX 21\\S*"));
     }
 
     @Test

@@ -127,7 +127,7 @@ public final class MainController implements Navigator {
         remediation = new RemediationController(services.history(), background, notifications);
         comparison = new ComparisonController(services.history(), background, this);
         reports = new ReportsController(services, background, notifications);
-        settings = new SettingsController(services, background,
+        settings = new SettingsController(services, background, questions, notifications,
                 theme -> Appearance.apply(content.getScene(), theme));
         addScreen("dashboard", dashboard, dashboardButton);
         addScreen("new-scan", newScan, newScanButton);
