@@ -67,7 +67,7 @@ See the [Windows installation tests](WINDOWS_INSTALLATION_TESTS.md) and [Microso
 ## Not tested
 
 - A clean Windows 11. The 2.1.1 installer was only tried on the publisher's computer
-- Uninstalling 2.1.1, and saving a report with the installed program, as far as could be confirmed
+- Uninstalling 2.1.1, and saving the report of a case with the installed program, as far as could be confirmed
 - Installing the MSIX package
 - The GitHub Actions workflow. Its file is valid YAML, but it has not run yet
 - Screen readers, other versions of Windows, and ARM processors

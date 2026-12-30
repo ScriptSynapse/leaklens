@@ -25,7 +25,7 @@ Afterwards the publisher installed 2.1.1 on this computer and reported that ever
 | 7 | Scan of a local project | Automated test |
 | 8, 9 | Git repository and history | Checked. 9 commits and 2 credentials, as expected |
 | 10 | Forensic screens | Checked for overview, closure and saved cases. The others with 2.1.0 |
-| 11, 12 | CSV and PDF | Automated test. Not confirmed with the installed program, whose history file has not changed since the first start |
+| 11, 12 | CSV and PDF | Installed. The publisher saved one scan in both formats. The files and the entries in the history were checked |
 | 13 | Restart | Checked. Scans and cases were still there |
 | 14 | Existing data is kept | Checked with data of 2.1.0. Three scans and two cases stayed, and a backup was made |
 | 15 | Update of an installed version | Installed. 2.1.0 is no longer listed, and the first start upgraded the real history and saved a backup |
