@@ -1,8 +1,8 @@
 package com.leaklens.model;
 
+import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.Collections;
 
 /**
  * Which files an investigation looked at.
@@ -18,5 +18,12 @@ public record InvestigationScope(Set<String> extensions, Set<String> excludedDir
         // Sorted, so the same scope is always saved as the same text.
         extensions = Collections.unmodifiableSet(new TreeSet<>(extensions));
         excludedDirectories = Collections.unmodifiableSet(new TreeSet<>(excludedDirectories));
+    }
+
+    /** Whether everything the other scope included is included here too. */
+    public boolean covers(InvestigationScope other) {
+        return extensions.containsAll(other.extensions)
+                && other.excludedDirectories.containsAll(excludedDirectories)
+                && maxFileSizeBytes >= other.maxFileSizeBytes;
     }
 }

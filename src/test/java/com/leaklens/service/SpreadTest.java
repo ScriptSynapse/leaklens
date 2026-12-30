@@ -109,7 +109,7 @@ class SpreadTest {
     void doesNotGuessWhatIsUnknown() {
         ExposureTimeline uncommitted = new ExposureTimeline("a".repeat(64),
                 CredentialType.PASSWORD, Finding.MASK, List.of(), 0, Optional.empty(), List.of(),
-                List.of(new CodeLocation("Main.java", 1, false)));
+                List.of(new CodeLocation("Main.java", 1, false)), Optional.empty());
         BlastRadius result = radius.assess(uncommitted, NOW);
         assertEquals(25, result.score());
         assertEquals("it was never committed", result.factors().getLast().explanation());
@@ -133,7 +133,7 @@ class SpreadTest {
                 events, commits, Optional.of(events.getLast().commit()), List.of(
                         new RefExposure(new GitRef("v1", GitRefKind.TAG, "1".repeat(40)), false),
                         new RefExposure(new GitRef("main", GitRefKind.BRANCH, "2".repeat(40)), true)),
-                current);
+                current, Optional.empty());
     }
 
     private static Investigation investigation(ExposureTimeline... timelines) {

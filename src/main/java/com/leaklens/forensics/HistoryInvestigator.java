@@ -108,7 +108,7 @@ public class HistoryInvestigator {
         for (Finding finding : scan.findings()) {
             current.add(new CurrentSighting(finding.getRelativePath(), new Sighting(
                     finding.getFingerprint(), finding.getType(), finding.getMaskedPreview(),
-                    finding.getLineNumber(), false)));
+                    finding.getLineNumber(), false), finding.getRiskScore()));
             found.add(finding.getFingerprint() + finding.getLineNumber() + ":"
                     + finding.getRelativePath());
         }
@@ -127,7 +127,7 @@ public class HistoryInvestigator {
                                             file.relativePath(), new Sighting(fingerprint,
                                                     known.get(fingerprint).type(),
                                                     known.get(fingerprint).maskedPreview(),
-                                                    line, true)))));
+                                                    line, true), 0))));
                 } catch (IOException e) {
                     unreadable[0]++; // It changed or disappeared since the scan.
                 }

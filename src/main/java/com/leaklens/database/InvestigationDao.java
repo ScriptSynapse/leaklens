@@ -91,8 +91,9 @@ public class InvestigationDao extends AbstractDao {
             Map<String, Long> commits) throws SQLException {
         try (PreparedStatement insertExposure = prepare("""
                      INSERT INTO exposures (investigation_id, fingerprint, credential_type,
-                                            masked_preview, commits, last_commit_id)
-                     VALUES (?, ?, ?, ?, ?, ?)
+                                            masked_preview, commits, last_commit_id,
+                                            risk_score)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
                      """);
              PreparedStatement insertEvent = prepare("""
                      INSERT INTO exposure_events (exposure_id, position, commit_id, kind,
@@ -112,7 +113,8 @@ public class InvestigationDao extends AbstractDao {
             for (ExposureTimeline timeline : timelines) {
                 long exposure = insert(insertExposure, id, timeline.fingerprint(),
                         timeline.type().name(), timeline.maskedPreview(), timeline.commits(),
-                        timeline.lastSeenIn().map(commit -> commits.get(commit.hash())).orElse(null));
+                        timeline.lastSeenIn().map(commit -> commits.get(commit.hash())).orElse(null),
+                        timeline.riskScore().orElse(null));
                 int position = 0;
                 for (ExposureEvent event : timeline.events()) {
                     addToBatch(insertEvent, exposure, position++, commits.get(event.commit().hash()),
@@ -156,6 +158,30 @@ public class InvestigationDao extends AbstractDao {
         return known;
     }
 
+    /** Returns what was searched each time a credential was found, for every credential. */
+    public Map<String, Set<InvestigationScope>> findScopes(long projectId) throws SQLException {
+        Map<String, Set<InvestigationScope>> scopes = new HashMap<>();
+        query("""
+                SELECT DISTINCT fingerprint, extensions, excluded_directories, max_file_size
+                FROM exposures JOIN investigations ON investigations.id = investigation_id
+                WHERE project_id = ?
+                """, row -> scopes.computeIfAbsent(row.getString("fingerprint"),
+                        key -> new HashSet<>()).add(mapScope(row)), projectId);
+        return scopes;
+    }
+
+    /** Returns the newest investigation that found a credential. */
+    public Optional<SavedInvestigation> findLatest(long projectId, String fingerprint)
+            throws SQLException {
+        List<Long> ids = query("""
+                SELECT investigations.id FROM investigations
+                JOIN exposures ON investigation_id = investigations.id
+                WHERE project_id = ? AND fingerprint = ?
+                ORDER BY finished_at DESC, investigations.id DESC LIMIT 1
+                """, row -> row.getLong("id"), projectId, fingerprint);
+        return ids.isEmpty() ? Optional.empty() : findById(ids.getFirst());
+    }
+
     /** Returns the newest investigation of a project, with all of its evidence. */
     public Optional<SavedInvestigation> findLatest(long projectId) throws SQLException {
         List<Long> ids = query("""
@@ -163,6 +189,12 @@ public class InvestigationDao extends AbstractDao {
                 ORDER BY finished_at DESC, id DESC LIMIT 1
                 """, row -> row.getLong("id"), projectId);
         return ids.isEmpty() ? Optional.empty() : findById(ids.getFirst());
+    }
+
+    /** Returns the projects that have been investigated. */
+    public List<Long> findProjectIds() throws SQLException {
+        return query("SELECT DISTINCT project_id FROM investigations",
+                row -> row.getLong("project_id"));
     }
 
     public Optional<SavedInvestigation> findById(long id) throws SQLException {
@@ -185,10 +217,14 @@ public class InvestigationDao extends AbstractDao {
                 new Project(row.getString("name"), Path.of(row.getString("root_directory"))),
                 Instant.ofEpochMilli(row.getLong("started_at")),
                 Instant.ofEpochMilli(row.getLong("finished_at")),
-                new InvestigationScope(split(row.getString("extensions")),
-                        split(row.getString("excluded_directories")), row.getLong("max_file_size")),
+                mapScope(row),
                 row.getString("head_branch"), row.getInt("commits"), row.getInt("versions"),
                 gaps, timelines);
+    }
+
+    private static InvestigationScope mapScope(ResultSet row) throws SQLException {
+        return new InvestigationScope(split(row.getString("extensions")),
+                split(row.getString("excluded_directories")), row.getLong("max_file_size"));
     }
 
     private List<ExposureTimeline> findTimelines(long id) throws SQLException {
@@ -230,7 +266,8 @@ public class InvestigationDao extends AbstractDao {
                     row.getInt("commits"),
                     Optional.ofNullable(commits.get(row.getLong("last_commit_id"))),
                     refs.getOrDefault(exposure, List.of()),
-                    locations.getOrDefault(exposure, List.of()));
+                    locations.getOrDefault(exposure, List.of()),
+                    Optional.ofNullable((Integer) row.getObject("risk_score")));
         }, id);
     }
 

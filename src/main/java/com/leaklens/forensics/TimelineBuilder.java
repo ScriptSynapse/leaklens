@@ -90,6 +90,7 @@ class TimelineBuilder {
         private final List<CodeLocation> current = new ArrayList<>();
         private int commits;
         private int lastCommit = -1;
+        private int riskScore;
 
         /** A specific type says more than "looks random", so it is preferred. */
         void describe(CredentialType newType, String newPreview) {
@@ -137,13 +138,15 @@ class TimelineBuilder {
             draft.describe(sighting.type(), sighting.maskedPreview());
             draft.current.add(new CodeLocation(cleaner.apply(GitText.clean(item.path())),
                     sighting.lineNumber(), sighting.byValue()));
+            draft.riskScore = Math.max(draft.riskScore, item.riskScore());
         }
         List<ExposureTimeline> timelines = new ArrayList<>();
         drafts.forEach((fingerprint, draft) -> timelines.add(new ExposureTimeline(fingerprint,
                 draft.type, draft.preview, draft.events, draft.commits,
                 draft.lastCommit < 0 ? Optional.empty()
                         : Optional.of(clean(history.commits().get(draft.lastCommit).commit())),
-                draft.refs, draft.current)));
+                draft.refs, draft.current,
+                draft.riskScore == 0 ? Optional.empty() : Optional.of(draft.riskScore))));
         return timelines;
     }
 

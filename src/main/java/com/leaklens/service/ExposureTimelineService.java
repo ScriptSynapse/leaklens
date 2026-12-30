@@ -27,11 +27,14 @@ import com.leaklens.scanner.ScanOptions;
 public class ExposureTimelineService {
 
     private final Database database;
+    private final ExposureCaseService cases;
     private final ScanService scans;
     private final HistoryInvestigator investigator;
 
-    public ExposureTimelineService(Database database, SourceAnalyzer analyzer, ScanOptions options) {
+    ExposureTimelineService(Database database, ExposureCaseService cases,
+            SourceAnalyzer analyzer, ScanOptions options) {
         this.database = database;
+        this.cases = cases;
         this.scans = new ScanService(options, analyzer);
         this.investigator = new HistoryInvestigator(analyzer, options, HistoryLimits.defaults());
     }
@@ -57,6 +60,7 @@ public class ExposureTimelineService {
         if (Thread.currentThread().isInterrupted()) {
             throw new ScanCancelledException();
         }
+        history.onSaving();
         long id = save(investigation);
         return new SavedInvestigation(id, investigation);
     }
@@ -66,6 +70,7 @@ public class ExposureTimelineService {
             Instant now = Instant.now();
             long project = daos.projects().findOrCreate(investigation.project(), now).id();
             long id = daos.investigations().insert(project, investigation);
+            cases.record(daos, project, investigation);
             daos.auditLogs().insert(project, AuditAction.INVESTIGATION_SAVED,
                     investigation.project().name() + ": " + investigation.timelines().size()
                             + " credentials in " + investigation.commits() + " commits", now);
@@ -73,8 +78,4 @@ public class ExposureTimelineService {
         });
     }
 
-    /** Returns the newest investigation of a project, if there is one. */
-    public Optional<SavedInvestigation> findLatest(long projectId) throws DatabaseException {
-        return database.inTransaction(daos -> daos.investigations().findLatest(projectId));
-    }
 }

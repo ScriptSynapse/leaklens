@@ -54,7 +54,7 @@ class ExposureTimelineServiceTest {
                 });
 
         SavedProject stored = services.history().findProjects().getFirst();
-        SavedInvestigation loaded = timelines.findLatest(stored.id()).orElseThrow();
+        SavedInvestigation loaded = services.cases().findLatestInvestigation(stored.id()).orElseThrow();
         // Times are saved in milliseconds, so only these two can differ in the last digits.
         assertEquals(saved.id(), loaded.id());
         assertEquals(saved.investigation().timelines(), loaded.investigation().timelines());
@@ -88,7 +88,7 @@ class ExposureTimelineServiceTest {
 
         services.history().deleteProject(id);
 
-        assertTrue(timelines.findLatest(id).isEmpty());
+        assertTrue(services.cases().findLatestInvestigation(id).isEmpty());
     }
 
     @Test

@@ -18,6 +18,7 @@ public final class ApplicationServices {
     private final DataFolder folder;
     private final SettingsStore settings;
     private final HistoryService history;
+    private final ExposureCaseService cases;
     private final ReportService reports;
     private final Database database;
     private final DetectionEngine detectionEngine = DetectionEngine.createDefault();
@@ -29,8 +30,10 @@ public final class ApplicationServices {
         this.settings = openSettings(folder);
         Fingerprinter fingerprinter = new Fingerprinter(key);
         this.analyzer = new SourceAnalyzer(detectionEngine, fingerprinter);
-        this.history = new HistoryService(database, new NoteGuard(detectionEngine, fingerprinter));
-        this.reports = new ReportService(history);
+        NoteGuard noteGuard = new NoteGuard(detectionEngine, fingerprinter);
+        this.history = new HistoryService(database, noteGuard);
+        this.cases = new ExposureCaseService(database, noteGuard);
+        this.reports = new ReportService(history, cases);
     }
 
     /** Reads only the settings, which is quick enough to do before the window opens. */
@@ -70,7 +73,11 @@ public final class ApplicationServices {
 
     /** Creates a service that investigates Git history with these options. */
     public ExposureTimelineService timelines(ScanOptions options) {
-        return new ExposureTimelineService(database, analyzer, options);
+        return new ExposureTimelineService(database, cases, analyzer, options);
+    }
+
+    public ExposureCaseService cases() {
+        return cases;
     }
 
     public HistoryService history() {

@@ -16,10 +16,11 @@ import java.util.Set;
  * @param lastSeenIn    newest commit that contains it
  * @param refs          branches, tags and other names that lead to it
  * @param current       where it is in the files on disk, including changes without a commit
+ * @param riskScore     highest score of its findings in the current files, if there are any
  */
 public record ExposureTimeline(String fingerprint, CredentialType type, String maskedPreview,
         List<ExposureEvent> events, int commits, Optional<GitCommit> lastSeenIn,
-        List<RefExposure> refs, List<CodeLocation> current) {
+        List<RefExposure> refs, List<CodeLocation> current, Optional<Integer> riskScore) {
 
     public ExposureTimeline {
         events = List.copyOf(events);

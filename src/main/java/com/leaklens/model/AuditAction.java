@@ -9,7 +9,8 @@ public enum AuditAction {
     SCAN_DELETED("Scan deleted"),
     PROJECT_DELETED("Project deleted"),
     REPORT_EXPORTED("Report exported"),
-    INVESTIGATION_SAVED("Investigation saved");
+    INVESTIGATION_SAVED("Investigation saved"),
+    CASE_UPDATED("Case updated");
 
     private final String displayName;
 

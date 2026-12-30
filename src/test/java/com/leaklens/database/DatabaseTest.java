@@ -44,7 +44,8 @@ class DatabaseTest {
 
         assertEquals(Set.of("projects", "scans", "findings", "risk_factors", "remediations",
                 "audit_logs", "investigations", "investigation_gaps", "git_commits", "exposures",
-                "exposure_events", "exposure_refs", "exposure_locations"), tableNames());
+                "exposure_events", "exposure_refs", "exposure_locations",
+                "exposure_cases", "case_events"), tableNames());
     }
 
     @Test
