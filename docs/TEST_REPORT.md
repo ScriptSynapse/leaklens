@@ -6,7 +6,8 @@ Tested on 30 December 2026, on Windows 11 Home with JDK 21.0.13.
 |---|---|
 | Automated tests | 361 of 361 passed |
 | Program from the installer, unpacked | All checks passed |
-| Installing, shortcuts, updating and uninstalling | **Not tested yet.** Use the [checklist](#checklist-for-the-installer) |
+| Installing, opening and uninstalling | Worked when tried by hand on Windows 11 |
+| Updating an installed version | **Not tested.** See [what is not covered](#not-covered) |
 
 ## Automated tests
 
@@ -57,7 +58,7 @@ These were read from the installer package:
 
 ## Checklist for the installer
 
-These steps change Windows itself, so they have to be done by hand:
+Installing, opening and uninstalling LEAKLENS 2.0.0 were tried by hand, and all worked. The result was not recorded for each step below. Use this list to check a new installer, because these steps change Windows itself and are not automated:
 
 - [ ] `LEAKLENS-2.0.0.exe` installs without asking for administrator rights
 - [ ] The desktop and the Start menu show LEAKLENS with its icon
