@@ -19,7 +19,10 @@ param(
     # Full path of mvn.cmd. Not needed if it is on PATH.
     [string] $Maven = 'mvn',
     # Skips the tests, for example if they have just passed.
-    [switch] $SkipTests
+    [switch] $SkipTests,
+    # Also accepts a version that ends in -SNAPSHOT. Only for trying it on a test computer, because
+    # the result replaces an installed release with the same or a lower number.
+    [switch] $Development
 )
 
 $ErrorActionPreference = 'Stop'
@@ -109,7 +112,8 @@ Push-Location $project
 try {
     [xml] $pom = Get-Content pom.xml
     $version = $pom.project.version
-    if ($version -notmatch '^\d+\.\d+\.\d+$') {
+    $number = if ($Development) { $version -replace '-SNAPSHOT$', '' } else { $version }
+    if ($number -notmatch '^\d+\.\d+\.\d+$') {
         throw "Windows needs a version such as 2.0.0, but pom.xml says $version."
     }
 
@@ -131,20 +135,30 @@ try {
     Copy-Item packaging\licenses target\app -Recurse
 
     # Windows shows the description in the task manager and in the installer's properties.
-    $about = @('--name', 'LEAKLENS', '--app-version', $version, '--vendor', 'LEAKLENS',
+    $about = @('--name', 'LEAKLENS', '--app-version', $number, '--vendor', 'LEAKLENS',
         '--description', 'LEAKLENS', '--copyright', 'Copyright (c) 2026 Paulson Alex Fernandes')
+
+    # A second program for terminals. It uses the same Java and the same options.
+    New-Item -ItemType Directory target\template | Out-Null
+    $launcher = Join-Path $project 'target\template\cli-launcher.txt'
+    [IO.File]::WriteAllLines($launcher, @("main-jar=leaklens-$version.jar",
+            'main-class=com.leaklens.cli.LeakLensCli', 'win-console=true',
+            'win-menu=false', 'win-shortcut=false', 'description=LEAKLENS command line'))
 
     # Only the parts of Java that LEAKLENS and its libraries use.
     $modules = 'java.base,java.desktop,java.scripting,java.sql,jdk.jfr,jdk.unsupported'
     Invoke-Checked $jpackage ($about + @('--type', 'app-image', '--input', 'target\app',
             '--main-jar', "leaklens-$version.jar", '--main-class', 'com.leaklens.Main',
-            '--add-modules', $modules, '--icon', 'packaging\leaklens.ico',
+            '--add-launcher', "leaklens-cli=$launcher", '--add-modules', $modules, '--icon', 'packaging\leaklens.ico',
             # SQLite otherwise unpacks its library to the temporary folder at every start.
             '--java-options', '-Dorg.sqlite.lib.path=$APPDIR\..\bin',
             # If Java itself crashed, its report could contain text from a scanned file.
             '--java-options', '-XX:+SuppressFatalErrorMessage',
             '--dest', 'target\image'))
     Copy-NativeLibraries 'target\app' 'target\image\LEAKLENS\bin'
+    # This folder is for PATH. It gives the program its short name and has nothing else in it.
+    Copy-Item packaging\cli\installed 'target\image\LEAKLENS\cli' -Recurse
+    Copy-Item packaging\cli\pre-commit 'target\image\LEAKLENS\cli'
 
     New-InstallerTemplate (Join-Path $project 'target\template')
 
@@ -159,7 +173,7 @@ try {
             '--icon', 'packaging\leaklens.ico', '--temp', 'target\installer\work',
             '--dest', 'target\installer'))
 
-    $installer = Get-Item "target\installer\LEAKLENS-$version.exe"
+    $installer = Get-Item "target\installer\LEAKLENS-$number.exe"
     $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
     [IO.File]::WriteAllText("$($installer.FullName).sha256", "$hash  $($installer.Name)`n")
     Write-Host ''

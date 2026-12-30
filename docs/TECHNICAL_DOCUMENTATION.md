@@ -54,6 +54,9 @@ flowchart TD
 |---|---|
 | `controller` | `MainController`, one controller for each screen, `ForensicsContext`, `Background`, `ScanTask`, `InvestigationTask` |
 | `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ExposureTimelineService`, `SecretLineageService`, `BlastRadiusService`, `RemediationVerificationService`, `ExposureCaseService`, `ReportService`, `NoteGuard`, `DataFolder` |
+| `project` | `ProjectCheck`, `CheckReport`: a check without the scan history |
+| `output` | `OutputFormat` with one class each for text, JSON and SARIF |
+| `cli` | `LeakLensCli`, `CommandLine`, `ScanCommand`, `ExitCode`: the [command line](COMMAND_LINE.md) |
 | `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
 | `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy`, `CredentialMask` |
 | `git` | `GitProgram`, `GitRepository`, `GitCommands`, `GitHistoryReader` |
@@ -98,9 +101,27 @@ sequenceDiagram
 - **Included types:** `.java`, `.py`, `.js`, `.ts`, `.json`, `.xml`, `.yaml`, `.yml`, `.properties`, `.env`, `.config` and `.txt`. Variants such as `.env.local` count as `.env`.
 - **Skipped folders:** `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
 - **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
+- **Order:** files are sorted by their names, because each file system lists a folder differently.
+- **Limits:** a scan lists 2,000 findings for each file and 100,000 in total. A file with more is listed as skipped, so the scan is incomplete.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
+`ScanOptions.forDevelopers()` is a longer list with other languages, scripts and key files. Only `ProjectCheck` uses it, so new scans of the desktop application can still be compared with earlier ones.
+
 Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the data folder.
+
+### A check without the scan history
+
+`ProjectCheck` runs the same scan with a random key that only exists in memory, and saves nothing. Its `CheckReport` contains the `Coverage`: a file that is unreadable or too large leaves a gap, and a check with a gap, or without any file, is never clean.
+
+Each finding of a new scan has a `FindingPlace` with the rule, the column and an identifier such as `LL-3A9C21F04B7D`. The identifier is made from the rule, file, name and position among equals, and never from the credential. The scan history does not keep it yet.
+
+`ConfigReader` turns `.leaklens.yml` into a `ProjectConfig`. `StrictYaml` only accepts the expected values, never creates objects and never quotes the file. `ProjectCheck` applies suppressions and the baseline after the scan, and a `ConfigEffect` in the report counts what they removed. `CustomRule` uses RE2/J with a time limit, and `DetectionEngine` makes sure that such a rule never hides a built-in match.
+
+`CleanFiles` makes a scan incremental. It recognises a file by an HMAC of its contents, its type, the rules of the project and the hash of the program itself, so nothing has to be reset after an update. It only contains files without any match, and all others are analysed again. That is why nothing about a finding has to be stored. `CleanFileStore` keeps it for the command line, outside the project.
+
+`StagedCheck` does the same for `--staged`. `StagedChanges` copies Git's list of staged files into the empty repository of `GitCommands` and compares it with the last commit there. Earlier versions are only read for files with a finding, and a finding is removed if the earlier version has the same fingerprint.
+
+`CommandLine` runs one command and returns an `ExitCode`. `LeakLensCli` starts it and handles Ctrl+C: Java then runs a second thread, which interrupts the scan, waits until it has stopped and ends the program with code 4. `PathExclusions` compares patterns without regular expressions, so no pattern can take very long.
 
 ## 4. Detection
 
@@ -136,7 +157,7 @@ The patterns are in [`patterns.properties`](../src/main/resources/detection/patt
 
 **Entropy** is the average number of bits needed for each character: `H = -Σ p · log2(p)`, where `p` is the share of each character. The text `aaaa` scores 0. Mixed text must reach 3.8, contain digits and both upper and lower case letters, and switch often between kinds of character. That last check rejects long technical names made of words.
 
-**Speed:** regular expressions are slow when they are tried at every position. Each format therefore lists text that every match contains, and files without that text are skipped. Named values are found once for each file and shared by both rules that need them. Together, these changes reduced detection from 42 to 9 seconds for 137 MB of Java source code (8,616 files), measured on one processor core. A scan uses up to four cores, but also has to find and read the files.
+**Speed:** regular expressions are slow when they are tried at every position. `AssignmentParser` therefore only tries its most used patterns in lines where a quote follows `=`, `:`, `>` or an opening bracket. Each format therefore lists text that every match contains, and files without that text are skipped. Named values are found once for each file and shared by both rules that need them. Together, these changes reduced detection from 42 to 9 seconds for 137 MB of Java source code (8,616 files), measured on one processor core. A scan uses up to four cores, but also has to find and read the files.
 
 ## 5. Context and risk
 
@@ -320,6 +341,14 @@ The window therefore never freezes, and an old query result cannot replace a new
 | Confirmations | Closing with unsaved work, deleting a scan and resetting the settings ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
 | Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
 
+### Developer Mode
+
+`DeveloperController` runs the same `ProjectCheck` as the command line. The only difference is the `Fingerprinter`: it has the key of the scan history, so a finding can be matched with its case in LEAKLENS FORENSICS. Nothing is saved in the database.
+
+`BaselineMatch` decides what became of an old finding. It only counts as resolved if its file was examined or is gone, and its rule still exists. `BaselineUpdate` writes the baseline for both the command line and the desktop application.
+
+Windows runs a script if it is asked to open it. `TextEditor` therefore starts Visual Studio Code or Notepad directly, and refuses links and paths that lead out of the project.
+
 ## 10. Error handling
 
 Every expected failure extends [`LeakLensException`](../src/main/java/com/leaklens/exception/LeakLensException.java), which requires a message and a suggestion.
@@ -348,6 +377,8 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed. The installed program also suppresses the crash reports of Java, which can contain memory | `SecretCanaryTest`, `DetectionEngineTest` |
 | No secrets in error messages | Messages never include file contents, and unexpected errors are shown without their message | `NoteGuardTest`, `ErrorDetailsTest`, `MainViewTest` |
 | No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
+| No secrets from the command line | Reports only have what `CheckReport` contains. The file for incremental scans has keyed hashes of files without any match | `CommandLineTest.leavesNoTraceOfACredential` |
+| Names of files cannot control a build system | `BuildLog` separates texts such as `##vso[`, which some systems run when they are in a log | `CommandLineTest` |
 | Prepared SQL statements | All values are parameters | `HistoryServiceTest` |
 | Links and large files | Links are never followed, and size is checked again while reading | `FileDiscoveryEngineTest`, `SourceReaderTest` |
 | Scanned text is untrusted | Patterns have limited repetition | `DetectionEngineTest` |
@@ -387,18 +418,24 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 444 tests. Those for Git history need Git.
+`mvn test` runs 792 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
+| Structure | `ArchitectureTest` fails if anything but the user interface uses JavaFX, or if a project check uses the database |
 | Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
+| Configuration | `ConfigReaderTest` tries more than 50 mistakes and hostile files. `ProjectConfigTest` checks expiry on the exact day, the baseline and severities. `CustomRuleTest` tries slow patterns and rules that would hide a finding |
+| Developer Mode | `DeveloperViewTest` uses the real screen with a baseline, suppressions, incomplete scans and an investigated repository. `TextEditorTest` checks that a file is only given to an editor |
+| VS Code extension | In `vscode/test`. The unit tests use reports that the command line wrote. `suite.ts` runs in a real VS Code in the Windows build |
+| Staged changes | `StagedCheckTest` uses real repositories, including damaged and hostile ones. `PreCommitTest` makes real commits with the hook |
+| Command line | `LeakLensCliTest` starts the program and checks its exit codes. `OutputFormatTest` compares reports with the official SARIF schema and the published JSON schema |
 | Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting |
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Interface tests | `MainViewTest` uses every screen |
 | Upgrades | `ReleaseDataTest` upgrades data that the released versions 1.0.0 and 2.0.0 really wrote. `UpgradeTest` covers every database version, and `DataFolderTest` copies earlier data |
 | Git history | `HistoryInvestigatorTest` compares timelines with what `git grep` finds in every commit. `GitSafetyTest` and `HostileRepositoryTest` use repositories that try to start programs, leave the project folder, or use up memory and time |
-| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
+| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower. `LargeProjectTest` checks that full, repeated and incremental scans of 5,000 files give the same reports, and that cancelling works. `AssignmentParserTest` compares the fast search with the plain patterns. `ScanBenchmark` only measures, and has to be started by its name |
 
 To run one class:
 
@@ -430,6 +467,7 @@ flowchart LR
 | Only the needed parts of Java are included | The installer is about 51 MB, and users do not need Java |
 | Installed for one user, in `%LOCALAPPDATA%\Programs\LEAKLENS` | No administrator rights are needed |
 | Program and data are in separate folders | Updating or uninstalling cannot delete the scan history. jpackage would normally use `%LOCALAPPDATA%\LEAKLENS`, which holds the data |
+| `leaklens-cli.exe` is a second launcher in the same installation | A program for windows cannot write to a terminal. Both use the same Java. The folder `cli` only holds the short name, so nothing else gets into `PATH` |
 | The upgrade code never changes | Windows recognises a newer version and replaces the old one |
 | One rule is added to the template of jpackage | Without it, WiX refuses to build, because nothing removes the folder `Programs`. Windows only removes it if it is empty |
 | The Windows libraries of JavaFX and SQLite are in the folder `bin` | Otherwise both unpack them into folders of the user at every start, where another program could replace them, and leave them there |
@@ -462,7 +500,7 @@ The version comes from `pom.xml` and appears in the application, the installer a
 - Values built from several joined strings are not reassembled, except private keys.
 - Algorithm names that look random can still be reported, normally as Low.
 
-Possible next steps are rules defined by the user, and a digital signature for the installer.
+A possible next step is a digital signature for the installer.
 
 ## 17. Git history
 

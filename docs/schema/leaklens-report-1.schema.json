@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LEAKLENS report, version 1",
+  "description": "Written by: leaklens scan --format json. New fields may be added without a new version.",
+  "type": "object",
+  "required": ["schemaVersion", "tool", "complete", "failOn", "findingsAtThreshold", "coverage", "findings"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": { "name": { "const": "LEAKLENS" }, "version": { "type": "string" } }
+    },
+    "scope": {
+      "description": "What was checked: all files, or only what is staged for the next Git commit. Missing in reports of older versions, which always checked all files.",
+      "enum": ["all", "staged"]
+    },
+    "complete": {
+      "description": "Whether everything was examined. If not, missing findings prove nothing.",
+      "type": "boolean"
+    },
+    "failOn": { "$ref": "#/$defs/severity" },
+    "findingsAtThreshold": { "type": "integer", "minimum": 0 },
+    "coverage": {
+      "type": "object",
+      "required": ["filesExamined", "leftOut", "notExamined"],
+      "properties": {
+        "filesExamined": { "type": "integer", "minimum": 0 },
+        "leftOut": {
+          "description": "Number of files and folders that were not examined, by reason.",
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "notExamined": {
+          "description": "What should have been examined but could not be.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "reason"],
+            "properties": { "path": { "type": "string" }, "reason": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "configuration": {
+      "description": "What .leaklens.yml changed about the result. Missing in reports of older versions.",
+      "type": "object",
+      "required": ["used", "inBaseline", "suppressed", "notices"],
+      "properties": {
+        "used": { "description": "Whether there was a configuration.", "type": "boolean" },
+        "inBaseline": { "description": "Number of old findings that are not in the list below.", "type": "integer", "minimum": 0 },
+        "suppressed": {
+          "description": "Findings that are not in the list below, because a reason was given.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "ruleId", "severity", "path", "line"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^LL-[0-9A-F]{12}$" },
+              "ruleId": { "type": "string" },
+              "severity": { "$ref": "#/$defs/severity" },
+              "path": { "type": "string" },
+              "line": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "notices": { "description": "For people, such as an expired suppression.", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "findings": {
+      "description": "Most severe first.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "ruleId", "ruleDescription", "type", "severity", "score", "confidence", "path", "line", "column", "preview", "credential", "risk", "advice"],
+        "properties": {
+          "id": {
+            "description": "Made from the rule, file, name and position, never from the credential.",
+            "type": "string",
+            "pattern": "^LL-[0-9A-F]{12}$"
+          },
+          "ruleId": { "type": "string" },
+          "ruleDescription": { "type": "string" },
+          "type": { "type": "string" },
+          "severity": { "description": "From the configuration if it sets one for the rule.", "$ref": "#/$defs/severity" },
+          "scoreSeverity": { "description": "The severity that belongs to the score.", "$ref": "#/$defs/severity" },
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "confidence": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "path": { "description": "Relative to the scanned folder, with / between folders.", "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "column": { "description": "Counted in UTF-16 units, from 1.", "type": "integer", "minimum": 1 },
+          "preview": { "description": "Only the public start of a known format, and dots.", "type": "string" },
+          "credential": {
+            "description": "Findings with the same number have the same credential. Only valid in this report.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "risk": {
+            "description": "The parts of the score.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "points", "maximum", "explanation"],
+              "properties": {
+                "name": { "type": "string" },
+                "points": { "type": "integer" },
+                "maximum": { "type": "integer" },
+                "explanation": { "type": "string" }
+              }
+            }
+          },
+          "advice": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "severity": { "enum": ["critical", "high", "medium", "low", "informational"] }
+  }
+}

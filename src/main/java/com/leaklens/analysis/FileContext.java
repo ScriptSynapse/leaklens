@@ -52,8 +52,9 @@ public enum FileContext {
         }
         return switch (file.extension()) {
             case "env" -> ENVIRONMENT;
-            case "properties", "yaml", "yml", "json", "xml", "config" -> CONFIGURATION;
-            case "txt" -> PLAIN_TEXT;
+            case "properties", "yaml", "yml", "json", "xml", "config", "ini", "cfg", "conf", "toml",
+                    "tfvars", "npmrc", "netrc", "pypirc", "pem", "key" -> CONFIGURATION;
+            case "txt", "md", "html" -> PLAIN_TEXT;
             default -> SOURCE_CODE;
         };
     }

@@ -20,6 +20,11 @@ public class SourceReader {
 
     /** @throws IOException if the file cannot be read or has grown past the size limit */
     public SourceText read(SourceFile file) throws IOException {
+        return decode(file, readBytes(file));
+    }
+
+    /** @throws IOException if the file cannot be read or has grown past the size limit */
+    public byte[] readBytes(SourceFile file) throws IOException {
         byte[] bytes;
         try (InputStream input = Files.newInputStream(file.path(), LinkOption.NOFOLLOW_LINKS)) {
             // One extra byte is enough to notice that the file grew after discovery.
@@ -28,7 +33,7 @@ public class SourceReader {
         if (bytes.length > maximumBytes) {
             throw new IOException("File is larger than the size limit");
         }
-        return decode(file, bytes);
+        return bytes;
     }
 
     /** Turns the contents of a file into text, wherever they were read from. */

@@ -2,6 +2,7 @@ package com.leaklens.analysis;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import com.leaklens.detection.Candidate;
 import com.leaklens.detection.CredentialMask;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingPlace;
 import com.leaklens.model.SourceFile;
 import com.leaklens.scanner.SourceText;
 
@@ -45,19 +47,29 @@ public class SourceAnalyzer {
         this.fingerprinter = fingerprinter;
     }
 
+    /** Identifies the rules of the project that are used. */
+    public String rules() {
+        return engine.identity();
+    }
+
     /** Can be called by several threads at once. */
     public Analysis analyze(SourceText source) {
         List<Exposure> exposures = new ArrayList<>();
         int ignored = 0;
+        Map<List<String>, Integer> alike = new HashMap<>();
         ConnectionWords connections = new ConnectionWords(source.content());
         for (Candidate candidate : engine.detect(source)) {
             Optional<ContextAssessment> context = contextAnalyzer.analyze(candidate, source,
                     connections);
             if (context.isPresent()) {
+                int number = alike.merge(List.of(candidate.ruleId(), candidate.place()), 1,
+                        Integer::sum);
                 exposures.add(new Exposure(candidate.type(), source.file().relativePath(),
                         source.lineNumberAt(candidate.start()), context.get(),
                         CredentialMask.preview(candidate),
-                        fingerprinter.fingerprint(candidate.value())));
+                        fingerprinter.fingerprint(candidate.value()),
+                        FindingPlace.of(candidate.ruleId(), source.file().relativePath(),
+                                candidate.place(), number, source.columnAt(candidate.start()))));
             } else {
                 ignored++;
             }
@@ -94,12 +106,19 @@ public class SourceAnalyzer {
     public String hideCredentials(String text) {
         SourceFile file = new SourceFile(Path.of("name.txt"), "name.txt", "txt", text.length());
         StringBuilder result = new StringBuilder(text);
-        // From the end to the start, so that earlier positions stay correct.
-        for (Candidate candidate : engine.detect(new SourceText(file, text)).reversed()) {
-            if (candidate.knownFormat()) {
-                result.replace(candidate.start(), candidate.end(), Finding.MASK);
+        List<int[]> ranges = new ArrayList<>();
+        for (Candidate candidate : engine.detect(new SourceText(file, text))) {
+            if (!candidate.knownFormat()) {
+                continue;
+            }
+            if (!ranges.isEmpty() && candidate.start() < ranges.getLast()[1]) {
+                ranges.getLast()[1] = Math.max(ranges.getLast()[1], candidate.end());
+            } else {
+                ranges.add(new int[] {candidate.start(), candidate.end()});
             }
         }
+        // From the end to the start, so that earlier positions stay correct.
+        ranges.reversed().forEach(range -> result.replace(range[0], range[1], Finding.MASK));
         return result.toString();
     }
 }

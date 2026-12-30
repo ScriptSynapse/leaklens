@@ -90,6 +90,80 @@ class DetectionEngineTest {
                 CredentialType.PASSWORD, SyntheticSecrets.PASSWORD);
     }
 
+    /** The file types that only a check for developers includes. PW stands for the password. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+        "main.go        | password := \"PW\"",
+        "main.go        | var adminPassword string = \"PW\"",
+        "main.go        | cfg := Config{Password: \"PW\"}",
+        "app.rb         | password = 'PW'",
+        "app.rb         | connect(password: 'PW')",
+        "app.php        | $password = 'PW';",
+        "app.php        | define('ADMIN_PASSWORD', 'PW');",
+        "app.php        | 'password' => 'PW',",
+        "App.cs         | private const string Password = \"PW\";",
+        "App.kt         | val password: String = \"PW\"",
+        "App.scala      | val password = \"PW\"",
+        "build.gradle   | password = 'PW'",
+        "App.swift      | let password: String = \"PW\"",
+        "main.rs        | let password = \"PW\";",
+        "main.rs        | const PASSWORD: &str = \"PW\";",
+        "main.rs        | static PASSWORD: &'static str = \"PW\";",
+        "main.c         | const char *password = \"PW\";",
+        "main.c         | char password[] = \"PW\";",
+        "main.h         | #define ADMIN_PASSWORD \"PW\"",
+        "App.tsx        | <Login password=\"PW\" />",
+        "run.sh         | PASSWORD=PW",
+        "run.sh         | export ADMIN_PASSWORD='PW'",
+        "run.sh         | PASSWORD=PW ./deploy",
+        "run.ps1        | $password = \"PW\"",
+        "run.bat        | set PASSWORD=PW",
+        "run.cmd        | set \"PASSWORD=PW\"",
+        "main.tf        | password = \"PW\"",
+        "a.tfvars       | admin_password = \"PW\"",
+        "a.toml         | password = \"PW\"",
+        "a.ini          | password = PW",
+        "a.cfg          | password: PW",
+        "a.conf         | password=PW",
+        "a.sql          | SET password = 'PW';",
+        "a.md           | Set `password = \"PW\"` first.",
+        "a.html         | <input type=\"password\" name=\"password\" value=\"PW\">",
+        "Dockerfile     | ENV ADMIN_PASSWORD=PW",
+        "Dockerfile     | ENV ADMIN_PASSWORD PW",
+        "Dockerfile     | ARG ADMIN_PASSWORD=PW",
+        ".netrc         | machine a.example login me password PW",
+        ".pypirc        | password = PW"
+    })
+    void recognisesPasswordsInMoreLanguages(String file, String line) {
+        String password = "Tr4velMug92";
+        assertDetects(file, line.replace("PW", password), CredentialType.PASSWORD, password);
+    }
+
+    @Test
+    void recognisesTheTokenOfAPackageRegistry() {
+        assertDetects(".npmrc", "//registry.example/:_authToken=" + SyntheticSecrets.RANDOM_TEXT,
+                CredentialType.AUTHENTICATION_TOKEN, SyntheticSecrets.RANDOM_TEXT);
+    }
+
+    /** Scripts read most passwords from somewhere else, which is what they should do. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', value = {
+        "run.sh     | PASSWORD=$1",
+        "run.sh     | password=$input",
+        "run.sh     | password=\"$input\"",
+        "run.sh     | password=\"$(cat file)\"",
+        "run.sh     | password=${input:-}",
+        "run.sh     | password=`cat file`",
+        "run.ps1    | $password = \"$secret\"",
+        "run.bat    | set PASSWORD=%1",
+        "Dockerfile | ENV PASSWORD=$PASSWORD",
+        "Dockerfile | ARG PASSWORD",
+        "app.php    | $password = \"$input\";"
+    })
+    void ignoresValuesThatScriptsReadFromElsewhere(String file, String line) {
+        assertNothing(file, line);
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "url=postgresql://app:PW@db.internal/shop",
@@ -204,6 +278,21 @@ class DetectionEngineTest {
         String content = repeated.repeat(1_000_000 / repeated.length());
 
         assertTimeoutPreemptively(Duration.ofSeconds(15), () -> detect("bad.config", content));
+    }
+
+    /** Each row is a file whose syntax has patterns of its own, and text that almost matches. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', ignoreLeadingAndTrailingWhitespace = false,
+            value = {
+        "a.go|a string ", "a.go|a ", "a.rs|a: &'a ", "a.c|a[0]", "a.c|#define a ", "a.c|# ",
+        "a.sh|export ", "a.sh|a=", "a.php|\"$a\"=", "Dockerfile|ENV ",
+        "Dockerfile|ENV a ", "a.bat|set ", "a.bat|@ ", ".npmrc|//", ".npmrc|//a:",
+        ".netrc|password ", ".netrc| ", "a.html|name=\"a\" "
+    })
+    void staysFastOnHostileInputInMoreLanguages(String file, String repeated) {
+        String content = repeated.repeat(1_000_000 / repeated.length());
+
+        assertTimeoutPreemptively(Duration.ofSeconds(15), () -> detect(file, content));
     }
 
     @Test

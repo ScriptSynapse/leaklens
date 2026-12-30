@@ -11,10 +11,6 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -78,7 +74,7 @@ class SecretCanaryTest {
         String everything = traces.toString();
         assertTrue(everything.contains("app.properties"), "the search itself works");
         for (String secret : CANARIES) {
-            for (String form : formsOf(secret)) {
+            for (String form : SyntheticSecrets.formsOf(secret)) {
                 assertFalse(everything.contains(form), "a credential left a trace");
             }
         }
@@ -175,20 +171,5 @@ class SecretCanaryTest {
             return new LinkedHashSet<>(files.filter(file ->
                     file.getFileName().toString().startsWith("leaklens")).toList());
         }
-    }
-
-    /** Also looks for forms from which the credential could be guessed or decoded. */
-    private static List<String> formsOf(String secret) throws Exception {
-        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        List<String> forms = new ArrayList<>(List.of(secret,
-                new String(secret.getBytes(StandardCharsets.UTF_16LE), StandardCharsets.ISO_8859_1),
-                Base64.getEncoder().withoutPadding().encodeToString(bytes),
-                HexFormat.of().formatHex(bytes),
-                new StringBuilder(secret).reverse().toString(),
-                secret.substring(secret.length() / 2)));
-        for (String algorithm : List.of("MD5", "SHA-1", "SHA-256", "SHA-512")) {
-            forms.add(HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(bytes)));
-        }
-        return forms;
     }
 }

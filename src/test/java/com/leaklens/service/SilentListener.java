@@ -1,7 +1,7 @@
 package com.leaklens.service;
 
 /** For tests that do not look at progress. */
-class SilentListener implements ScanListener {
+public class SilentListener implements ScanListener {
 
     @Override
     public void onDiscovery(int filesExamined) {

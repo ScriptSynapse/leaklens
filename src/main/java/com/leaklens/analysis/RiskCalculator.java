@@ -10,6 +10,9 @@ import com.leaklens.model.RiskFactor;
 /** Turns the evidence about a finding into an explained score from 0 to 100. */
 public class RiskCalculator {
 
+    /** Name of the factor that explains why something was reported. */
+    public static final String CONFIDENCE = "Detection confidence";
+
     private static final int MAXIMUM_CONFIDENCE = 25;
 
     private static final int MAXIMUM_EXPOSURE = 15;
@@ -36,7 +39,7 @@ public class RiskCalculator {
 
     private static RiskFactor confidence(ContextAssessment context) {
         int points = Math.round(context.confidence() * MAXIMUM_CONFIDENCE / 100f);
-        return new RiskFactor("Detection confidence", points, MAXIMUM_CONFIDENCE,
+        return new RiskFactor(CONFIDENCE, points, MAXIMUM_CONFIDENCE,
                 context.confidence() + "% confident: " + String.join("; ", context.reasons()));
     }
 

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Starts the LEAKLENS command line. Needs Java 21.
+script=$0
+while [ -h "$script" ]; do
+    target=$(readlink "$script")
+    case $target in
+        /*) script=$target ;;
+        *) script=$(dirname "$script")/$target ;;
+    esac
+done
+# In Git for Windows, only "pwd -W" gives a path that Java understands. Others do not know it.
+folder=$(cd "$(dirname "$script")" && { pwd -W 2>/dev/null || pwd -P; }) || exit 3
+if [ -n "$JAVA_HOME" ]; then
+    java=$JAVA_HOME/bin/java
+else
+    java=$(command -v java)
+fi
+if [ ! -x "$java" ]; then
+    echo "leaklens: Java was not found. Install Java 21, or set JAVA_HOME to its folder." >&2
+    exit 3
+fi
+# If Java itself crashed, its report could contain text from a scanned file.
+exec "$java" -XX:+SuppressFatalErrorMessage -cp "$folder/lib/*" com.leaklens.cli.LeakLensCli "$@"

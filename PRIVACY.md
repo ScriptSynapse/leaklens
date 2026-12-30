@@ -23,6 +23,7 @@ Everything is saved on your computer, for your Windows account:
 
 - Installed with the `.exe`: `%LOCALAPPDATA%\LEAKLENS`
 - Installed from the Microsoft Store: in the private folder that Windows creates for the app
+- The command line with `--incremental`: a file for each project in `%LOCALAPPDATA%\leaklens-cli`, with keyed hashes of files in which nothing was found. It contains no names and no findings
 - Reports: where you save them. They contain names and addresses of commit authors only if you select that
 
 The saved data is not encrypted. Anyone who can use your Windows account can read it.

@@ -11,6 +11,8 @@ interface Navigator {
 
     void openNewScan();
 
+    void openDeveloperMode();
+
     void openHistory();
 
     /** Compares a scan with the one before it. */

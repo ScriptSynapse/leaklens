@@ -24,6 +24,7 @@ public class Finding {
     private final String maskedPreview;
     private final RiskAssessment risk;
     private final String fingerprint;
+    private final FindingPlace place;
 
     private FindingStatus status = FindingStatus.OPEN;
     private String remediationNote = "";
@@ -34,6 +35,14 @@ public class Finding {
      */
     public Finding(CredentialType type, String relativePath, int lineNumber, int confidence,
             String maskedPreview, RiskAssessment risk, String fingerprint) {
+        this(type, relativePath, lineNumber, confidence, maskedPreview, risk, fingerprint,
+                FindingPlace.UNKNOWN);
+    }
+
+    /** Creates a finding of a scan that has just run, which knows its rule and exact place. */
+    public Finding(CredentialType type, String relativePath, int lineNumber, int confidence,
+            String maskedPreview, RiskAssessment risk, String fingerprint, FindingPlace place) {
+        this.place = Objects.requireNonNull(place, "place");
         this.type = Objects.requireNonNull(type, "type");
         this.relativePath = requireText(relativePath, "relativePath");
         this.risk = Objects.requireNonNull(risk, "risk");
@@ -90,6 +99,11 @@ public class Finding {
 
     public String getFingerprint() {
         return fingerprint;
+    }
+
+    /** The rule and exact place, which are not kept in the scan history. */
+    public FindingPlace getPlace() {
+        return place;
     }
 
     public FindingStatus getStatus() {

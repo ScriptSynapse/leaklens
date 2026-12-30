@@ -28,7 +28,9 @@ param(
     # Full path of makeappx.exe from the Windows SDK. Not needed if it is on PATH.
     [string] $MakeAppx = 'makeappx.exe',
     # Only prepares the folder target\msix\package, without packing it.
-    [switch] $LayoutOnly
+    [switch] $LayoutOnly,
+    # Also accepts a version that ends in -SNAPSHOT, to try the package. The Store must not get it.
+    [switch] $Development
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,7 +38,8 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     [xml] $pom = Get-Content pom.xml
     $version = $pom.project.version
-    if ($version -notmatch '^\d+\.\d+\.\d+$') {
+    $number = if ($Development) { $version -replace '-SNAPSHOT$', '' } else { $version }
+    if ($number -notmatch '^\d+\.\d+\.\d+$') {
         throw "The Store needs a version such as 2.1.1, but pom.xml says $version."
     }
     $program = 'target\image\LEAKLENS'
@@ -51,6 +54,8 @@ try {
     $package = 'target\msix\package'
     New-Item -ItemType Directory -Force "$package\Assets" | Out-Null
     Copy-Item "$program\*" $package -Recurse
+    # Windows supplies the short name "leaklens" itself, see the manifest.
+    Remove-Item "$package\cli\leaklens", "$package\cli\leaklens.cmd"
 
     & (Join-Path $env:JAVA_HOME 'bin\java.exe') packaging\IconMaker.java "$package\Assets"
     if ($LASTEXITCODE -ne 0) {
@@ -58,7 +63,7 @@ try {
     }
 
     # The Store reserves the fourth number for itself.
-    $values = @{ '@NAME@' = $Name; '@PUBLISHER@' = $Publisher; '@VERSION@' = "$version.0"
+    $values = @{ '@NAME@' = $Name; '@PUBLISHER@' = $Publisher; '@VERSION@' = "$number.0"
         '@PUBLISHER_DISPLAY_NAME@' = $PublisherDisplayName }
     $manifest = [IO.File]::ReadAllText((Resolve-Path packaging\msix\AppxManifest.xml))
     foreach ($key in $values.Keys) {
@@ -71,7 +76,7 @@ try {
         Write-Host "Package folder: $(Resolve-Path $package)"
         return
     }
-    $target = "target\msix\LEAKLENS-$version.msix"
+    $target = "target\msix\LEAKLENS-$number.msix"
     # makeappx also checks the manifest against the rules of Windows.
     & $MakeAppx pack /d $package /p $target /o /h SHA256
     if ($LASTEXITCODE -ne 0) {

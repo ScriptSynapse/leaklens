@@ -28,7 +28,6 @@ import com.leaklens.model.HistoryGap;
 import com.leaklens.model.Investigation;
 import com.leaklens.model.InvestigationScope;
 import com.leaklens.model.ScanResult;
-import com.leaklens.model.SkipReason;
 import com.leaklens.model.SourceFile;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.scanner.SourceReader;
@@ -76,8 +75,7 @@ public class HistoryInvestigator {
             List<ExposureTimeline> timelines = new TimelineBuilder(history, versions,
                     analyzer::hideCredentials).build(current);
             int unread = unreadable[0] + (int) scan.discovery().skipped().stream()
-                    .filter(skipped -> skipped.reason() == SkipReason.TOO_LARGE
-                            || skipped.reason() == SkipReason.UNREADABLE).count();
+                    .filter(skipped -> skipped.reason().leavesGap()).count();
             if (unread > 0) {
                 gaps.put(HistoryGap.CURRENT_FILE_NOT_READ, unread);
             }

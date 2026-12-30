@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox minHeight="-Infinity">
+        <Label text="Developer Mode" styleClass="screen-title"/>
+        <Label text="Checks a project like the command line, with its .leaklens.yml and baseline. Nothing is saved in the scan history." styleClass="muted" wrapText="true"/>
+    </VBox>
+    <VBox styleClass="panel" minHeight="-Infinity">
+        <HBox spacing="8">
+            <TextField fx:id="folderField" promptText="Top folder of a project" accessibleText="Project folder" onAction="#check" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="browseButton" text="Browse..." onAction="#chooseFolder" minWidth="-Infinity"/>
+            <Button fx:id="checkButton" text="Check" onAction="#check" styleClass="primary" minWidth="-Infinity"/>
+        </HBox>
+        <HBox fx:id="progressPanel" visible="false" spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="progressLabel" minWidth="260"/>
+            <ProgressBar fx:id="progressBar" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="cancelButton" text="Cancel" onAction="#cancel" minWidth="-Infinity"/>
+        </HBox>
+        <Label fx:id="message" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    </VBox>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="emptyPanel" styleClass="centre-panel">
+            <Label text="No project was checked yet" styleClass="section-title"/>
+            <Label text="Choose the folder of a project. Findings count as existing if they are in its baseline, and as new if they are not." styleClass="muted" wrapText="true" textAlignment="CENTER"/>
+        </VBox>
+        <VBox fx:id="contentPanel" visible="false" spacing="10">
+            <HBox styleClass="panel, stat-strip, dense" minHeight="-Infinity">
+                <VBox styleClass="stat, stat-first" HBox.hgrow="ALWAYS">
+                    <Label fx:id="newCount" text="0" styleClass="stat-value"/>
+                    <Label text="New" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="existingCount" text="0" styleClass="stat-value"/>
+                    <Label text="Existing" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="resolvedCount" text="0" styleClass="stat-value"/>
+                    <Label text="Resolved" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="suppressedCount" text="0" styleClass="stat-value"/>
+                    <Label text="Suppressed" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="historyCount" text="-" styleClass="stat-value"/>
+                    <Label text="In Git history" styleClass="muted"/>
+                </VBox>
+            </HBox>
+            <Label fx:id="coverageLabel" wrapText="true" minHeight="-Infinity"/>
+            <Label fx:id="noticeLabel" wrapText="true" minHeight="-Infinity"/>
+            <Label fx:id="historyLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+            <HBox spacing="8" alignment="CENTER_LEFT" minHeight="-Infinity">
+                <ComboBox fx:id="stateChoice" accessibleText="State" minWidth="150"/>
+                <TextField fx:id="searchField" promptText="Search" accessibleText="Search file, rule or ID" minWidth="80" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="investigateButton" text="Investigate Git history" onAction="#investigate" minWidth="-Infinity"/>
+                <Button fx:id="baselineButton" text="Update baseline..." onAction="#updateBaseline" minWidth="-Infinity"/>
+            </HBox>
+            <SplitPane fx:id="splitPane" dividerPositions="0.6" minHeight="120" VBox.vgrow="ALWAYS">
+                <TableView fx:id="table" accessibleText="Findings of this project" minWidth="430"/>
+                <StackPane minWidth="280" prefWidth="360" styleClass="details" SplitPane.resizableWithParent="false">
+                    <VBox fx:id="nothingSelected" styleClass="centre-panel">
+                        <Label text="Select a finding to see why it was reported and what to do about it." styleClass="muted" wrapText="true" textAlignment="CENTER"/>
+                    </VBox>
+                    <ScrollPane fx:id="detailsPanel" fitToWidth="true" hbarPolicy="NEVER">
+                        <VBox styleClass="details-content">
+                            <Label fx:id="titleLabel" styleClass="section-title" wrapText="true"/>
+                            <Label fx:id="locationLabel" wrapText="true"/>
+                            <FlowPane hgap="8" vgap="8">
+                                <Button fx:id="openButton" text="Open file" onAction="#openFile"/>
+                                <Button fx:id="folderButton" text="Show folder" onAction="#showFolder"/>
+                                <Button fx:id="forensicsButton" text="Replay history" onAction="#openForensics"/>
+                            </FlowPane>
+                            <GridPane fx:id="facts" hgap="14" vgap="6">
+                                <columnConstraints>
+                                    <ColumnConstraints minWidth="-Infinity"/>
+                                    <ColumnConstraints hgrow="ALWAYS" minWidth="0"/>
+                                </columnConstraints>
+                            </GridPane>
+                            <VBox fx:id="stepsPanel" styleClass="details-section">
+                                <Label text="Recommended steps" styleClass="details-heading"/>
+                                <VBox fx:id="stepList" spacing="8"/>
+                            </VBox>
+                            <VBox fx:id="suppressPanel" styleClass="details-section">
+                                <Label text="Suppress a false alarm" styleClass="details-heading"/>
+                                <TextField fx:id="reasonField" promptText="Reason, without any credential" accessibleText="Reason for the suppression"/>
+                                <DatePicker fx:id="expiryPicker" promptText="Last day (optional)" accessibleText="Last day of the suppression" editable="false" maxWidth="Infinity"/>
+                                <Button fx:id="suppressButton" text="Copy suppression" onAction="#copySuppression"/>
+                            </VBox>
+                            <VBox fx:id="suppressedPanel" styleClass="details-section">
+                                <Label text="Suppression" styleClass="details-heading"/>
+                                <Label fx:id="suppressionLabel" wrapText="true"/>
+                            </VBox>
+                            <Button fx:id="configButton" text="Open .leaklens.yml" onAction="#openConfig"/>
+                            <Label fx:id="actionMessage" wrapText="true"/>
+                        </VBox>
+                    </ScrollPane>
+                </StackPane>
+            </SplitPane>
+        </VBox>
+    </StackPane>
+</VBox>

@@ -29,6 +29,11 @@ public class PrivateKeyRule extends DetectionRule {
     }
 
     @Override
+    public String description() {
+        return "Private key in PEM format";
+    }
+
+    @Override
     public List<Candidate> detect(SourceText source) {
         List<Candidate> candidates = new ArrayList<>();
         String content = source.content();
@@ -42,8 +47,8 @@ public class PrivateKeyRule extends DetectionRule {
             }
             String material = extractKeyMaterial(content.substring(header.end(), end));
             if (material.length() >= MINIMUM_KEY_MATERIAL) {
-                candidates.add(new Candidate(CredentialType.PRIVATE_KEY, "", material,
-                        header.start(), end, baseConfidence(), true));
+                candidates.add(new Candidate(id(), CredentialType.PRIVATE_KEY, "",
+                        material, header.start(), end, baseConfidence(), true));
             }
         }
         return candidates;

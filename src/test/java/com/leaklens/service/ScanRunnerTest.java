@@ -110,6 +110,11 @@ class ScanRunnerTest {
     void recordsAFailedScan() throws Exception {
         DetectionEngine broken = new DetectionEngine(List.of(new DetectionRule("broken", 50) {
             @Override
+            public String description() {
+                return "Always fails";
+            }
+
+            @Override
             public List<Candidate> detect(SourceText source) {
                 throw new IllegalStateException("a defect in a rule");
             }

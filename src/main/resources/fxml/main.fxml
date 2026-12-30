@@ -56,6 +56,9 @@
                         <ToggleButton fx:id="settingsButton" text="Settings" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
                             <graphic><SVGPath styleClass="nav-icon" content="M1 3h8V1.5h2V3h4v2h-4v1.5H9V5H1z M1 11h3V9.5h2V11h9v2H6v1.5H4V13H1z"/></graphic>
                         </ToggleButton>
+                        <ToggleButton fx:id="developerButton" text="Developer Mode" toggleGroup="$screens" styleClass="nav-button" maxWidth="Infinity">
+                            <graphic><SVGPath styleClass="nav-icon" content="M5.6 3.4L7 4.8L3.8 8L7 11.2L5.6 12.6L1 8z M10.4 3.4L9 4.8L12.2 8L9 11.2L10.4 12.6L15 8z"/></graphic>
+                        </ToggleButton>
                     </VBox>
                         <VBox fx:id="forensicsSection" disable="true" styleClass="navigation-section">
                             <ToggleButton fx:id="forensicsToggle" text="LEAKLENS FORENSICS" selected="true" accessibleText="Show or hide LEAKLENS FORENSICS" styleClass="nav-heading" maxWidth="Infinity">

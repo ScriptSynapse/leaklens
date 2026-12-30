@@ -106,7 +106,8 @@ class PdfReportWriter implements ReportWriter {
     private static void writeFindings(PdfCanvas canvas, ReportData report) throws IOException {
         canvas.heading("Findings");
         if (report.findings().isEmpty()) {
-            canvas.text("This scan found no potential credentials.", 0);
+            // Why something was skipped is not saved, so the sentence only covers the rest.
+            canvas.text("No potential credentials were found in the files that were scanned.", 0);
         }
         for (Finding finding : report.findings()) {
             canvas.gap(6);

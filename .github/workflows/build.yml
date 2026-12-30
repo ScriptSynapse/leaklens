@@ -34,12 +34,88 @@ jobs:
       - name: Run all tests and build the .jar
         run: mvn --batch-mode --no-transfer-progress package
 
+      - name: Try the packed command line
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item target/leaklens-*-cli.zip) target/try
+          $leaklens = Resolve-Path target/try/leaklens-cli/leaklens.cmd
+          $folder = New-Item -ItemType Directory 'target/try/my project'
+          Set-Location $folder
+          function Expect([int] $Code, [string[]] $Arguments) {
+              & $leaklens @Arguments
+              if ($LASTEXITCODE -ne $Code) { throw "Expected $Code, but got ${LASTEXITCODE}: $Arguments" }
+          }
+          Expect 0 @('version')
+          Expect 4 @('scan') # An empty folder.
+          Set-Content a.yml 'a: b'
+          Expect 0 @('scan')
+          New-Item -ItemType Directory docs | Out-Null
+          Set-Content docs/b.yml 'password: sunflower'
+          Expect 1 @('scan', '.')
+          Expect 1 @('scan', '--format', 'json', '--output', 'report.json')
+          if ((Get-Content report.json -Raw | ConvertFrom-Json).findings[0].path -ne 'docs/b.yml') { throw 'Wrong path' }
+          Expect 0 @('scan', '--exclude', 'docs\*.yml')
+          Expect 2 @('scan', '--unknown')
+          Expect 0 @('scan', '--incremental', '--exclude', 'docs')
+          $again = (& $leaklens scan --incremental --exclude docs 2>&1) -join ' '
+          if ($LASTEXITCODE -ne 0 -or $again -notmatch '[1-9][0-9]* files? did not have to be searched again') { throw "Nothing was remembered: $again" }
+          # A baseline and a configuration, written as Windows PowerShell does it.
+          Expect 0 @('baseline')
+          powershell -NoProfile -Command "'version: 1', 'baseline: .leaklens-baseline.json' > .leaklens.yml"
+          Expect 0 @('config', 'validate')
+          Expect 0 @('scan')
+          Expect 1 @('scan', '--no-config')
+          Set-Content .leaklens.yml 'version: 2'
+          Expect 2 @('scan')
+          Remove-Item .leaklens.yml
+          # The hook, as the guide describes it.
+          $env:PATH = "$(Split-Path $leaklens);$env:PATH"
+          git init -q -b main ../repository
+          Set-Location ../repository
+          git config user.name T
+          git config user.email t@example.invalid
+          Copy-Item "$(Split-Path $leaklens)\pre-commit" .git\hooks\pre-commit
+          Set-Content a.yml 'password: sunflower'
+          git add a.yml
+          $text = git commit -m x 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $text -notmatch '1 new potential credential found') { throw "Wrong result: $text" }
+          Set-Content a.yml 'a: b'
+          Expect 1 @('scan', '--staged')
+          git add a.yml
+          git commit -m x
+          if ($LASTEXITCODE -ne 0) { throw "The commit was stopped: $LASTEXITCODE" }
+          Expect 0 @('scan', '--staged')
+          # The other start script, which Git Bash uses. Java must not replace the star.
+          Set-Location $folder
+          Set-Content docs/c.yml 'password: sunflower'
+          $bash = "$env:ProgramFiles\Git\bin\bash.exe"
+          & $bash -c 'leaklens scan'
+          if ($LASTEXITCODE -ne 1) { throw "Git Bash: $LASTEXITCODE" }
+          & $bash -c 'leaklens scan --exclude="docs/*.yml"'
+          if ($LASTEXITCODE -ne 0) { throw "Git Bash with a pattern: $LASTEXITCODE" }
+          # A project must not be able to supply the Java program.
+          Copy-Item "$env:SystemRoot/System32/whoami.exe" java.exe
+          $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+          $env:JAVA_HOME = ''
+          Expect 0 @('version')
+          $env:PATH = "$env:SystemRoot\System32"
+          Expect 3 @('version')
+          exit 0 # Otherwise the last expected code would fail this step.
+
       - name: Keep the test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
           path: target/surefire-reports/
+          retention-days: 14
+
+      - name: Keep the command line
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leaklens-cli
+          path: target/leaklens-*-cli.zip
+          if-no-files-found: error
           retention-days: 14
 
       - name: Keep the .jar
@@ -49,3 +125,89 @@ jobs:
           path: target/leaklens-*.jar
           if-no-files-found: error
           retention-days: 14
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # This downloads VS Code and starts it with the extension and the packed command line.
+      - name: Test the VS Code extension
+        shell: pwsh
+        working-directory: vscode
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:LEAKLENS_CLI = Resolve-Path ../target/try/leaklens-cli
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run test:vscode
+          npm run package
+
+      - name: Keep the VS Code extension
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leaklens-vscode
+          path: vscode/leaklens-vscode.vsix
+          if-no-files-found: error
+          retention-days: 14
+
+  # Builds the installer and the Store package, and uses both on this computer. They have the
+  # number of a version in development, so they are not kept.
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./packaging/build-installer.ps1 -Development -SkipTests -Maven mvn.cmd -WixFolder "$env:WIX\bin"
+
+      - name: Install, use and remove it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Get-Item target/installer/LEAKLENS-*.exe).FullName
+          $done = Start-Process $installer '/quiet', '/norestart' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "The installer failed: $($done.ExitCode)" }
+          $installed = "$env:LOCALAPPDATA\Programs\LEAKLENS"
+          Get-ChildItem $installed, $installed\cli | Out-Host
+          $links = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", ([Environment]::GetFolderPath('Desktop')) -Recurse -Filter *.lnk | Where-Object Name -Like '*leaklens*')
+          if ($links.Count -ne 2) { throw "Expected two shortcuts: $($links.FullName)" }
+          # The program has to bring its own Java.
+          $env:JAVA_HOME = ''
+          $env:PATH = "$installed\cli;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
+          ./packaging/try-command.ps1 -Command "$installed\cli\leaklens.cmd" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
+          # Windows Installer knows the product by the identifier that stays the same in all versions.
+          Add-Type -Namespace Windows -Name Installer -MemberDefinition '[DllImport("msi.dll", CharSet = CharSet.Unicode)] public static extern int MsiEnumRelatedProducts(string upgradeCode, int reserved, int index, System.Text.StringBuilder product);'
+          $product = [Text.StringBuilder]::new(39)
+          if ([Windows.Installer]::MsiEnumRelatedProducts('{7B0E0C0A-5F0B-4D43-9A55-3C6F2F1B8E21}', 0, 0, $product) -ne 0) { throw 'The installed product was not found.' }
+          $done = Start-Process msiexec.exe '/x', $product.ToString(), '/quiet', '/norestart' -Wait -PassThru
+          if ($done.ExitCode -ne 0 -or (Test-Path $installed)) { throw "Not removed: $($done.ExitCode)" }
+
+      - name: Pack, install and use the Store package
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          ./packaging/build-msix.ps1 -Development -Name Test.LEAKLENS -Publisher 'CN=Test' -PublisherDisplayName Test -MakeAppx $makeappx.FullName
+          # The package is not signed, so its folder is registered instead, as developers do it.
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key AllowDevelopmentWithoutDevLicense 1 -Type DWord
+          powershell -NoProfile -Command "Add-AppxPackage -Register target\msix\package\AppxManifest.xml -ErrorAction Stop"
+          if ($LASTEXITCODE -ne 0) { throw 'The package could not be registered.' }
+          $env:JAVA_HOME = ''
+          $env:PATH = "$env:LOCALAPPDATA\Microsoft\WindowsApps;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
+          ./packaging/try-command.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\leaklens.exe" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
+          & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-AppxPackage Test.LEAKLENS | Remove-AppxPackage"
+          if ($LASTEXITCODE -ne 0 -or (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\leaklens.exe")) { throw 'The package was not removed.' }

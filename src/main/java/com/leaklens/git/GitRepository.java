@@ -32,11 +32,14 @@ import com.leaklens.model.GitRefKind;
  * @param refs       every branch, tag and other name. Tags may still point to a tag object
  * @param headBranch the branch that is checked out, or empty
  * @param shallow    commits whose parents were left out when the repository was downloaded
+ * @param usesSha256 whether hashes have 64 characters instead of 40, which Git has to be told
  */
 public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
-        Set<String> shallow) {
+        Set<String> shallow, boolean usesSha256) {
 
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{40}|[0-9a-f]{64}");
+    private static final Pattern SHA256_SETTING = Pattern.compile(
+            "(?i)\\s*objectformat\\s*=\\s*\"?sha256\"?\\s*");
     private static final String SYMBOLIC = "ref: ";
     private static final String REFS = "refs/";
 
@@ -74,26 +77,17 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
                         "This is a linked worktree or submodule. Choose the main folder of the "
                                 + "repository instead.");
             }
-            requireNoLinks(git, project);
-            Path objects = git.resolve("objects");
-            if (!Files.isDirectory(objects) || !Files.isRegularFile(git.resolve("HEAD"))) {
-                throw damaged(null);
-            }
-            requireOwnObjects(objects);
-            if (Files.exists(git.resolve("reftable"))) {
-                throw new GitHistoryException("This repository stores its branches in the newer "
-                        + "\"reftable\" format, which LEAKLENS cannot read.",
-                        "Use a copy of the repository in the usual format.");
-            }
-            return read(git, objects);
+            return open(git, git);
         } catch (IOException e) {
             throw damaged(e);
         }
     }
 
-    /** Whether hashes have 64 characters instead of 40, which Git has to be told. */
-    boolean usesSha256() {
-        return refs.stream().anyMatch(ref -> ref.commit().length() == 64);
+    /** Returns the commit that is checked out, or empty if the branch has no commit yet. */
+    String headCommit() {
+        return refs.stream().filter(ref -> ref.kind() == GitRefKind.DETACHED_HEAD
+                || ref.kind() == GitRefKind.BRANCH && ref.name().equals(headBranch))
+                .map(GitRef::commit).findFirst().orElse("");
     }
 
     static GitHistoryException damaged(Throwable cause) {
@@ -105,7 +99,29 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
         return HASH.matcher(text).matches();
     }
 
-    private static GitRepository read(Path git, Path objects)
+    /**
+     * Opens the Git folder of a repository, wherever its files are.
+     *
+     * @param own    folder with what only belongs to these files, such as HEAD
+     * @param common folder with the commits and branches, which is often the same
+     */
+    static GitRepository open(Path own, Path common)
+            throws IOException, GitHistoryException, ScanCancelledException {
+        requireNoLinks(common, common.getParent());
+        Path objects = common.resolve("objects");
+        if (!Files.isDirectory(objects) || !Files.isRegularFile(own.resolve("HEAD"))) {
+            throw damaged(null);
+        }
+        requireOwnObjects(objects);
+        if (Files.exists(common.resolve("reftable"))) {
+            throw new GitHistoryException("This repository stores its branches in the newer "
+                    + "\"reftable\" format, which LEAKLENS cannot read.",
+                    "Use a copy of the repository in the usual format.");
+        }
+        return read(own, common, objects);
+    }
+
+    private static GitRepository read(Path own, Path git, Path objects)
             throws IOException, GitHistoryException {
         // Sorted, so the same repository is always described in the same order.
         TreeMap<String, String> found = new TreeMap<>();
@@ -115,7 +131,7 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
         List<GitRef> refs = new ArrayList<>();
         found.forEach((name, hash) -> refs.add(toRef(name, hash)));
 
-        String head = readSmall(git.resolve("HEAD"));
+        String head = readSmall(own.resolve("HEAD"));
         String branch = "";
         if (head.startsWith(SYMBOLIC)) {
             branch = shorten(head.substring(SYMBOLIC.length()).strip(), "refs/heads/");
@@ -127,7 +143,15 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
         if (refs.stream().map(ref -> ref.commit().length()).distinct().count() > 1) {
             throw damaged(null);
         }
-        return new GitRepository(objects, refs, branch, readShallow(git.resolve("shallow")));
+        return new GitRepository(objects, refs, branch, readShallow(git.resolve("shallow")),
+                refs.isEmpty() ? hasSha256Setting(git.resolve("config"))
+                        : refs.getFirst().commit().length() == 64);
+    }
+
+    /** Without any commit, only this one setting shows which kind of hash is used. */
+    private static boolean hasSha256Setting(Path config) throws IOException {
+        return Files.isRegularFile(config) && readList(config).stream()
+                .anyMatch(line -> SHA256_SETTING.matcher(line).matches());
     }
 
     private static void readPackedRefs(Path file, TreeMap<String, String> found)
@@ -223,12 +247,12 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
     /** Refuses links, because Git would follow them out of the selected folder. */
     private static void requireNoLinks(Path git, Path project)
             throws IOException, GitHistoryException, ScanCancelledException {
-        LinkFinder finder = new LinkFinder();
+        LinkFinder finder = new LinkFinder(git.resolve("hooks"));
         Files.walkFileTree(git, finder);
         if (finder.cancelled) {
             throw new ScanCancelledException();
         }
-        if (finder.found || !git.toRealPath().equals(project.resolve(".git"))) {
+        if (finder.found || !git.toRealPath().equals(project.resolve(git.getFileName()))) {
             throw new GitHistoryException("The Git folder contains links to other places.",
                     "Links are not followed. Make a full clone of the repository and choose that.");
         }
@@ -240,20 +264,27 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
 
     private static final class LinkFinder extends SimpleFileVisitor<Path> {
 
+        /** Often a link to scripts in the project. LEAKLENS never uses it. */
+        private final Path hooks;
         private int entries;
         private boolean found;
         private boolean cancelled;
 
+        private LinkFinder(Path hooks) {
+            this.hooks = hooks;
+        }
+
         @Override
         public FileVisitResult preVisitDirectory(Path folder, BasicFileAttributes attributes)
                 throws IOException {
-            return check(isLink(folder, attributes));
+            return folder.equals(hooks) ? FileVisitResult.SKIP_SUBTREE
+                    : check(isLink(folder, attributes));
         }
 
         @Override
         public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
                 throws IOException {
-            return check(isLink(file, attributes));
+            return check(!file.equals(hooks) && isLink(file, attributes));
         }
 
         /**
@@ -275,11 +306,11 @@ public record GitRepository(Path objects, List<GitRef> refs, String headBranch,
         }
     }
 
-    private static String readSmall(Path file) throws IOException {
+    static String readSmall(Path file) throws IOException {
         return read(file, MAXIMUM_REF_BYTES).strip();
     }
 
-    private static List<String> readList(Path file) throws IOException {
+    static List<String> readList(Path file) throws IOException {
         return read(file, MAXIMUM_LIST_BYTES).lines().toList();
     }
 

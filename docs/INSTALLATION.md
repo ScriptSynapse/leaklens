@@ -28,12 +28,23 @@ The first start creates an empty scan history. If you used version 1, LEAKLENS c
 | What | Where |
 |---|---|
 | Program | `%LOCALAPPDATA%\Programs\LEAKLENS` |
+| Command line | `%LOCALAPPDATA%\Programs\LEAKLENS\cli` |
 | Scan history, settings and key | `%LOCALAPPDATA%\LEAKLENS` |
 | Shortcuts | Desktop, and the folder **LEAKLENS** in the Start menu |
 
 Paste a path into the address bar of File Explorer to open it. LEAKLENS is installed only for your Windows account.
 
 To back up your history, close LEAKLENS and copy the folder `%LOCALAPPDATA%\LEAKLENS`. Always keep the database and `fingerprint.key` together.
+
+## Use the command line
+
+From version 2.2.0, the installer also brings the [command line](COMMAND_LINE.md). It is not in `PATH` yet, because the installer does not change your settings:
+
+1. Search for **environment variables** in the Start menu and open **Edit environment variables for your account**.
+2. Select **Path**, then **Edit**, then **New**, and enter `%LOCALAPPDATA%\Programs\LEAKLENS\cli`.
+3. Open a new terminal and run `leaklens version`.
+
+After uninstalling, remove the entry again. The edition from the Microsoft Store needs none of this: Windows makes `leaklens` available itself.
 
 ## Update
 
@@ -72,6 +83,7 @@ The script runs all tests, then builds the installer and its SHA-256 file in `ta
 | `-WixFolder` | The folder that contains `candle.exe` and `light.exe` |
 | `-Maven` | The full path of `mvn.cmd`, if Maven is not on `PATH` |
 | `-SkipTests` | Builds without running the tests |
+| `-Development` | Also accepts a version that ends in `-SNAPSHOT`. Only for a test computer, because it replaces an installed release |
 
 For a new version, change `<version>` in `pom.xml` first. It must be three numbers, such as `2.1.1`.
 

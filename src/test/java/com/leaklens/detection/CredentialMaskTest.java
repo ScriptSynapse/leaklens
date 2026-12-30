@@ -36,6 +36,6 @@ class CredentialMaskTest {
 
     private static String preview(CredentialType type, String value, boolean knownFormat) {
         return CredentialMask.preview(
-                new Candidate(type, "name", value, 0, value.length(), 80, knownFormat));
+                new Candidate("test", type, "name", value, 0, value.length(), 80, knownFormat));
     }
 }

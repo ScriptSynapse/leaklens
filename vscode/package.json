@@ -1,0 +1,74 @@
+{
+  "name": "leaklens",
+  "displayName": "LEAKLENS",
+  "description": "Shows exposed credentials that the LEAKLENS command line finds. Scans stay on this computer.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "ScriptSynapse",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ScriptSynapse/leaklens.git",
+    "directory": "vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "A project can bring its own .leaklens.yml, which decides what is left out."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "LEAKLENS reads files on this computer."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "leaklens.scan",
+        "title": "Scan Workspace",
+        "category": "LEAKLENS"
+      },
+      {
+        "command": "leaklens.scanStaged",
+        "title": "Scan Staged Changes",
+        "category": "LEAKLENS"
+      }
+    ],
+    "configuration": {
+      "title": "LEAKLENS",
+      "properties": {
+        "leaklens.folder": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Full path of the folder `leaklens-cli`, or of the folder in which LEAKLENS is installed. If it is empty, LEAKLENS is looked for in `PATH`. A project cannot change this setting."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test \"out/test/unit/*.test.js\"",
+    "test:vscode": "npm run compile && node out/test/vscode/run.js",
+    "package": "npm run compile && node -e \"fs.copyFileSync('../LICENSE', 'LICENSE')\" && vsce package --no-dependencies --out leaklens-vscode.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "3.0.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
+  }
+}
