@@ -15,6 +15,10 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,6 +96,28 @@ class DatabaseTest {
         Files.writeString(folder.resolve("data"), "a file where the folder should be");
 
         assertThrows(DatabaseException.class, () -> Database.open(file));
+    }
+
+    /** A second copy of LEAKLENS may be saving. The first one waits instead of failing. */
+    @Test
+    void waitsWhileAnotherProgramIsWriting() throws Exception {
+        Database database = Database.open(file);
+        try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + file);
+             Statement statement = other.createStatement()) {
+            statement.execute("BEGIN IMMEDIATE");
+            CompletableFuture<Void> save = CompletableFuture.runAsync(() -> {
+                try {
+                    addProject(database, "shop");
+                } catch (DatabaseException e) {
+                    throw new CompletionException(e);
+                }
+            });
+            assertThrows(TimeoutException.class, () -> save.get(300, TimeUnit.MILLISECONDS));
+
+            statement.execute("COMMIT");
+
+            save.get(10, TimeUnit.SECONDS);
+        }
     }
 
     @Test

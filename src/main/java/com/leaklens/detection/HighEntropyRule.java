@@ -11,22 +11,20 @@ import com.leaklens.model.CredentialType;
 import com.leaklens.scanner.SourceText;
 
 /** Recognises random-looking values that no other rule can identify. */
-public class HighEntropyRule extends DetectionRule {
+public class HighEntropyRule extends AssignmentRule {
 
     private static final Pattern QUOTED_TOKEN =
             Pattern.compile("[\"'`]([A-Za-z0-9+/_=-]{20,200}+)[\"'`]");
-
-    private final AssignmentParser parser = new AssignmentParser();
 
     public HighEntropyRule() {
         super("high-entropy", 30);
     }
 
     @Override
-    public List<Candidate> detect(SourceText source) {
+    protected List<Candidate> examine(SourceText source, List<Assignment> assignments) {
         List<Candidate> candidates = new ArrayList<>();
         Set<Integer> examined = new HashSet<>();
-        for (Assignment assignment : parser.parse(source)) {
+        for (Assignment assignment : assignments) {
             examined.add(assignment.start());
             addIfRandom(candidates, assignment);
         }

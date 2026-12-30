@@ -1,0 +1,7 @@
+database:
+  username: service
+  password: ${DB_PASSWORD}
+jwt:
+  secret: "{{ vault.jwt_secret }}"
+password:
+  minimum-length: 12

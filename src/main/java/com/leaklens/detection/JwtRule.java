@@ -2,6 +2,7 @@ package com.leaklens.detection;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import com.leaklens.model.CredentialType;
@@ -13,7 +14,7 @@ public class JwtRule extends PatternRule {
             + "eyJ[A-Za-z0-9_-]{5,2000}+[.]eyJ[A-Za-z0-9_-]{2,8000}+[.][A-Za-z0-9_-]{10,1000}+)");
 
     public JwtRule() {
-        super("jwt", CredentialType.JWT, 90, THREE_PARTS);
+        super("jwt", CredentialType.JWT, 90, THREE_PARTS, List.of("eyJ"));
     }
 
     @Override

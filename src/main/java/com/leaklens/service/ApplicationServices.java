@@ -23,9 +23,9 @@ public final class ApplicationServices {
     private ApplicationServices(Path dataFolder, Database database, byte[] key) {
         this.dataFolder = dataFolder;
         this.settings = new SettingsStore(dataFolder.resolve("settings.properties"));
-        this.history = new HistoryService(database);
-        this.reports = new ReportService(history);
         this.fingerprinter = new Fingerprinter(key);
+        this.history = new HistoryService(database, new NoteGuard(detectionEngine, fingerprinter));
+        this.reports = new ReportService(history);
     }
 
     /** The folder that holds the database, the fingerprint key and the settings. */

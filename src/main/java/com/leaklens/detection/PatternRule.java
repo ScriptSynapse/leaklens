@@ -15,19 +15,31 @@ public class PatternRule extends DetectionRule {
 
     private final CredentialType type;
     private final Pattern pattern;
+    private final List<String> requiredTexts;
 
-    /** @param pattern expression with a group named "secret" around the credential */
-    public PatternRule(String id, CredentialType type, int baseConfidence, Pattern pattern) {
+    /**
+     * @param pattern       expression with a group named "secret" around the credential
+     * @param requiredTexts every match contains at least one of these, for example "AKIA". An
+     *                      empty list means that there is no such text
+     */
+    public PatternRule(String id, CredentialType type, int baseConfidence, Pattern pattern,
+            List<String> requiredTexts) {
         super(id, baseConfidence);
         if (!pattern.namedGroups().containsKey(SECRET_GROUP)) {
             throw new IllegalArgumentException("Pattern needs a group named \"secret\": " + id);
         }
         this.type = type;
         this.pattern = pattern;
+        this.requiredTexts = List.copyOf(requiredTexts);
     }
 
     @Override
     public List<Candidate> detect(SourceText source) {
+        // Looking for plain text is much faster than a regular expression, and most files do not
+        // contain the required text at all.
+        if (!requiredTexts.isEmpty() && requiredTexts.stream().noneMatch(source.content()::contains)) {
+            return List.of();
+        }
         List<Candidate> candidates = new ArrayList<>();
         Matcher matcher = pattern.matcher(source.content());
         while (matcher.find()) {

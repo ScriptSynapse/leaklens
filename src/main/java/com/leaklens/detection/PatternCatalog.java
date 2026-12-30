@@ -7,6 +7,7 @@ import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +57,8 @@ public class PatternCatalog {
                 rules.add(new PatternRule(prefix.substring(FORMAT.length()),
                         CredentialType.valueOf(required(key)),
                         Integer.parseInt(required(prefix + ".confidence")),
-                        Pattern.compile(required(prefix + ".pattern"))));
+                        Pattern.compile(required(prefix + ".pattern")),
+                        readList(prefix + ".contains")));
             }
         }
         return rules;
@@ -70,6 +72,13 @@ public class PatternCatalog {
             }
         }
         return new SensitiveNames(patterns, Pattern.compile(required(NAME + EXCLUDE)));
+    }
+
+    private List<String> readList(String key) {
+        return Arrays.stream(properties.getProperty(key, "").split(","))
+                .map(String::strip)
+                .filter(text -> !text.isEmpty())
+                .toList();
     }
 
     private String required(String key) {

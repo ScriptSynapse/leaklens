@@ -10,9 +10,14 @@ import com.leaklens.scanner.SourceText;
 public class DetectionEngine {
 
     private final List<DetectionRule> rules;
+    /** Kept apart from the others, so that each file is parsed once for all of them. */
+    private final List<AssignmentRule> assignmentRules;
+    private final AssignmentParser parser = new AssignmentParser();
 
     public DetectionEngine(List<DetectionRule> rules) {
-        this.rules = List.copyOf(rules);
+        this.rules = rules.stream().filter(rule -> !(rule instanceof AssignmentRule)).toList();
+        this.assignmentRules = rules.stream()
+                .filter(AssignmentRule.class::isInstance).map(AssignmentRule.class::cast).toList();
     }
 
     /** Creates an engine with every built-in rule. */
@@ -31,6 +36,12 @@ public class DetectionEngine {
         for (DetectionRule rule : rules) {
             // Each rule class supplies its own detect method; this loop treats them all alike.
             matches.addAll(rule.detect(source));
+        }
+        if (!assignmentRules.isEmpty()) {
+            List<Assignment> assignments = parser.parse(source);
+            for (AssignmentRule rule : assignmentRules) {
+                matches.addAll(rule.examine(source, assignments));
+            }
         }
         return removeOverlaps(matches);
     }

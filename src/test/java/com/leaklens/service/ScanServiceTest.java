@@ -6,12 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.SyntheticSecrets;
@@ -25,6 +30,7 @@ import com.leaklens.model.CredentialType;
 import com.leaklens.model.Finding;
 import com.leaklens.model.ScanResult;
 import com.leaklens.model.Severity;
+import com.leaklens.model.SkipReason;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.scanner.SourceText;
 
@@ -123,6 +129,63 @@ class ScanServiceTest {
         }
     }
 
+    /** Another program can delete files after they were listed. The scan must still finish. */
+    @Test
+    void skipsFilesThatDisappearDuringTheScan() throws Exception {
+        write("a.yml", "password: sunflower");
+        write("b.yml", "password: marigold");
+        RecordingListener deletesOneFile = new RecordingListener() {
+            @Override
+            public void onDiscovery(int filesExamined) {
+                if (filesExamined == 2) {
+                    assertTrue(project.resolve("a.yml").toFile().delete());
+                }
+            }
+        };
+
+        ScanResult result = service(DetectionEngine.createDefault()).scan(project, deletesOneFile);
+
+        assertEquals(1, result.findings().size());
+        assertEquals(1, result.discovery().files().size());
+        assertEquals(1, result.discovery().countBySkipReason().get(SkipReason.UNREADABLE));
+    }
+
+    /** Windows lets a program lock a file, and other programs then cannot read it. */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void skipsFilesThatAnotherProgramHasLocked() throws Exception {
+        write("a.yml", "password: sunflower");
+        write("b.yml", "password: marigold");
+        try (FileChannel locked = FileChannel.open(project.resolve("a.yml"), StandardOpenOption.WRITE)) {
+            locked.lock();
+
+            ScanResult result = scan();
+
+            assertEquals(1, result.findings().size());
+            assertEquals(1, result.discovery().countBySkipReason().get(SkipReason.UNREADABLE));
+        }
+    }
+
+    @Test
+    void handlesAnEmptyFolderAndEmptyFiles() throws Exception {
+        assertEquals(0, scan().discovery().files().size());
+
+        write("empty.yml", "");
+        write("blank.env", "\n\n\n");
+
+        assertEquals(2, scan().discovery().files().size());
+        assertTrue(scan().findings().isEmpty());
+    }
+
+    @Test
+    void readsTheEncodingsWindowsProgramsWrite() throws Exception {
+        String line = "password: sunflower";
+        Files.write(project.resolve("notepad.yml"), ("\uFEFF" + line).getBytes(StandardCharsets.UTF_16LE));
+        Files.write(project.resolve("bom.yml"), ("\uFEFF" + line).getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(2, scan().findings().size());
+    }
+
     @Test
     void turnsAnUnexpectedErrorIntoAScanFailure() throws Exception {
         write("a.yml", "a: b");
@@ -157,7 +220,7 @@ class ScanServiceTest {
         Files.writeString(file, content);
     }
 
-    private static final class RecordingListener implements ScanListener {
+    private static class RecordingListener implements ScanListener {
 
         private final List<String> events = new ArrayList<>();
 

@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://db.shop.internal/shop
+    username: shop
+    password: ${DB_PASSWORD}
+  mail:
+    host: mail.shop.internal
+    password: maple-Tram-77
+jwt:
+  secret: velvet-Harbor-31
+  expiration: 3600

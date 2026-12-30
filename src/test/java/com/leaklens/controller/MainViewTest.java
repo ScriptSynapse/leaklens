@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -24,16 +27,19 @@ import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
 import com.leaklens.service.ApplicationServices;
 
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.layout.Pane;
+import javafx.scene.text.Text;
 
 /** Uses the real screens the way a person would, without opening a window. */
 class MainViewTest {
@@ -210,6 +216,116 @@ class MainViewTest {
 
         assertEquals("half-written", onFx(() -> note().getText()));
         assertEquals("Unsaved changes", onFx(() -> text("#saveMessage")));
+    }
+
+    @Test
+    void refusesANoteThatContainsTheSecret() throws Exception {
+        openWindow();
+        scan(project.toString());
+        navigate("#findingsButton");
+        waitUntil("the findings are listed", () -> findings().getItems().size() == 2);
+        select(0);
+
+        editDecision(FindingStatus.RESOLVED, "was " + SyntheticSecrets.RANDOM_TEXT);
+        click(FINDINGS, "#saveButton");
+
+        waitUntil("the problem is explained", () -> text("#saveMessage").contains("not saved"));
+        assertEquals(FindingStatus.OPEN,
+                onFx(() -> findings().getItems().getFirst().finding().getStatus()));
+        assertFalse(onFx(() -> find(FINDINGS, "#saveButton").isDisabled()), "It can be corrected");
+    }
+
+    /** The database can be damaged while LEAKLENS is open, for example by a failing disk. */
+    @Test
+    void explainsADatabaseProblemOnEveryScreen() throws Exception {
+        openWindow();
+        scan(project.toString());
+        Files.writeString(dataFolder().resolve("leaklens.db"), "not a database ".repeat(99));
+
+        for (String[] screen : new String[][] {{"#dashboardButton", "0"}, {"#findingsButton", "2"},
+            {"#historyButton", "3"}, {"#remediationButton", "4"}, {"#comparisonButton", "5"},
+            {"#reportsButton", "6"}}) {
+            int index = Integer.parseInt(screen[1]);
+            navigate(screen[0]);
+            waitUntil(screen[0] + " explains the problem", () -> find(index, "#message").isVisible()
+                    && ((Label) find(index, "#message")).getText().contains("database"));
+        }
+        click(NEW_SCAN, "#startButton");
+        waitUntil("the scan explains the problem", () ->
+                ((Label) find(NEW_SCAN, "#message")).getText().contains("database"));
+    }
+
+    /** Checks the normal window and the smallest one for text and buttons that do not fit. */
+    @Test
+    void showsAllTitlesAndButtonsInFull() throws Exception {
+        openWindow();
+        scan(project.toString());
+        scan(project.toString());
+        for (double[] size : new double[][] {{1220, 780}, {1064, 621}}) {
+            for (String button : List.of("#dashboardButton", "#newScanButton", "#findingsButton",
+                    "#remediationButton", "#historyButton", "#comparisonButton", "#reportsButton",
+                    "#settingsButton")) {
+                navigate(button);
+                resize(size[0], size[1]);
+                assertEquals(List.of(), onFx(() -> findCutOffText(size[0])), button + " at " + size[0]);
+            }
+        }
+        // Proves that the check itself works: this window is smaller than LEAKLENS allows.
+        resize(500, 400);
+        assertFalse(onFx(() -> findCutOffText(500)).isEmpty());
+    }
+
+    private void resize(double width, double height) throws Exception {
+        onFx(() -> {
+            scene.getRoot().resize(width, height);
+            return null;
+        });
+        layout();
+        layout();
+    }
+
+    private List<String> findCutOffText(double windowWidth) {
+        // Background work can change a text at any moment, so the layout is brought up to date here.
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
+        List<String> problems = new ArrayList<>();
+        // JavaFX finds nothing at all if several selectors are given together.
+        Set<Node> nodes = new LinkedHashSet<>();
+        for (String selector : List.of(".label", ".button", ".toggle-button", ".check-box")) {
+            nodes.addAll(scene.getRoot().lookupAll(selector));
+        }
+        for (Node node : nodes) {
+            if (!isShown(node) || !(node instanceof Labeled labeled) || labeled.getText().isEmpty()
+                    || isInside(node, TableView.class) || isInside(node, ComboBox.class)) {
+                continue;
+            }
+            Text shown = (Text) labeled.lookup(".text");
+            Bounds bounds = node.localToScene(node.getLayoutBounds());
+            boolean complete = shown != null && shown.getText().replaceAll("\\s", "")
+                    .equals(labeled.getText().replaceAll("\\s", ""));
+            if (!complete || bounds.getMinX() < 0 || bounds.getMaxX() > windowWidth) {
+                problems.add(labeled.getText());
+            }
+        }
+        return problems;
+    }
+
+    private static boolean isShown(Node node) {
+        for (Node current = node; current != null; current = current.getParent()) {
+            if (!current.isVisible()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isInside(Node node, Class<?> type) {
+        for (Node current = node; current != null; current = current.getParent()) {
+            if (type.isInstance(current)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test

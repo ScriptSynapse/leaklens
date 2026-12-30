@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import com.leaklens.analysis.ScanComparator;
 import com.leaklens.database.Database;
 import com.leaklens.exception.DatabaseException;
+import com.leaklens.exception.SecretInNoteException;
 import com.leaklens.model.AuditAction;
 import com.leaklens.model.AuditEntry;
 import com.leaklens.model.Finding;
@@ -35,9 +36,11 @@ import com.leaklens.model.TrackedFinding;
 public class HistoryService {
 
     private final Database database;
+    private final NoteGuard noteGuard;
 
-    public HistoryService(Database database) {
+    public HistoryService(Database database, NoteGuard noteGuard) {
         this.database = database;
+        this.noteGuard = noteGuard;
     }
 
     /** Saves a completed scan with all of its findings. */
@@ -164,10 +167,13 @@ public class HistoryService {
     /**
      * Saves the user's decision about a finding, then updates the given object to match. It
      * applies to the same secret in the same file in every scan of the project.
+     *
+     * @throws SecretInNoteException if the note seems to contain a credential
      */
     public void updateFinding(long projectId, Finding finding, FindingStatus status, String note)
-            throws DatabaseException {
+            throws DatabaseException, SecretInNoteException {
         String cleanNote = note.strip();
+        noteGuard.check(cleanNote, finding);
         database.inTransaction(daos -> {
             Instant now = Instant.now();
             daos.remediations().save(projectId, finding, status, cleanNote, now);

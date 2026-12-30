@@ -303,7 +303,8 @@ class HistoryServiceTest {
     }
 
     private HistoryService reopen() throws DatabaseException {
-        return new HistoryService(Database.open(databaseFolder().resolve("leaklens.db")));
+        return new HistoryService(Database.open(databaseFolder().resolve("leaklens.db")),
+                new NoteGuard(DetectionEngine.createDefault(), new Fingerprinter(new byte[] {1, 2, 3})));
     }
 
     private Path databaseFolder() {

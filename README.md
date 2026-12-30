@@ -4,7 +4,7 @@
 
 A Java-based credential exposure detection and risk intelligence platform that scans local codebases for leaked secrets, analyses contextual risk, tracks exposure history, and provides actionable remediation guidance.
 
-> **Status: in development.** Phases 1 to 6 are in place, so every planned feature works. Final testing, screenshots and documentation are still to come.
+> **Status: in development.** Phases 1 to 7 are in place: every planned feature works and has been tested. Screenshots and the final documentation are still to come.
 
 ## Technology
 
@@ -53,6 +53,33 @@ The dashboard counts a finding as "to fix" while its status is Open or Under Rev
 ```powershell
 mvn test
 ```
+
+This takes one to two minutes. No windows open, because the interface is tested in memory.
+
+| Tests | Check |
+|---|---|
+| Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
+| Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting, then searches every written file for secrets |
+| Synthetic projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
+| Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
+| Interface tests | `MainViewTest` uses every screen, and checks that text fits in the smallest window |
+| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
+
+To test one class:
+
+```powershell
+mvn test "-Dtest=WorkflowTest"
+```
+
+### Sample projects
+
+To try LEAKLENS without a project of your own, scan [`src/test/resources/projects/online-shop`](src/test/resources/projects). It should show 6 findings. The tests find 11, because they first fill in credentials that are not stored in this repository.
+
+The project `secure-service`, next to it, handles credentials correctly and should show none.
+
+### Speed
+
+Detection was measured on the source code of Java itself: 8,616 files, 137 MB, using one processor core. It took about 9 seconds. A scan uses up to four cores, but also has to find and read the files.
 
 ## File discovery
 
@@ -118,7 +145,7 @@ Completed scans are saved in a SQLite database in the `.leaklens` folder of the 
 - A scan is saved completely or not at all.
 - A status or note belongs to the same secret in the same file, so it still applies in later scans of that project.
 - Detected values are never stored. The database also rejects any fingerprint that is not 64 hexadecimal characters.
-- Notes are stored as typed, so do not paste credentials into them.
+- A note is refused if it contains the finding's own secret or a value with a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
 
 The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql).
 
@@ -170,6 +197,7 @@ src/main/java/com/leaklens/
   util/              Shared helpers
 src/main/resources/  FXML views, CSS and icons
 src/test/java/       JUnit tests
+src/test/resources/  Synthetic projects for tests and demonstrations
 reports/             A place for your own exported reports (contents not committed)
 ```
 
@@ -181,7 +209,7 @@ reports/             A place for your own exported reports (contents not committ
 - [x] Phase 4: Database
 - [x] Phase 5: JavaFX interface
 - [x] Phase 6: Advanced functionality
-- [ ] Phase 7: Testing and polish
+- [x] Phase 7: Testing and polish
 - [ ] Phase 8: Final delivery
 
 ## License

@@ -8,11 +8,10 @@ import com.leaklens.model.CredentialType;
 import com.leaklens.scanner.SourceText;
 
 /** Recognises credentials by the name they are assigned to, such as DB_PASSWORD. */
-public class NamedValueRule extends DetectionRule {
+public class NamedValueRule extends AssignmentRule {
 
     private static final int MINIMUM_LENGTH = 4;
 
-    private final AssignmentParser parser = new AssignmentParser();
     private final SensitiveNames names;
 
     public NamedValueRule(SensitiveNames names) {
@@ -21,10 +20,10 @@ public class NamedValueRule extends DetectionRule {
     }
 
     @Override
-    public List<Candidate> detect(SourceText source) {
+    protected List<Candidate> examine(SourceText source, List<Assignment> assignments) {
         List<Candidate> candidates = new ArrayList<>();
         YamlParents parents = YamlParents.of(source);
-        for (Assignment assignment : parser.parse(source)) {
+        for (Assignment assignment : assignments) {
             if (assignment.value().length() >= MINIMUM_LENGTH) {
                 classify(assignment, parents).ifPresent(type -> candidates.add(
                         new Candidate(type, assignment.name(), assignment.value(),

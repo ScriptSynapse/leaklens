@@ -3,6 +3,7 @@ package com.leaklens.detection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
@@ -13,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.TestSources;
@@ -38,6 +40,32 @@ class DetectionEngineTest {
     @MethodSource("knownFormats")
     void recognisesKnownFormatsEvenWithoutAUsefulName(String secret, CredentialType type) {
         assertDetects("App.java", "call(\"" + secret + "\");", type, secret);
+    }
+
+    /**
+     * Files without the texts in "contains" are skipped, so a missing text would hide secrets.
+     * Every variant of every format is therefore tried once.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"AKIA", "ASIA", "sk_live_", "sk_test_", "rk_live_", "rk_test_", "ghp_",
+        "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xoxa-", "xoxb-", "xoxp-", "xoxr-", "xoxs-"})
+    void recognisesEveryVariantOfAFormat(String start) {
+        String rest = start.length() == 4 && start.endsWith("A")
+                ? SyntheticSecrets.AWS_ACCESS_KEY.substring(4)
+                : SyntheticSecrets.RANDOM_TEXT.repeat(3);
+
+        List<Candidate> candidates = detect("App.java", "call(\"" + start + rest + "\");");
+
+        assertEquals(1, candidates.size());
+        assertTrue(candidates.getFirst().knownFormat());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"postgres", "postgresql", "mysql", "mariadb", "mongodb", "mongodb+srv",
+        "redis", "rediss", "amqp", "amqps"})
+    void recognisesEveryKindOfDatabaseAddress(String protocol) {
+        assertDetects("App.java", "open(\"" + protocol + "://app:Tr4velMug92@db/shop\");",
+                CredentialType.DATABASE_PASSWORD, "Tr4velMug92");
     }
 
     /** Each row is a file name and a line in which PW stands for the password. */
