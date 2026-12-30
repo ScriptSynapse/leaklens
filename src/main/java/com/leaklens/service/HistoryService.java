@@ -198,7 +198,8 @@ public class HistoryService {
     public void updateFinding(long projectId, Finding finding, FindingStatus status, String note)
             throws DatabaseException, SecretInNoteException {
         String cleanNote = note.strip();
-        noteGuard.check(cleanNote, finding);
+        noteGuard.check(cleanNote,
+                database.inTransaction(daos -> daos.projects().findFingerprints(projectId)));
         database.inTransaction(daos -> {
             Instant now = Instant.now();
             daos.remediations().save(projectId, finding, status, cleanNote, now);

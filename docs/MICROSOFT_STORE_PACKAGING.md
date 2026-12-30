@@ -1,0 +1,98 @@
+# Microsoft Store packaging
+
+How the MSIX package is built, what was checked, and what is still open.
+
+**Status:** the package can be built and Microsoft's `makeappx` accepts it. It has **never been installed**, because that needs a signature or a changed Windows setting. The real package identity is missing.
+
+## Why MSIX
+
+| Option | Assessment |
+|---|---|
+| **jpackage and `makeappx`** | Chosen. The same program folder that the installer uses is packed, with one readable manifest. Works from a script |
+| MSIX Packaging Tool | Records what an installer does on a clean computer. Useful without access to the source, but harder to repeat |
+| Windows Application Packaging Project | Needs Visual Studio, and adds nothing for a Java program |
+| Submitting the `.exe` | Possible, but policy 10.2.9 then needs a paid certificate for it and every program file in it |
+
+Microsoft signs MSIX packages after certification, and delivers updates.
+
+## Structure
+
+```mermaid
+flowchart LR
+    A["build-installer.ps1"] --> B["Program folder<br/>LEAKLENS.exe, app, bin, runtime"]
+    B --> C["build-msix.ps1"]
+    D["AppxManifest.xml"] --> C
+    E["IconMaker"] --> C
+    C --> F["LEAKLENS-version.msix"]
+```
+
+| Property | Value |
+|---|---|
+| Version | `<version>` from `pom.xml` and `.0`. The Store reserves the fourth number |
+| Architecture | x64 |
+| Windows | 11 or later (10.0.22000) |
+| Java | Included, only the needed parts |
+| JavaFX and SQLite | Included. Their libraries are in `bin`, so nothing is unpacked elsewhere |
+| Git | **Not included.** LEAKLENS uses the installed Git. Without it, everything except investigations works |
+| Capabilities | Only `runFullTrust` |
+| Services, startup tasks, network access | None |
+
+`runFullTrust` is needed by every classic desktop program. Partner Center asks for the reason. A true answer is: *"LEAKLENS is a Java desktop program. It reads source code folders that the user selects and starts the Git program that the user has installed. It needs no administrator rights and opens no network connections."*
+
+## User data
+
+| | `.exe` | Microsoft Store |
+|---|---|---|
+| Folder | `%LOCALAPPDATA%\LEAKLENS` | `%LOCALAPPDATA%\Packages\<package>\LocalState` |
+| Update | Data is kept | Data is kept |
+| Uninstall | Data is kept | **Windows deletes the data** |
+
+The Store edition does not use the folder of the `.exe`. There, Windows would store new files of the package somewhere else but change existing files in place, which could separate a database from its journal. `DataFolder.ofStore` recognises the edition by the name of its program folder. The first start copies the history of the `.exe` edition, if there is one. Afterwards the two are independent.
+
+## Build
+
+You need everything from the [installation guide](INSTALLATION.md#build-the-installer-yourself), and `makeappx.exe` from the Windows SDK. The SDK does not have to be installed: the package [Microsoft.Windows.SDK.BuildTools](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools) is a `.zip` file that contains it. The version in `pom.xml` must not end in `-SNAPSHOT`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 -WixFolder C:\tools\wix314
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-msix.ps1 -Name "<Name>" -Publisher "<Publisher>" -PublisherDisplayName "<Display name>" -MakeAppx "C:\tools\sdk\makeappx.exe"
+```
+
+The three identity values are in Partner Center under **Product management > Product identity**. Copy them exactly. The result is `target\msix\LEAKLENS-<version>.msix`.
+
+## What was checked
+
+On 30 December 2026, with the invented identity `CN=Test`, which only serves this test:
+
+| Check | Result |
+|---|---|
+| `makeappx pack` (10.0.28000), including its check of the manifest | Passed. 52.3 MB |
+| Unpacking again and comparing all 230 files | Identical |
+| Program started from a folder named like an installed package | Used `LocalState` and copied the three earlier scans |
+| Installing, starting from the Start menu, updating, uninstalling | **Not done** |
+| Windows App Certification Kit | **Not done.** It is not on this computer |
+
+## Test the package before submitting
+
+Choose one way. Both are for the publisher to do, because the second changes a security setting of Windows.
+
+1. **Private audience (recommended).** Submit the package in Partner Center, but make it visible only to a private group. Microsoft signs it, so it is installed exactly as for the public.
+2. **Developer Mode.** Turn it on in the Windows settings, then register the folder `target\msix\package` with `Add-AppxPackage -Register AppxManifest.xml`. Turn it off afterwards. In this case the folder has another name, so LEAKLENS uses the usual data folder and not `LocalState`.
+
+Then go through the [installation tests](WINDOWS_INSTALLATION_TESTS.md).
+
+## Known limits
+
+- Only x64. Windows on ARM can probably run it with emulation, which was not tested.
+- If Git was installed only for one user and is not on `PATH`, it is not found.
+- Text in the Store edition is only in English.
+
+## Sources
+
+- [How packaged desktop apps run on Windows](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)
+- [App package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
+- [App capability declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)
+- [Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)

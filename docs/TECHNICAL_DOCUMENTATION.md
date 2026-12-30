@@ -245,9 +245,13 @@ erDiagram
     }
 ```
 
-**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction, followed by the scripts [`upgrade-2.sql`](../src/main/resources/database/upgrade-2.sql), [`upgrade-3.sql`](../src/main/resources/database/upgrade-3.sql) and [`upgrade-4.sql`](../src/main/resources/database/upgrade-4.sql), and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction, followed by the scripts [`upgrade-2.sql`](../src/main/resources/database/upgrade-2.sql), [`upgrade-3.sql`](../src/main/resources/database/upgrade-3.sql), [`upgrade-4.sql`](../src/main/resources/database/upgrade-4.sql) and [`upgrade-5.sql`](../src/main/resources/database/upgrade-5.sql), and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
 
 **Upgrading.** The saved version shows which scripts still have to run. An older database is first copied to a file such as `leaklens-backup-v1.db`, named after its version. All missing scripts then run in one transaction, so a failed upgrade changes nothing. If the backup fails, there is no upgrade. New databases run the same scripts, so both always have the same tables.
+
+**The key belongs to the history.** `key_check` holds the fingerprint of a fixed text, made with the same key as all others. If `fingerprint.key` is missing, damaged or belongs to another history, LEAKLENS stops with `HistoryUnusableException`. It must not continue with a new key: nothing would be recognised, and a credential that is still in a project would be recorded as absent. A new key is only created while nothing was saved with it.
+
+**Damage.** `PRAGMA quick_check` runs at every start, before an upgrade could copy the damage into the backup. It takes about a second for a history of 128 MB. The user can put back a backup or start a new history. The old files are then moved to a folder `set-aside-<time>`, and nothing is deleted.
 
 **Data from version 1.** Version 1 used `.leaklens` in the user folder. [`DataFolder`](../src/main/java/com/leaklens/service/DataFolder.java) copies the key, the settings and then the database, once. The old folder is opened for reading only. The database is copied last, so an interrupted copy starts again the next time.
 
@@ -325,8 +329,8 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | The folder is missing or is not a folder | `InvalidDirectoryException`, explained on the New Scan screen |
 | A file is locked, deleted or unreadable | The file is listed as skipped and the scan continues |
 | A file type is not supported, or a file is too large or binary | The file is listed as skipped, with the reason |
-| The database is damaged or cannot be opened | `DatabaseException`, explained on the screen. The file is not replaced |
-| The fingerprint key is damaged | `FingerprintKeyException`. The key is not replaced, because old findings could no longer be matched |
+| The database cannot be opened | `DatabaseException`, explained on the screen, with **Try again** |
+| The database is damaged, or the key is damaged, missing or the wrong one | `HistoryUnusableException`. Neither file is replaced. **Start a new history...** sets them aside after a question |
 | The settings file is damaged | The default settings are used and the Settings screen says so |
 | Settings contain invalid values | `SettingsException`, and nothing is saved |
 | A note contains a secret | `SecretInNoteException`, and nothing is saved |
@@ -340,17 +344,19 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 |---|---|---|
 | Work locally, upload nothing | No code opens a network connection | Code review |
 | Never run scanned files | Files are only read, as text. Git runs isolated from the repository's settings and hooks, see [Git history](#17-git-history) | `GitSafetyTest`, code review |
-| Never store raw secrets | Only fingerprints and masked previews are saved, and notes are checked | `CredentialMaskTest`, `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
-| No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed | `DetectionEngineTest` |
+| Never store raw secrets | Only fingerprints and masked previews are saved. A note is refused if it contains any secret that was found in the project | `SecretCanaryTest`, `CredentialMaskTest`, `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
+| No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed. The installed program also suppresses the crash reports of Java, which can contain memory | `SecretCanaryTest`, `DetectionEngineTest` |
 | No secrets in error messages | Messages never include file contents, and unexpected errors are shown without their message | `NoteGuardTest`, `ErrorDetailsTest`, `MainViewTest` |
 | No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
 | Prepared SQL statements | All values are parameters | `HistoryServiceTest` |
 | Links and large files | Links are never followed, and size is checked again while reading | `FileDiscoveryEngineTest`, `SourceReaderTest` |
 | Scanned text is untrusted | Patterns have limited repetition | `DetectionEngineTest` |
-| Keyed fingerprints | HMAC-SHA256 with a random 256-bit key | `FingerprintTest` |
+| Keyed fingerprints | HMAC-SHA256 with a random 256-bit key. Only the user can open the key file, and a history is never used with another key | `FingerprintTest`, `LostHistoryTest` |
 | Synthetic test secrets | Test values are invented and joined when the tests run | `SyntheticSecrets` |
 
 **Why HMAC and not a plain hash?** Many passwords are easy to guess. With plain SHA-256, anyone who had the database could hash common passwords and compare the results. HMAC also needs the key, which is stored in a separate file.
+
+**Why is the key not encrypted with Windows DPAPI?** DPAPI ties data to one Windows account. Other programs of the same user could still ask Windows to decrypt the key, so it would only help if the key file alone were copied. In return, a backup of the folder could not be used on a new computer. Java 21 also cannot call DPAPI without another library.
 
 **What this does not protect against:** someone with access to the user's Windows account can read the database, the key and the scanned projects themselves. The fingerprint protects a database that is shared or copied without its key.
 
@@ -381,7 +387,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 433 tests. Those for Git history need Git.
+`mvn test` runs 444 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
@@ -426,6 +432,7 @@ flowchart LR
 | Program and data are in separate folders | Updating or uninstalling cannot delete the scan history. jpackage would normally use `%LOCALAPPDATA%\LEAKLENS`, which holds the data |
 | The upgrade code never changes | Windows recognises a newer version and replaces the old one |
 | One rule is added to the template of jpackage | Without it, WiX refuses to build, because nothing removes the folder `Programs`. Windows only removes it if it is empty |
+| The Windows libraries of JavaFX and SQLite are in the folder `bin` | Otherwise both unpack them into folders of the user at every start, where another program could replace them, and leave them there |
 | The installer is not signed | A certificate costs money. Windows therefore warns about it, and users can check the SHA-256 value |
 
 The version comes from `pom.xml` and appears in the application, the installer and Windows. [`IconMaker`](../packaging/IconMaker.java) draws the icon in every size, so the window, shortcuts and installer look the same.

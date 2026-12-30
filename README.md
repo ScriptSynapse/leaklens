@@ -36,6 +36,7 @@ Everything happens on your computer. Files are never uploaded, and detected secr
 - [Limits](#limits)
 - [Possible next steps](#possible-next-steps)
 - [More documentation](#more-documentation)
+- [Privacy, vulnerabilities and contributions](#privacy-vulnerabilities-and-contributions)
 - [License](#license)
 
 ## The problem
@@ -114,7 +115,7 @@ The screenshots show an invented project.
 
 ## Installation
 
-LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.1.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.1.1.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
 
 You can also [build the installer](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
 
@@ -319,7 +320,7 @@ The screen also shows where the database is, the version and facts about LEAKLEN
 - **No stored secrets:** each value is replaced by an HMAC-SHA256 fingerprint, made with a random key. The same secret can be recognised later without knowing its value.
 - **Masked previews:** LEAKLENS stores a preview that shows only the public start of a known format, such as `ghp_••••••••`. Passwords are only dots, and the number of dots never shows the length.
 - **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs. The details of an unexpected error name only the kind of error and the place in the code. They are never sent anywhere.
-- **Checked notes:** a note is refused if it contains the finding's own secret or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
+- **Checked notes:** a note is refused if it contains any secret that was found in the project, or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
 - **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula. Patterns, memory and time are limited, so that hostile files and repositories cannot block the computer.
 
 LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside scanned projects.
@@ -327,7 +328,7 @@ LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside s
 | File | Contents |
 |---|---|
 | `leaklens.db` | Scan history, investigations, cases, statuses and notes |
-| `fingerprint.key` | The key for fingerprints. If it is lost, old findings can no longer be matched |
+| `fingerprint.key` | The key for fingerprints. Only you can open it. Without it, LEAKLENS refuses to use the history, because it could no longer recognise anything |
 | `settings.properties` | Your settings |
 | `window.properties` | The size and position of the window |
 | `leaklens.lock` | Prevents two copies of LEAKLENS from running at once |
@@ -404,6 +405,7 @@ Up to four threads analyse files at the same time. Scans and database work never
 | `investigations`, `investigation_gaps` | What was examined in a Git history, and what could not be |
 | `git_commits` | Commits that are evidence, without their messages |
 | `exposures`, `exposure_events`, `exposure_refs`, `exposure_locations` | The timeline of each credential, the branches and tags that lead to it, and where it is now |
+| `key_check` | Shows whether a key belongs to this history, without revealing it |
 | `exposure_cases`, `case_events` | One case for each credential, and everything that happened to it. Events are only ever added |
 
 - A scan is saved completely or not at all.
@@ -436,7 +438,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 433 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 444 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -466,6 +468,7 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 
 ## Limits
 
+- The names of files, folders and branches are saved and reported as they are. LEAKLENS does not notice a credential inside a name.
 - No scanner finds everything, and some findings will be false alarms.
 - Scans only cover the current files. Investigations also cover the Git history, but only of this copy of the repository, not of servers, forks or other copies.
 - An investigation finds values that detection recognised at least once. A value that always had a harmless name stays unknown.
@@ -484,9 +487,18 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 - [Installation guide](docs/INSTALLATION.md): install, update, uninstall and build the installer
 - [User guide](docs/USER_GUIDE.md): from the first scan to a closed case
 - [Troubleshooting](docs/TROUBLESHOOTING.md): problems and what to do
-- [Test report](docs/TEST_REPORT.md): what was tested in version 2.1.0, and what was not
+- [Release test report](docs/RELEASE_TEST_REPORT.md): what was tested in version 2.1.1, and what was not. The [earlier report](docs/TEST_REPORT.md) covers 2.1.0
+- [Changelog](CHANGELOG.md): what is new in each version
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
+
+For the release in the Microsoft Store: [audit](docs/RELEASE_AUDIT.md), [readiness](docs/RELEASE_READINESS_CHECKLIST.md), [packaging](docs/MICROSOFT_STORE_PACKAGING.md), [signing](docs/RELEASE_SIGNING.md), [installation tests](docs/WINDOWS_INSTALLATION_TESTS.md) and [listing](docs/MICROSOFT_STORE_LISTING.md).
+
+## Privacy, vulnerabilities and contributions
+
+- The [privacy policy](PRIVACY.md) explains what LEAKLENS processes, where it is saved and how to delete it.
+- Please report vulnerabilities as described in the [security policy](SECURITY.md), and not in a public issue.
+- Contributions are welcome. The [guide for contributors](CONTRIBUTING.md) explains how.
 
 ## License
 

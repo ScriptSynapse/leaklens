@@ -3,20 +3,20 @@ package com.leaklens.service;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import com.leaklens.analysis.Fingerprinter;
 import com.leaklens.detection.Candidate;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.SecretInNoteException;
-import com.leaklens.model.Finding;
 import com.leaklens.model.SourceFile;
 import com.leaklens.scanner.SourceText;
 
 /**
  * Keeps credentials out of notes, which are the only text a user can add to the database.
  *
- * <p>It recognises the finding's own secret, by comparing fingerprints, and values with a known
- * credential format. An unrelated ordinary password cannot be told apart from other words.
+ * <p>It recognises every secret that was found in the project, by comparing fingerprints, and
+ * values with a known credential format. Any other password looks like an ordinary word.
  */
 class NoteGuard {
 
@@ -31,13 +31,9 @@ class NoteGuard {
         this.fingerprinter = fingerprinter;
     }
 
-    void check(String note, Finding finding) throws SecretInNoteException {
-        check(note, finding.getFingerprint());
-    }
-
-    /** @param fingerprint the secret that the note is about */
-    void check(String note, String fingerprint) throws SecretInNoteException {
-        if (containsKnownFormat(note) || contains(note, fingerprint)) {
+    /** @param known the fingerprints of the secrets that were found in the project */
+    void check(String note, Set<String> known) throws SecretInNoteException {
+        if (containsKnownFormat(note) || containsOneOf(note, known)) {
             throw new SecretInNoteException();
         }
     }
@@ -52,13 +48,13 @@ class NoteGuard {
      * sign, or contain spaces and punctuation itself. Every stretch of text is therefore tried
      * that starts and ends at the edge of a word or symbol.
      */
-    private boolean contains(String note, String fingerprint) {
+    private boolean containsOneOf(String note, Set<String> known) {
         List<Integer> edges = findEdges(note);
         for (int start = 0; start < edges.size(); start++) {
             int last = Math.min(edges.size() - 1, start + MAXIMUM_PARTS);
             for (int end = start + 1; end <= last; end++) {
                 String text = note.substring(edges.get(start), edges.get(end));
-                if (fingerprinter.fingerprint(text).equals(fingerprint)) {
+                if (known.contains(fingerprinter.fingerprint(text))) {
                     return true;
                 }
             }

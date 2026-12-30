@@ -15,6 +15,7 @@ public final class Daos {
     private final AuditLogDao auditLogs;
     private final InvestigationDao investigations;
     private final CaseDao cases;
+    private final KeyCheckDao keyCheck;
 
     Daos(Connection connection) {
         this.projects = new ProjectDao(connection);
@@ -24,6 +25,7 @@ public final class Daos {
         this.auditLogs = new AuditLogDao(connection);
         this.investigations = new InvestigationDao(connection);
         this.cases = new CaseDao(connection);
+        this.keyCheck = new KeyCheckDao(connection);
     }
 
     public ProjectDao projects() {
@@ -52,5 +54,9 @@ public final class Daos {
 
     public CaseDao cases() {
         return cases;
+    }
+
+    public KeyCheckDao keyCheck() {
+        return keyCheck;
     }
 }

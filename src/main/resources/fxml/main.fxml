@@ -95,8 +95,9 @@
                 <VBox fx:id="startupPanel" styleClass="centre-panel">
                     <ProgressIndicator fx:id="startupProgress" maxWidth="36" maxHeight="36"/>
                     <Label fx:id="startupMessage" wrapText="true" maxWidth="520"/>
-                    <VBox fx:id="startupActions" visible="false" alignment="CENTER">
+                    <VBox fx:id="startupActions" visible="false" alignment="CENTER" spacing="10">
                         <Button fx:id="retryButton" text="Try again" onAction="#start" styleClass="primary"/>
+                        <Button fx:id="newHistoryButton" text="Start a new history..." onAction="#startNewHistory"/>
                     </VBox>
                 </VBox>
             </StackPane>
