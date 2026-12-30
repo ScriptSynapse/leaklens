@@ -5,6 +5,7 @@
 - [Command line](docs/COMMAND_LINE.md) `leaklens scan` with text, JSON and SARIF reports, exclusions, and exit codes for scripts. It does not use the scan history, and an incomplete scan never passes
 - `leaklens scan --staged` finds credentials that the next Git commit would add, with a [hook](docs/COMMAND_LINE.md#git) that stops the commit
 - [Project configuration](docs/CONFIGURATION.md) `.leaklens.yml` with exclusions, own rules, severities, suppressions that need a reason and can expire, and a baseline for old findings
+- [Developer Mode](docs/USER_GUIDE.md#use-developer-mode) in the desktop application, which shows what is new, existing, resolved or suppressed in a project
 - [Extension for VS Code](vscode/README.md) that shows the findings of the command line in the Problems panel
 - [Guide for builds](docs/CONTINUOUS_INTEGRATION.md) with an example for GitHub Actions
 - Two libraries: SnakeYAML Engine reads the configuration, and RE2/J runs its patterns

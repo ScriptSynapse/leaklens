@@ -11,6 +11,7 @@ This guide shows how to find an exposed credential, fix it and check that it is 
 - [Investigate the Git history](#investigate-the-git-history)
 - [Close a case](#close-a-case)
 - [Save a report](#save-a-report)
+- [Use Developer Mode](#use-developer-mode)
 - [Change the settings](#change-the-settings)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 
@@ -153,6 +154,30 @@ If it was never a real credential, select **Not a real credential** and give the
 
 Reports never contain detected credentials. They do contain file names and the project's folder path, which can include your Windows user name. Your notes are only included if you select **Include my notes**.
 
+## Use Developer Mode
+
+**Developer Mode** is for a project that you are working on. It is in development and not part of a release yet. It checks the project exactly like the [command line](COMMAND_LINE.md), with its [.leaklens.yml](CONFIGURATION.md) and baseline. It examines more file types than **New Scan** and saves nothing in your scan history.
+
+Choose the folder and select **Check**. After a change, select **Check again**.
+
+| State | Meaning |
+|---|---|
+| New | Not in the baseline. Without a baseline, every finding is new |
+| Existing | In the baseline, and still exposed |
+| Resolved | In the baseline, but no longer in the examined files. Replace the credential anyway if you have not |
+| Suppressed | Accepted in `.leaklens.yml` |
+| Not checked | In the baseline, but its file or rule is left out now. It may still be there |
+
+The line below the numbers says what was examined. If it says **Incomplete**, credentials could be in the files that it names.
+
+Select a finding to see the reason, the steps and these actions:
+
+- **Open file** shows the line in Visual Studio Code if it is installed, and otherwise the file in Notepad. LEAKLENS never runs a file of the project.
+- **Copy suppression** prepares an entry for a false alarm, with your reason and an optional last day. Paste it into `.leaklens.yml`. LEAKLENS does not change that file.
+- **Replay history** opens the credential in LEAKLENS FORENSICS. It needs an investigation, which **Investigate Git history** starts. The investigation is saved, and uses the file types from your settings. A finding that it did not cover is shown as **Unknown**.
+
+**Update baseline** writes all findings to the baseline of the project, after you confirm. It is the only file that LEAKLENS creates in a project.
+
 ## Change the settings
 
 **Settings** lets you choose the theme, file types, skipped folders, largest file size and report folder. New values apply to new scans.
@@ -163,7 +188,7 @@ Reports never contain detected credentials. They do contain file names and the p
 
 | Keys | Action |
 |---|---|
-| `Ctrl+1` to `Ctrl+8` | Open a screen, in the order of the sidebar |
+| `Ctrl+1` to `Ctrl+9` | Open a screen, in the order of the sidebar |
 | `Ctrl+Shift+1` to `Ctrl+Shift+6` | Open a screen of LEAKLENS FORENSICS |
 | `Ctrl+N` | Open New Scan |
 | `F5` | Load the open screen again |

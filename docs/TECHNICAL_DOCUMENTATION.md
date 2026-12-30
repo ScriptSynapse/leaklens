@@ -337,6 +337,14 @@ The window therefore never freezes, and an old query result cannot replace a new
 | Confirmations | Closing with unsaved work, deleting a scan and resetting the settings ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
 | Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
 
+### Developer Mode
+
+`DeveloperController` runs the same `ProjectCheck` as the command line. The only difference is the `Fingerprinter`: it has the key of the scan history, so a finding can be matched with its case in LEAKLENS FORENSICS. Nothing is saved in the database.
+
+`BaselineMatch` decides what became of an old finding. It only counts as resolved if its file was examined or is gone, and its rule still exists. `BaselineUpdate` writes the baseline for both the command line and the desktop application.
+
+Windows runs a script if it is asked to open it. `TextEditor` therefore starts Visual Studio Code or Notepad directly, and refuses links and paths that lead out of the project.
+
 ## 10. Error handling
 
 Every expected failure extends [`LeakLensException`](../src/main/java/com/leaklens/exception/LeakLensException.java), which requires a message and a suggestion.
@@ -404,13 +412,14 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 763 tests. Those for Git history need Git.
+`mvn test` runs 774 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
 | Structure | `ArchitectureTest` fails if anything but the user interface uses JavaFX, or if a project check uses the database |
 | Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
 | Configuration | `ConfigReaderTest` tries more than 50 mistakes and hostile files. `ProjectConfigTest` checks expiry on the exact day, the baseline and severities. `CustomRuleTest` tries slow patterns and rules that would hide a finding |
+| Developer Mode | `DeveloperViewTest` uses the real screen with a baseline, suppressions, incomplete scans and an investigated repository. `TextEditorTest` checks that a file is only given to an editor |
 | VS Code extension | In `vscode/test`. The unit tests use reports that the command line wrote. `suite.ts` runs in a real VS Code in the Windows build |
 | Staged changes | `StagedCheckTest` uses real repositories, including damaged and hostile ones. `PreCommitTest` makes real commits with the hook |
 | Command line | `LeakLensCliTest` starts the program and checks its exit codes. `OutputFormatTest` compares reports with the official SARIF schema and the published JSON schema |

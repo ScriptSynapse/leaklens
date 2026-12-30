@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.leaklens.detection.CustomRule;
 import com.leaklens.model.Severity;
 import com.leaklens.scanner.PathExclusions;
+import com.leaklens.scanner.ScanOptions;
 
 /**
  * What a project decides about its own scans in the file {@value #FILE}.
@@ -30,6 +31,8 @@ public record ProjectConfig(boolean present, PathExclusions exclusions,
 
     public static final String FILE = ".leaklens.yml";
 
+    private static final long BYTES_PER_MB = 1024L * 1024;
+
     /** For a project without a configuration. */
     public static final ProjectConfig NONE = new ProjectConfig(false, PathExclusions.NONE,
             Optional.empty(), Optional.empty(), List.of(), Map.of(), List.of(), Optional.empty());
@@ -38,6 +41,18 @@ public record ProjectConfig(boolean present, PathExclusions exclusions,
         rules = List.copyOf(rules);
         severities = Map.copyOf(severities);
         suppressions = List.copyOf(suppressions);
+    }
+
+    /**
+     * Which files to scan.
+     *
+     * @param maximumMb largest file, if someone chose one for this scan
+     */
+    public ScanOptions scanOptions(Optional<Integer> maximumMb) {
+        ScanOptions usual = ScanOptions.forDevelopers();
+        return maximumMb.or(() -> maxFileSizeMb).map(megabytes -> new ScanOptions(
+                usual.extensions(), usual.excludedDirectories(), megabytes * BYTES_PER_MB))
+                .orElse(usual);
     }
 
     /** Returns the same configuration, but with every earlier finding counting again. */

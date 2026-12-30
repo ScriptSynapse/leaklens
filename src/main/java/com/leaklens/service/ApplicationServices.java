@@ -2,6 +2,7 @@ package com.leaklens.service;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.Set;
 
 import com.leaklens.analysis.FingerprintKeyStore;
 import com.leaklens.analysis.Fingerprinter;
@@ -12,6 +13,7 @@ import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.exception.FingerprintKeyException;
 import com.leaklens.exception.HistoryUnusableException;
+import com.leaklens.exception.SecretInNoteException;
 import com.leaklens.scanner.ScanOptions;
 
 /** Everything the user interface needs to do its work. */
@@ -26,6 +28,8 @@ public final class ApplicationServices {
     private final ExposureCaseService cases;
     private final ReportService reports;
     private final Database database;
+    private final Fingerprinter fingerprinter;
+    private final NoteGuard noteGuard;
     private final DetectionEngine detectionEngine = DetectionEngine.createDefault();
     private final SourceAnalyzer analyzer;
 
@@ -33,9 +37,9 @@ public final class ApplicationServices {
         this.folder = folder;
         this.database = database;
         this.settings = openSettings(folder);
-        Fingerprinter fingerprinter = new Fingerprinter(key);
+        this.fingerprinter = new Fingerprinter(key);
         this.analyzer = new SourceAnalyzer(detectionEngine, fingerprinter);
-        NoteGuard noteGuard = new NoteGuard(detectionEngine, fingerprinter);
+        this.noteGuard = new NoteGuard(detectionEngine, fingerprinter);
         this.history = new HistoryService(database, noteGuard);
         this.cases = new ExposureCaseService(database, noteGuard);
         this.reports = new ReportService(history, cases);
@@ -114,6 +118,20 @@ public final class ApplicationServices {
     /** Creates a service that investigates Git history with these options. */
     public ExposureTimelineService timelines(ScanOptions options) {
         return new ExposureTimelineService(database, cases, analyzer, options);
+    }
+
+    /** Makes the fingerprints of this history, so that a check recognises its credentials. */
+    public Fingerprinter fingerprinter() {
+        return fingerprinter;
+    }
+
+    /**
+     * Makes sure that a text does not contain a credential.
+     *
+     * @param known fingerprints of credentials to look for
+     */
+    public void checkText(String text, Set<String> known) throws SecretInNoteException {
+        noteGuard.check(text, known);
     }
 
     public ExposureCaseService cases() {

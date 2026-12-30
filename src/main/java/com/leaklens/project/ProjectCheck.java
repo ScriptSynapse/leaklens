@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.leaklens.analysis.Fingerprinter;
 import com.leaklens.analysis.SourceAnalyzer;
@@ -34,8 +35,8 @@ import com.leaklens.util.Formats;
 /**
  * Checks a project without opening or changing the scan history.
  *
- * <p>Fingerprints are made with a random key that only exists while this object does. They show
- * which findings of one check have the same credential, and are worth nothing afterwards.
+ * <p>Fingerprints are usually made with a random key that only exists while this object does. They
+ * show which findings of one check have the same credential, and are worth nothing afterwards.
  */
 public class ProjectCheck {
 
@@ -60,25 +61,40 @@ public class ProjectCheck {
      */
     public ProjectCheck(ScanOptions options, PathExclusions exclusions, ProjectConfig config,
             LocalDate today) {
+        this(options, exclusions, config, today, new Fingerprinter(randomKey()));
+    }
+
+    /**
+     * For a program that can compare the credentials with others it knows.
+     *
+     * @param fingerprinter makes the fingerprints of the findings
+     */
+    public ProjectCheck(ScanOptions options, PathExclusions exclusions, ProjectConfig config,
+            LocalDate today, Fingerprinter fingerprinter) {
         this.config = config;
         this.today = today;
         this.engine = DetectionEngine.createDefault(config.rules());
         PathExclusions all = exclusions.and(config.exclusions());
-        byte[] key = new byte[KEY_BYTES];
-        new SecureRandom().nextBytes(key);
-        this.analyzer = new SourceAnalyzer(engine, new Fingerprinter(key));
+        this.analyzer = new SourceAnalyzer(engine, fingerprinter);
         this.scans = new ScanService(options, all, analyzer);
         this.stagedCheck = new StagedCheck(options, all, analyzer);
+    }
+
+    private static byte[] randomKey() {
+        byte[] key = new byte[KEY_BYTES];
+        new SecureRandom().nextBytes(key);
+        return key;
     }
 
     /** Checks all files in a folder. Interrupting the current thread cancels the check. */
     public CheckReport run(Path folder, ScanListener listener)
             throws InvalidDirectoryException, ScanCancelledException, ScanFailedException,
             ConfigException {
-        Set<String> old = readBaseline(folder); // First, so that a mistake is found at once.
+        List<Baseline.Entry> old = readBaseline(folder); // First, so that a mistake is found at once.
         try {
             ScanResult result = scans.scan(folder, listener);
-            return report(result.findings(), Coverage.of(result.discovery()), old);
+            return report(result.findings(), Coverage.of(result.discovery()), old,
+                    result.discovery().skipped());
         } catch (ScanFailedException e) {
             if (e.getCause() instanceof CustomRuleException cause) {
                 throw stopped(cause);
@@ -103,7 +119,7 @@ public class ProjectCheck {
         try {
             StagedCheck.Result result = stagedCheck.run(project, environment);
             // The baseline is not used: a finding here is new, even if its place is not.
-            return report(result.findings(), result.coverage(), Set.of());
+            return report(result.findings(), result.coverage(), List.of(), List.of());
         } catch (CustomRuleException e) {
             if (Thread.currentThread().isInterrupted()) {
                 throw new ScanCancelledException();
@@ -117,40 +133,43 @@ public class ProjectCheck {
                 + " more specific.");
     }
 
-    private Set<String> readBaseline(Path folder)
+    private List<Baseline.Entry> readBaseline(Path folder)
             throws InvalidDirectoryException, ConfigException {
         if (config.baseline().isEmpty()) {
-            return Set.of();
+            return List.of();
         }
         Path file = Baseline.locate(new DirectoryValidator().validate(folder),
                 config.baseline().get());
         return Baseline.read(file).orElseThrow(() -> new ConfigException(
                 "The baseline that " + ProjectConfig.FILE + " names does not exist.",
                 "Run \"leaklens baseline\" to create it, or remove \"baseline\" from the file."))
-                .findingIds();
+                .entries();
     }
 
     /** Applies the configuration. Nothing disappears without being counted. */
-    private CheckReport report(List<Finding> all, Coverage coverage, Set<String> old) {
+    private CheckReport report(List<Finding> all, Coverage coverage, List<Baseline.Entry> old,
+            List<SkippedPath> skipped) {
+        Set<String> oldIds = old.stream().map(Baseline.Entry::id).collect(Collectors.toSet());
         Map<String, Suppression> suppressions = new HashMap<>();
         config.suppressions().forEach(item -> suppressions.put(item.findingId(), item));
         List<Finding> active = new ArrayList<>();
         List<Finding> suppressed = new ArrayList<>();
         Set<String> found = new HashSet<>();
-        int inBaseline = 0;
+        List<Finding> existing = new ArrayList<>();
         for (Finding finding : all) {
             String id = finding.getPlace().id();
             found.add(id);
             Suppression suppression = suppressions.get(id);
             if (suppression != null && !suppression.isExpired(today)) {
                 suppressed.add(withSafePath(finding));
-            } else if (suppression == null && old.contains(id)) {
-                inBaseline++;
+            } else if (suppression == null && oldIds.contains(id)) {
+                existing.add(withSafePath(finding));
             } else {
                 active.add(withSafePath(finding));
             }
         }
-        List<String> notices = notices(found, old, coverage);
+        BaselineMatch baseline = match(existing, old, found, skipped);
+        List<String> notices = notices(found, baseline, coverage);
         // Without a changed severity, this is the order they already have.
         active.sort(Comparator.comparing(finding -> config.severities().getOrDefault(
                 finding.getPlace().ruleId(), finding.getSeverity())));
@@ -160,11 +179,29 @@ public class ProjectCheck {
                                 analyzer.hideCredentials(path.relativePath()), path.reason()))
                         .toList(), coverage.leftOut(), coverage.staged()),
                 engine.descriptions(), new ConfigEffect(config.present(), config.severities(),
-                        suppressed, inBaseline, notices));
+                        suppressed, baseline, notices));
+    }
+
+    /** Finds out what became of the old findings. Nothing counts as resolved without a look. */
+    private BaselineMatch match(List<Finding> existing, List<Baseline.Entry> old,
+            Set<String> found, List<SkippedPath> skipped) {
+        PathSet notSeen = new PathSet();
+        skipped.forEach(path -> notSeen.add(analyzer.hideCredentials(path.relativePath())));
+        List<Baseline.Entry> resolved = new ArrayList<>();
+        List<Baseline.Entry> notChecked = new ArrayList<>();
+        for (Baseline.Entry entry : old) {
+            if (!found.contains(entry.id())) {
+                boolean seen = engine.descriptions().containsKey(entry.rule())
+                        && !notSeen.covers(entry.path());
+                (seen ? resolved : notChecked).add(entry);
+            }
+        }
+        return new BaselineMatch(existing, resolved, notChecked);
     }
 
     /** Lists expired suppressions, and entries that a complete scan shows to be unnecessary. */
-    private List<String> notices(Set<String> found, Set<String> old, Coverage coverage) {
+    private List<String> notices(Set<String> found, BaselineMatch baseline,
+            Coverage coverage) {
         List<String> notices = new ArrayList<>();
         boolean everythingSeen = coverage.isComplete() && !coverage.staged();
         for (Suppression suppression : config.suppressions()) {
@@ -177,10 +214,16 @@ public class ProjectCheck {
                 notices.add(name + " is not needed any more.");
             }
         }
-        long gone = old.stream().filter(id -> !found.contains(id)).count();
+        int gone = baseline.resolved().size();
         if (everythingSeen && gone > 0) {
-            notices.add(Formats.count((int) gone, "finding") + " in the baseline no longer "
+            notices.add(Formats.count(gone, "finding") + " in the baseline no longer "
                     + (gone == 1 ? "exists" : "exist") + ".");
+        }
+        int unknown = baseline.notChecked().size();
+        if (unknown > 0) {
+            notices.add(Formats.count(unknown, "finding") + " in the baseline "
+                    + (unknown == 1 ? "was" : "were") + " not checked, because the file was not "
+                    + "examined or the rule does not exist any more.");
         }
         return notices;
     }

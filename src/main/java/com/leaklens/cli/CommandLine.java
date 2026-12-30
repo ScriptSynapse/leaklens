@@ -5,17 +5,13 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import com.leaklens.config.AppInfo;
 import com.leaklens.exception.ConfigException;
@@ -23,22 +19,19 @@ import com.leaklens.exception.InvalidDirectoryException;
 import com.leaklens.exception.LeakLensException;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.git.GitText;
-import com.leaklens.model.Finding;
 import com.leaklens.model.Severity;
-import com.leaklens.output.BaselineOutput;
+import com.leaklens.output.BaselineUpdate;
 import com.leaklens.output.OutputFormat;
 import com.leaklens.project.Baseline;
 import com.leaklens.project.CheckReport;
 import com.leaklens.project.ConfigReader;
 import com.leaklens.project.ProjectCheck;
 import com.leaklens.project.ProjectConfig;
-import com.leaklens.project.Suppression;
 import com.leaklens.scanner.DirectoryValidator;
-import com.leaklens.scanner.PathExclusions;
-import com.leaklens.scanner.ScanOptions;
 import com.leaklens.service.ScanListener;
 import com.leaklens.util.ErrorDetails;
 import com.leaklens.util.Formats;
+import com.leaklens.util.TextFiles;
 
 /**
  * Runs one command.
@@ -81,7 +74,6 @@ final class CommandLine {
             Scans stay on this computer. Credentials are never shown.
             """;
 
-    private static final long BYTES_PER_MB = 1024 * 1024;
 
     private final OutputStream results;
     private final Charset charset;
@@ -189,52 +181,27 @@ final class CommandLine {
                 "Baseline: " + baseline, ""), charset);
     }
 
-    /** Writes the only file that LEAKLENS ever creates in a project, and only on request. */
-    private ExitCode createBaseline(Path folder)
-            throws UsageException, LeakLensException, IOException {
+    private ExitCode createBaseline(Path folder) throws LeakLensException, IOException {
         ProjectConfig config = ConfigReader.read(folder);
-        String name = config.baseline().orElse(Baseline.DEFAULT_FILE);
-        Path file = Baseline.locate(folder, name);
-        // Fails if this is another file, so nothing else is ever replaced.
-        Set<String> before = Baseline.read(file).map(Baseline::findingIds).orElse(Set.of());
-        CheckReport report = new ProjectCheck(options(Optional.empty(), config),
-                PathExclusions.NONE, config.withoutBaseline(), today())
-                .run(folder, new NoProgress());
-        if (!report.coverage().isComplete()) {
+        Optional<BaselineUpdate> result =
+                BaselineUpdate.run(folder, config, today(), new NoProgress());
+        if (result.isEmpty()) {
             message("The scan is incomplete, so no baseline was written.",
                     "Run \"leaklens scan\" to see what is missing.");
             return ExitCode.INCOMPLETE;
         }
-        Set<String> expired = config.suppressions().stream().map(Suppression::findingId)
-                .collect(Collectors.toSet());
-        // Someone wanted to decide about these again, so they are not accepted by the way.
-        List<Finding> findings = report.findings().stream()
-                .filter(finding -> !expired.contains(finding.getPlace().id())).toList();
-        if (Thread.currentThread().isInterrupted()) {
-            throw new ScanCancelledException();
-        }
-        save(BaselineOutput.write(findings), file);
-        Set<String> after = findings.stream().map(finding -> finding.getPlace().id())
-                .collect(Collectors.toSet());
-        print(GitText.clean(name) + " now has " + Formats.count(after.size(), "finding") + ". Added: "
-                + after.stream().filter(id -> !before.contains(id)).count() + ", removed: "
-                + before.stream().filter(id -> !after.contains(id)).count() + ".\n"
+        BaselineUpdate update = result.get();
+        print(GitText.clean(update.name()) + " now has "
+                + Formats.count(update.findings(), "finding") + ". Added: " + update.added()
+                + ", removed: " + update.removed() + ".\n"
                 + "They are still exposed. Replace these credentials as soon as you can.\n"
-                + (findings.size() == report.findings().size() ? "" : "Left out because their "
-                        + "suppression expired: " + (report.findings().size() - findings.size())
-                        + ".\n")
+                + (update.leftOut() == 0 ? "" : "Left out because their suppression expired: "
+                        + update.leftOut() + ".\n")
                 + (config.baseline().isPresent() ? "" : "To use it, add this line to "
-                        + ProjectConfig.FILE + ":\nbaseline: " + name + "\n"
+                        + ProjectConfig.FILE + ":\nbaseline: " + update.name() + "\n"
                         + (config.present() ? "" : "The file also needs the line:\nversion: 1\n")),
                 charset);
         return ExitCode.PASSED;
-    }
-
-    private static ScanOptions options(Optional<Integer> maximumMb, ProjectConfig config) {
-        ScanOptions usual = ScanOptions.forDevelopers();
-        return maximumMb.or(config::maxFileSizeMb).map(megabytes -> new ScanOptions(
-                usual.extensions(), usual.excludedDirectories(), megabytes * BYTES_PER_MB))
-                .orElse(usual);
     }
 
     /** The same day everywhere, so a suppression does not expire earlier on some computers. */
@@ -249,7 +216,7 @@ final class CommandLine {
         Path output = command.output().isEmpty() ? null : outputFile(command.output().get());
         ProjectConfig config = command.useConfig() ? ConfigReader.read(folder) : ProjectConfig.NONE;
         Severity failOn = command.failOn().or(config::failOn).orElse(Severity.MEDIUM);
-        ProjectCheck check = new ProjectCheck(options(command.maximumMb(), config),
+        ProjectCheck check = new ProjectCheck(config.scanOptions(command.maximumMb()),
                 command.exclusions(), config, today());
         CheckReport report = command.staged() ? check.runStaged(folder, System.getenv())
                 : check.run(folder, new NoProgress());
@@ -260,7 +227,7 @@ final class CommandLine {
         if (output == null) {
             print(text, command.format() == OutputFormat.TEXT ? charset : StandardCharsets.UTF_8);
         } else {
-            save(text, output);
+            TextFiles.replace(output, text);
         }
         return ExitCode.of(report, failOn);
     }
@@ -274,23 +241,6 @@ final class CommandLine {
             return file;
         } catch (InvalidPathException e) {
             throw new UsageException("--output is not a valid file name: " + name);
-        }
-    }
-
-    /** Replaces the file in one step, so that nobody ever reads half a report. */
-    private static void save(String text, Path file) throws IOException {
-        Path part = Files.createTempFile(file.getParent(), ".leaklens", ".tmp");
-        try {
-            // A new file instead of the temporary one, whose permissions are stricter than usual.
-            Files.delete(part);
-            Files.writeString(part, text);
-            try {
-                Files.move(part, file, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(part);
         }
     }
 

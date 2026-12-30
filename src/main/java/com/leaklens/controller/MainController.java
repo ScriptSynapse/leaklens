@@ -54,6 +54,7 @@ public final class MainController implements Navigator {
     private ExposureOverviewController exposureOverview;
     private RemediationClosureController closure;
     private CasebookController casebook;
+    private DeveloperController developer;
 
     @FXML
     private ScrollPane navigationScroll;
@@ -95,6 +96,8 @@ public final class MainController implements Navigator {
     private ToggleButton reportsButton;
     @FXML
     private ToggleButton settingsButton;
+    @FXML
+    private ToggleButton developerButton;
     @FXML
     private Label systemStatus;
     @FXML
@@ -248,10 +251,13 @@ public final class MainController implements Navigator {
         addScreen("blast-radius", new BlastRadiusController(context, this), radiusButton);
         addScreen("remediation-closure", closure, closureButton);
         addScreen("casebook", casebook, casebookButton);
+        developer = new DeveloperController(services, context, background, this, questions,
+                notifications, this::reportUnexpected);
+        addScreen("developer", developer, developerButton);
     }
 
     /**
-     * Ctrl+1 to Ctrl+8 open the screens in the order of the sidebar, and Ctrl+Shift+1 to
+     * Ctrl+1 to Ctrl+9 open the screens in the order of the sidebar, and Ctrl+Shift+1 to
      * Ctrl+Shift+6 the forensic ones. F5 loads one again.
      */
     private void addShortcuts() {
@@ -290,6 +296,11 @@ public final class MainController implements Navigator {
     @Override
     public void openNewScan() {
         newScanButton.fire();
+    }
+
+    @Override
+    public void openDeveloperMode() {
+        developerButton.fire();
     }
 
     @Override
@@ -393,6 +404,9 @@ public final class MainController implements Navigator {
             losses.add("An investigation is still running. It will stop, and nothing of it is "
                     + "saved.");
         }
+        if (developer.isRunning()) {
+            losses.add("Developer Mode is still checking a project. It will stop.");
+        }
         if (closure.hasUnsavedChanges() || casebook.hasUnsavedChanges()) {
             losses.add("You have typed a note or reason for a case without saving it.");
         }
@@ -439,6 +453,7 @@ public final class MainController implements Navigator {
         if (newScan != null) {
             newScan.shutdown();
             exposureOverview.shutdown();
+            developer.shutdown();
         }
         background.shutdown();
     }

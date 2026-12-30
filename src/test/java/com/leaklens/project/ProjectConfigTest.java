@@ -3,11 +3,13 @@ package com.leaklens.project;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +96,41 @@ class ProjectConfigTest {
         Files.delete(project.resolve("a.yml"));
         assertEquals(List.of("1 finding in the baseline no longer exists."),
                 check(TODAY).config().notices());
+    }
+
+    @Test
+    void neverCallsAnOldFindingResolvedWithoutALook() throws Exception {
+        write("docs/c.yml", "password: " + SyntheticSecrets.PASSWORD + "\n");
+        write("d.yml", "password: " + SyntheticSecrets.PASSWORD + "\n");
+        String baseline = BaselineOutput.write(check(ProjectConfig.NONE, TODAY).findings());
+        write("base.json", baseline.replaceFirst("(\"rule\": \")named-value(\",\\s+\"path\": \"d)",
+                "$1custom.gone$2"));
+        write(".leaklens.yml", "version: 1\nbaseline: base.json\n"
+                + "exclude: {directories: [docs]}\n");
+        write("a.yml", "x".repeat(5_300_000));
+        write("d.yml", "");
+        Files.delete(project.resolve("b.yml"));
+
+        BaselineMatch match = check(TODAY).config().baseline();
+
+        assertEquals(List.of("b.yml"), match.resolved().stream().map(Baseline.Entry::path).toList());
+        assertEquals(List.of("a.yml", "d.yml", "docs/c.yml"),
+                match.notChecked().stream().map(Baseline.Entry::path).sorted().toList());
+    }
+
+    @Test
+    void aHostilePathInTheBaselineDoesNotSlowACheckDown() {
+        PathSet paths = new PathSet();
+        paths.add("a/b");
+        paths.add("c.yml");
+        assertTrue(paths.covers("a/b") && paths.covers("a/b/c") && paths.covers("c.yml"));
+        assertFalse(paths.covers("a") || paths.covers("a/bc") || paths.covers("") || paths.covers("/"));
+        String deep = "a/".repeat(20_000);
+        assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+            for (int i = 0; i < 500; i++) {
+                assertFalse(paths.covers(deep));
+            }
+        });
     }
 
     /** The next two can only be told apart by the values, which the baseline does not contain. */

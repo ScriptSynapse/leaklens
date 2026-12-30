@@ -1,6 +1,6 @@
 # Project configuration
 
-The file `.leaklens.yml` in the scanned folder says how `leaklens scan` treats your project. Commit it, so that everyone and every build gets the same result. It is optional, and the desktop application does not use it yet.
+The file `.leaklens.yml` in the scanned folder says how `leaklens scan` treats your project. Commit it, so that everyone and every build gets the same result. It is optional, and the desktop application only uses it in [Developer Mode](USER_GUIDE.md#use-developer-mode).
 
 ```yaml
 version: 1

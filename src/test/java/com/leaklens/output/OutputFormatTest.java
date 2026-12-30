@@ -8,15 +8,9 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.model.CredentialType;
@@ -24,16 +18,23 @@ import com.leaklens.model.Finding;
 import com.leaklens.model.FindingPlace;
 import com.leaklens.model.RiskAssessment;
 import com.leaklens.model.Severity;
+import com.leaklens.project.BaselineMatch;
 import com.leaklens.project.CheckReport;
 import com.leaklens.project.ConfigEffect;
 import com.leaklens.project.ProjectCheck;
 import com.leaklens.scanner.PathExclusions;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.service.SilentListener;
+
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
-
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -128,7 +129,8 @@ class OutputFormatTest {
         CheckReport all = check(5);
         Finding suppressed = all.findings().getLast();
         ConfigEffect effect = new ConfigEffect(true,
-                Map.of("github-token", Severity.INFORMATIONAL), List.of(suppressed), 7,
+                Map.of("github-token", Severity.INFORMATIONAL), List.of(suppressed),
+                new BaselineMatch(Collections.nCopies(7, suppressed), List.of(), List.of()),
                 List.of("Notice"));
         CheckReport report = new CheckReport(all.findings().subList(0, 1), all.coverage(),
                 all.rules(), effect);

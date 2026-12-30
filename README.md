@@ -182,7 +182,7 @@ The [user guide](docs/USER_GUIDE.md) explains each step.
 
 Six more screens are in the section [LEAKLENS FORENSICS](#leaklens-forensics) of the sidebar.
 
-**Shortcuts:** `Ctrl+1` to `Ctrl+8` open the screens in the order of the sidebar, `Ctrl+Shift+1` to `Ctrl+Shift+6` open the forensic ones, `Ctrl+N` opens New Scan, and `F5` loads the open screen again.
+**Shortcuts:** `Ctrl+1` to `Ctrl+9` open the screens in the order of the sidebar, `Ctrl+Shift+1` to `Ctrl+Shift+6` open the forensic ones, `Ctrl+N` opens New Scan, and `F5` loads the open screen again.
 
 You can keep working on another screen during a scan. A message in the corner tells you when it has finished. Messages disappear after a few seconds, but errors stay until you close them.
 
@@ -438,7 +438,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 763 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 774 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -491,6 +491,7 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 - [Changelog](CHANGELOG.md): what is new in each version
 - [Command line](docs/COMMAND_LINE.md), in development: scans for terminals and scripts, with JSON and SARIF reports and a check before each Git commit
 - [Project configuration](docs/CONFIGURATION.md), in development: exclusions, own rules, suppressions and a baseline
+- [Developer Mode](docs/USER_GUIDE.md#use-developer-mode), in development: new, existing, resolved and suppressed findings of a project in the desktop application
 - [Extension for VS Code](vscode/README.md) and [guide for builds](docs/CONTINUOUS_INTEGRATION.md), in development
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS

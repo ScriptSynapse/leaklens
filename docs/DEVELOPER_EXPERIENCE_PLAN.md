@@ -1,6 +1,6 @@
 # Developer experience: architecture audit and plan
 
-Status: **approved**, with option A and the other recommendations in section 5. Phases 2a to 5 are done.
+Status: **approved**, with option A and the other recommendations in section 5. Phases 2a to 6 are done.
 
 The goal is a command line, a pre-commit check, a project configuration file, CI output and a Developer Mode in the desktop application, all using the detection engine that exists now.
 
@@ -124,7 +124,7 @@ Each phase ends with passing tests, updated documentation and a commit, and then
 | 7. Reliability | Incremental scans, limits, duplicates, benchmarks | Large generated repositories. An incremental scan must equal a full one |
 | 8 and 9. Security and tests | Part of every phase, with a final review | The secret canary test covers every new output, error and file |
 
-Rule identifiers and suppressions in the scan history need database version 6. It is added as a new upgrade script in phase 6, with the usual backup. A database that was upgraded cannot be opened by 2.1.1.
+The plan was to add database version 6 in phase 6. It turned out not to be needed, see the result of that phase.
 
 Incremental results are never stored with a secret. A cached result is only used if the content, the rules, the configuration and the program version are all the same.
 
@@ -172,6 +172,14 @@ Incremental results are never stored with a secret. A cached result is only used
 - A project cannot choose the program that the extension starts. It is not active in a workspace that is not trusted.
 - The Windows build starts a real VS Code with the extension and the packed command line.
 - The [guide for builds](CONTINUOUS_INTEGRATION.md) lists what was tried and what was not. The upload to code scanning was not.
+
+### Result of phase 6
+
+- [Developer Mode](USER_GUIDE.md#use-developer-mode) shows new, existing, resolved and suppressed findings, the coverage and the exposure in the Git history.
+- The database did not change. The baseline of the project already says which findings are old, and then the desktop application, the command line and a build always agree. A history can still be opened by 2.1.1.
+- An old finding whose file is left out now is "not checked" and not "resolved". The command line made that mistake too, and says it correctly now.
+- LEAKLENS prepares a suppression but does not write it to `.leaklens.yml`. It only writes the baseline, after a question.
+- Opening a file in an editor was only tested up to the command that is started. It has to be tried once on a Windows computer.
 
 ## 4. What this will not do
 
