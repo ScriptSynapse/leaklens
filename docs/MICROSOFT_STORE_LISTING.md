@@ -1,13 +1,13 @@
 # Microsoft Store listing
 
-Text and images for Partner Center. Values in angle brackets are not known yet and must not be invented.
+Text and images for Partner Center.
 
 | Field | Value |
 |---|---|
 | Name | LEAKLENS. Partner Center shows whether it is still free |
 | Category | Developer tools |
 | Price | Free, without purchases in the app and without advertising |
-| Publisher | `<display name from Partner Center>` |
+| Publisher | Paulson Fernandes |
 | Privacy policy | `https://github.com/ScriptSynapse/leaklens/blob/main/PRIVACY.md` |
 | Support | `https://github.com/ScriptSynapse/leaklens/issues` |
 | Website | `https://github.com/ScriptSynapse/leaklens` |
