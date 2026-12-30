@@ -270,8 +270,7 @@ class StagedCheckTest {
         write("a.yml", SECRET);
         git(project, "add", ".");
         String hash = git(project, "rev-parse", ":a.yml");
-        Path object = project.resolve(".git/objects/" + hash.substring(0, 2) + "/"
-                + hash.substring(2));
+        Path object = objectFile(hash);
         byte[] content = Files.readAllBytes(object);
         Files.delete(object);
         CheckReport report = check();
@@ -302,8 +301,7 @@ class StagedCheckTest {
         write("old.yml", SECRET + "a: b\n");
         git(project, "add", ".");
         assertTrue(check().isClean());
-        Files.delete(project.resolve(".git/objects/" + hash.substring(0, 2) + "/"
-                + hash.substring(2)));
+        Files.delete(objectFile(hash));
 
         assertEquals(List.of("old.yml:1"), places(check()));
     }
@@ -396,6 +394,14 @@ class StagedCheckTest {
         assertTrue(report.coverage().isComplete());
         return report.findings().stream().map((Finding finding) ->
                 finding.getRelativePath() + ":" + finding.getLineNumber()).toList();
+    }
+
+    /** Git protects these files, and Windows does not delete a protected file. */
+    private Path objectFile(String hash) {
+        Path file = project.resolve(".git/objects/" + hash.substring(0, 2) + "/"
+                + hash.substring(2));
+        assertTrue(file.toFile().setWritable(true));
+        return file;
     }
 
     private void commitAll() throws Exception {
