@@ -29,9 +29,11 @@ class ArchitectureTest {
     }
 
     @Test
-    void aProjectCheckDoesNotUseTheScanHistory() throws Exception {
-        assertEquals(List.of(), classesThatMention(BASE + "database/",
-                name -> name.startsWith("project/")));
+    void theCommandLineDoesNotUseTheScanHistory() throws Exception {
+        for (String part : List.of("database/", "service/ApplicationServices", "service/DataFolder")) {
+            assertEquals(List.of(), classesThatMention(BASE + part, name -> name.startsWith("project/")
+                    || name.startsWith("output/") || name.startsWith("cli/")));
+        }
     }
 
     /** Makes sure that the search itself works. */

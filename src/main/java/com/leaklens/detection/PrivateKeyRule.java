@@ -29,6 +29,11 @@ public class PrivateKeyRule extends DetectionRule {
     }
 
     @Override
+    public String description() {
+        return "Private key in PEM format";
+    }
+
+    @Override
     public List<Candidate> detect(SourceText source) {
         List<Candidate> candidates = new ArrayList<>();
         String content = source.content();

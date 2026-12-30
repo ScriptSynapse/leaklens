@@ -20,6 +20,11 @@ public class NamedValueRule extends AssignmentRule {
     }
 
     @Override
+    public String description() {
+        return "Value whose name suggests a credential";
+    }
+
+    @Override
     protected List<Candidate> examine(SourceText source, List<Assignment> assignments) {
         List<Candidate> candidates = new ArrayList<>();
         YamlParents parents = YamlParents.of(source);

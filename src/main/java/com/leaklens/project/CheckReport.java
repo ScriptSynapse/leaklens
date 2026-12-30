@@ -1,6 +1,9 @@
 package com.leaklens.project;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 import com.leaklens.model.Coverage;
 import com.leaklens.model.Finding;
@@ -11,11 +14,14 @@ import com.leaklens.model.Severity;
  *
  * @param findings potential credentials, highest risk first
  * @param coverage what was examined, without which "no findings" says nothing
+ * @param rules    what each rule looks for, by its identifier
  */
-public record CheckReport(List<Finding> findings, Coverage coverage) {
+public record CheckReport(List<Finding> findings, Coverage coverage,
+        SortedMap<String, String> rules) {
 
     public CheckReport {
         findings = List.copyOf(findings);
+        rules = Collections.unmodifiableSortedMap(new TreeMap<>(rules));
     }
 
     /** Returns the findings that are at least this severe. */

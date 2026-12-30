@@ -2,7 +2,7 @@
 
 ## 2.2.0, in development
 
-- Preparation for a command line: a project can be checked without the scan history, and findings name their rule and exact place
+- [Command line](docs/COMMAND_LINE.md) `leaklens scan` with text, JSON and SARIF reports, exclusions, and exit codes for scripts. It does not use the scan history, and an incomplete scan never passes
 - Settings can include more file types with their own syntax, such as Go, shell scripts, Dockerfiles, `.ini` and `.npmrc`
 - `Dockerfile` and SSH keys such as `id_ed25519` are recognised by their names, as the types `dockerfile` and `key`
 

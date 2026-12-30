@@ -1,6 +1,6 @@
 # Developer experience: architecture audit and plan
 
-Status: **approved**, with option A and the other recommendations in section 5. Phase 2a is done.
+Status: **approved**, with option A and the other recommendations in section 5. Phases 2a and 2b are done.
 
 The goal is a command line, a pre-commit check, a project configuration file, CI output and a Developer Mode in the desktop application, all using the detection engine that exists now.
 
@@ -139,6 +139,14 @@ Incremental results are never stored with a secret. A cached result is only used
 - Measured with eight public packages (Go, Rust, Ruby, Python and JavaScript): with the types of the desktop application, all 813 findings are the same as in 2.1.1. The longer list examines 12,182 files instead of 10,091 and reports 39 more findings, mostly keys and passwords in tests and documentation.
 - `id_rsa`, `id_dsa`, `id_ecdsa` and `id_ed25519` were added to the list.
 - `FileSource` is left for phase 3, when there is a second source.
+
+### Result of phase 2b
+
+- `scan`, `version` and `help` work with text, JSON and SARIF. The [guide](COMMAND_LINE.md) describes the options and exit codes.
+- `--exclude` was added now instead of in phase 4, because it is the way to accept a file that is too large.
+- The command line needs none of the libraries of the desktop application. The `.zip` contains only the `.jar` and two small start scripts.
+- `leaklens-cli.exe` in the Windows installer is still to be done. It has to be built and tried on Windows.
+- Java ends with code 1 if it cannot start at all. The number cannot be changed, so the guide mentions it.
 
 ## 4. What this will not do
 

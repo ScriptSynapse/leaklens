@@ -4,6 +4,7 @@ package com.leaklens.model;
 public enum SkipReason {
 
     EXCLUDED_DIRECTORY("Excluded folder", false),
+    EXCLUDED_PATH("Excluded by a pattern", false),
     UNSUPPORTED_TYPE("Unsupported file type", false),
     TOO_LARGE("Larger than the size limit", true),
     BINARY_CONTENT("Binary content", false),

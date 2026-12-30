@@ -192,6 +192,11 @@ class ScanServiceTest {
         write("a.yml", "a: b");
         DetectionRule brokenRule = new DetectionRule("broken", 50) {
             @Override
+            public String description() {
+                return "Always fails";
+            }
+
+            @Override
             public List<Candidate> detect(SourceText source) {
                 throw new IllegalStateException("rule failed");
             }

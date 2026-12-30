@@ -17,6 +17,7 @@ import com.leaklens.SyntheticSecrets;
 import com.leaklens.model.Finding;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SkipReason;
+import com.leaklens.scanner.PathExclusions;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.service.SilentListener;
 
@@ -92,7 +93,7 @@ class ProjectCheckTest {
         write("large.yml", "x".repeat(200));
         ScanOptions small = new ScanOptions(ScanOptions.forDevelopers().extensions(),
                 ScanOptions.forDevelopers().excludedDirectories(), 100);
-        CheckReport report = new ProjectCheck(small).run(project, new SilentListener());
+        CheckReport report = new ProjectCheck(small, PathExclusions.NONE).run(project, new SilentListener());
 
         assertTrue(report.findings().isEmpty());
         assertFalse(report.isClean());
@@ -134,7 +135,7 @@ class ProjectCheckTest {
     }
 
     private CheckReport check() throws Exception {
-        return new ProjectCheck(ScanOptions.forDevelopers()).run(project, new SilentListener());
+        return new ProjectCheck(ScanOptions.forDevelopers(), PathExclusions.NONE).run(project, new SilentListener());
     }
 
     private void write(String relativePath, String content) throws IOException {

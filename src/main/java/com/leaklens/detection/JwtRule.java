@@ -14,7 +14,7 @@ public class JwtRule extends PatternRule {
             + "eyJ[A-Za-z0-9_-]{5,2000}+[.]eyJ[A-Za-z0-9_-]{2,8000}+[.][A-Za-z0-9_-]{10,1000}+)");
 
     public JwtRule() {
-        super("jwt", CredentialType.JWT, 90, THREE_PARTS, List.of("eyJ"));
+        super("jwt", "JSON Web Token", CredentialType.JWT, 90, THREE_PARTS, List.of("eyJ"));
     }
 
     @Override

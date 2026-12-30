@@ -28,12 +28,17 @@ import com.leaklens.util.FileTypes;
 public class FileDiscoveryEngine {
 
     private final ScanOptions options;
+    private final PathExclusions exclusions;
     private final List<FileRule> rules;
     private final DirectoryValidator validator = new DirectoryValidator();
 
     public FileDiscoveryEngine(ScanOptions options) {
+        this(options, PathExclusions.NONE);
+    }
+
+    public FileDiscoveryEngine(ScanOptions options, PathExclusions exclusions) {
         // Cheapest first: only files that pass the first two rules are opened by the third.
-        this(options, List.of(
+        this(options, exclusions, List.of(
                 new SupportedTypeRule(options),
                 new FileSizeRule(options.maxFileSizeBytes()),
                 new BinaryContentRule()));
@@ -41,7 +46,13 @@ public class FileDiscoveryEngine {
 
     /** Lets tests supply their own rules. */
     FileDiscoveryEngine(ScanOptions options, List<FileRule> rules) {
+        this(options, PathExclusions.NONE, rules);
+    }
+
+    private FileDiscoveryEngine(ScanOptions options, PathExclusions exclusions,
+            List<FileRule> rules) {
         this.options = options;
+        this.exclusions = exclusions;
         this.rules = List.copyOf(rules);
     }
 
@@ -92,6 +103,9 @@ public class FileDiscoveryEngine {
             if (options.excludesDirectory(directory.getFileName().toString())) {
                 return skipDirectory(directory, SkipReason.EXCLUDED_DIRECTORY);
             }
+            if (exclusions.matches(relative(directory))) {
+                return skipDirectory(directory, SkipReason.EXCLUDED_PATH);
+            }
             try {
                 if (isJunction(directory, attributes)) {
                     return skipDirectory(directory, SkipReason.LINK);
@@ -121,7 +135,8 @@ public class FileDiscoveryEngine {
             if (path.equals(root)) {
                 throw failure;
             }
-            skip(path, SkipReason.UNREADABLE);
+            skip(path, exclusions.matches(relative(path)) ? SkipReason.EXCLUDED_PATH
+                    : SkipReason.UNREADABLE);
             reportProgress(path);
             return continueUnlessCancelled();
         }
@@ -140,6 +155,9 @@ public class FileDiscoveryEngine {
         }
 
         private Optional<SkipReason> findSkipReason(Path file, BasicFileAttributes attributes) {
+            if (exclusions.matches(relative(file))) {
+                return Optional.of(SkipReason.EXCLUDED_PATH);
+            }
             if (attributes.isSymbolicLink()) {
                 return Optional.of(SkipReason.LINK);
             }

@@ -3,6 +3,7 @@ package com.leaklens.detection;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.SortedMap;
 import java.util.TreeMap;
 
 import com.leaklens.scanner.SourceText;
@@ -30,6 +31,14 @@ public class DetectionEngine {
         rules.add(new NamedValueRule(catalog.createSensitiveNames()));
         rules.add(new HighEntropyRule());
         return new DetectionEngine(rules);
+    }
+
+    /** Returns what each rule finds, by the identifier of the rule. */
+    public SortedMap<String, String> descriptions() {
+        SortedMap<String, String> descriptions = new TreeMap<>();
+        rules.forEach(rule -> descriptions.put(rule.id(), rule.description()));
+        assignmentRules.forEach(rule -> descriptions.put(rule.id(), rule.description()));
+        return descriptions;
     }
 
     /** A named value, whether or not it looks like a credential. */

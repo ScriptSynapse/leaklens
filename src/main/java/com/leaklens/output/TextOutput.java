@@ -1,0 +1,91 @@
+package com.leaklens.output;
+
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+import com.leaklens.git.GitText;
+import com.leaklens.model.Coverage;
+import com.leaklens.model.Finding;
+import com.leaklens.model.Severity;
+import com.leaklens.model.SkippedPath;
+import com.leaklens.project.CheckReport;
+import com.leaklens.util.Formats;
+
+/** Writes a report for people. Apart from the names of files, it only uses plain ASCII. */
+final class TextOutput {
+
+    private static final int MAXIMUM_PATHS = 20;
+
+    private final CheckReport report;
+    private final Severity failOn;
+    private final StringBuilder text = new StringBuilder();
+
+    TextOutput(CheckReport report, Severity failOn) {
+        this.report = report;
+        this.failOn = failOn;
+    }
+
+    String write() {
+        report.findings().forEach(this::writeFinding);
+        writeSummary();
+        writeCoverage(report.coverage());
+        return text.toString();
+    }
+
+    private void writeFinding(Finding finding) {
+        // Editors and terminals open a file at the right place from this form.
+        line(GitText.clean(finding.getRelativePath()) + ":" + finding.getLineNumber() + ":"
+                + finding.getPlace().column());
+        line("  " + finding.getSeverity().displayName().toUpperCase(Locale.ROOT) + " "
+                + finding.getRiskScore() + "/100  " + finding.getType().displayName());
+        line("  Rule: " + finding.getPlace().ruleId() + " ("
+                + report.rules().get(finding.getPlace().ruleId()) + ")");
+        line("  Why:  " + Names.reason(finding));
+        line("  ID:   " + finding.getPlace().id());
+        line("");
+    }
+
+    private void writeSummary() {
+        int total = report.findings().size();
+        if (report.coverage().filesExamined() == 0) {
+            line("NOTHING EXAMINED: there was no file that LEAKLENS can search.");
+        } else if (total == 0) {
+            line(report.coverage().isComplete() ? "No potential credentials found."
+                    : "No potential credentials found in the files that were examined.");
+        } else {
+            line(Formats.count(total, "potential credential") + " found, "
+                    + Formats.number(report.findingsFrom(failOn).size())
+                    + " of severity " + failOn.displayName().toLowerCase(Locale.ROOT)
+                    + " or higher.");
+        }
+    }
+
+    private void writeCoverage(Coverage coverage) {
+        line(Formats.count(coverage.filesExamined(), "file") + " examined."
+                + (coverage.leftOut().isEmpty() ? "" : " Left out: " + coverage.leftOut().entrySet()
+                        .stream().map(entry -> entry.getKey().displayName().toLowerCase(Locale.ROOT)
+                                + " (" + Formats.number(entry.getValue()) + ")")
+                        .collect(Collectors.joining(", ")) + "."));
+        if (coverage.notExamined().isEmpty()) {
+            return;
+        }
+        line("");
+        line("INCOMPLETE: this result does not cover the whole project. Not examined:");
+        coverage.notExamined().stream().limit(MAXIMUM_PATHS).forEach(this::writeNotExamined);
+        int more = coverage.notExamined().size() - MAXIMUM_PATHS;
+        if (more > 0) {
+            line("  and " + Formats.number(more) + " more");
+        }
+        line("To leave something out on purpose, use --exclude. "
+                + "For large files, there is also --max-file-size.");
+    }
+
+    private void writeNotExamined(SkippedPath path) {
+        line("  " + GitText.clean(path.relativePath()) + " ("
+                + path.reason().displayName().toLowerCase(Locale.ROOT) + ")");
+    }
+
+    private void line(String content) {
+        text.append(content).append(System.lineSeparator());
+    }
+}

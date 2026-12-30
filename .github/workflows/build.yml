@@ -34,12 +34,51 @@ jobs:
       - name: Run all tests and build the .jar
         run: mvn --batch-mode --no-transfer-progress package
 
+      - name: Try the packed command line
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item target/leaklens-*-cli.zip) target/try
+          $leaklens = Resolve-Path target/try/leaklens-cli/leaklens.cmd
+          $folder = New-Item -ItemType Directory 'target/try/my project'
+          Set-Location $folder
+          function Expect([int] $Code, [string[]] $Arguments) {
+              & $leaklens @Arguments
+              if ($LASTEXITCODE -ne $Code) { throw "Expected $Code, but got ${LASTEXITCODE}: $Arguments" }
+          }
+          Expect 0 @('version')
+          Expect 4 @('scan') # An empty folder.
+          Set-Content a.yml 'a: b'
+          Expect 0 @('scan')
+          New-Item -ItemType Directory docs | Out-Null
+          Set-Content docs/b.yml 'password: sunflower'
+          Expect 1 @('scan', '.')
+          Expect 1 @('scan', '--format', 'json', '--output', 'report.json')
+          if ((Get-Content report.json -Raw | ConvertFrom-Json).findings[0].path -ne 'docs/b.yml') { throw 'Wrong path' }
+          Expect 0 @('scan', '--exclude', 'docs\*.yml')
+          Expect 2 @('scan', '--unknown')
+          # A project must not be able to supply the Java program.
+          Copy-Item "$env:SystemRoot/System32/whoami.exe" java.exe
+          $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+          $env:JAVA_HOME = ''
+          Expect 0 @('version')
+          $env:PATH = "$env:SystemRoot\System32"
+          Expect 3 @('version')
+          exit 0 # Otherwise the last expected code would fail this step.
+
       - name: Keep the test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
           path: target/surefire-reports/
+          retention-days: 14
+
+      - name: Keep the command line
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leaklens-cli
+          path: target/leaklens-*-cli.zip
+          if-no-files-found: error
           retention-days: 14
 
       - name: Keep the .jar

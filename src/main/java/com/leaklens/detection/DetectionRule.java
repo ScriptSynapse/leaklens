@@ -29,6 +29,9 @@ public abstract class DetectionRule {
         return id;
     }
 
+    /** Says in a few words what the rule finds. */
+    public abstract String description();
+
     /** Confidence that a match is a credential, before its context is considered. */
     protected final int baseConfidence() {
         return baseConfidence;

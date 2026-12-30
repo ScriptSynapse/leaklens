@@ -55,6 +55,7 @@ public class PatternCatalog {
             if (key.startsWith(FORMAT) && key.endsWith(TYPE)) {
                 String prefix = key.substring(0, key.length() - TYPE.length());
                 rules.add(new PatternRule(prefix.substring(FORMAT.length()),
+                        required(prefix + ".description"),
                         CredentialType.valueOf(required(key)),
                         Integer.parseInt(required(prefix + ".confidence")),
                         Pattern.compile(required(prefix + ".pattern")),

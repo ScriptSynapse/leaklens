@@ -10,7 +10,10 @@ import com.leaklens.exception.InvalidDirectoryException;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.exception.ScanFailedException;
 import com.leaklens.model.Coverage;
+import com.leaklens.model.Finding;
 import com.leaklens.model.ScanResult;
+import com.leaklens.model.SkippedPath;
+import com.leaklens.scanner.PathExclusions;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.service.ScanListener;
 import com.leaklens.service.ScanService;
@@ -25,19 +28,36 @@ public class ProjectCheck {
 
     private static final int KEY_BYTES = 32;
 
+    private final DetectionEngine engine = DetectionEngine.createDefault();
+    private final SourceAnalyzer analyzer;
     private final ScanService scans;
 
-    public ProjectCheck(ScanOptions options) {
+    public ProjectCheck(ScanOptions options, PathExclusions exclusions) {
         byte[] key = new byte[KEY_BYTES];
         new SecureRandom().nextBytes(key);
-        this.scans = new ScanService(options,
-                new SourceAnalyzer(DetectionEngine.createDefault(), new Fingerprinter(key)));
+        this.analyzer = new SourceAnalyzer(engine, new Fingerprinter(key));
+        this.scans = new ScanService(options, exclusions, analyzer);
     }
 
     /** Checks all files in a folder. Interrupting the current thread cancels the check. */
     public CheckReport run(Path folder, ScanListener listener)
             throws InvalidDirectoryException, ScanCancelledException, ScanFailedException {
         ScanResult result = scans.scan(folder, listener);
-        return new CheckReport(result.findings(), Coverage.of(result.discovery()));
+        Coverage coverage = Coverage.of(result.discovery());
+        return new CheckReport(result.findings().stream().map(this::withSafePath).toList(),
+                new Coverage(coverage.filesExamined(), coverage.notExamined().stream()
+                        .map(path -> new SkippedPath(
+                                analyzer.hideCredentials(path.relativePath()), path.reason()))
+                        .toList(), coverage.leftOut()),
+                engine.descriptions());
+    }
+
+    /** The name of a file can contain a credential too, and reports go to logs and other tools. */
+    private Finding withSafePath(Finding finding) {
+        String path = analyzer.hideCredentials(finding.getRelativePath());
+        return path.equals(finding.getRelativePath()) ? finding
+                : new Finding(finding.getType(), path, finding.getLineNumber(),
+                        finding.getConfidence(), finding.getMaskedPreview(), finding.getRisk(),
+                        finding.getFingerprint(), finding.getPlace());
     }
 }

@@ -21,6 +21,7 @@
         <sqlite.version>3.55.0.0</sqlite.version>
         <pdfbox.version>3.0.8</pdfbox.version>
         <junit.version>5.14.5</junit.version>
+        <json-schema.version>3.0.9</json-schema.version>
     </properties>
 
     <dependencies>
@@ -53,6 +54,13 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Checks JSON and SARIF reports in tests; never shipped with the application -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>${json-schema.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -126,6 +134,27 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.5.0</version>
+            </plugin>
+            <!-- Packs target/leaklens-<version>-cli.zip during "mvn package" -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.8.0</version>
+                <executions>
+                    <execution>
+                        <id>command-line</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <descriptors>
+                                <descriptor>packaging/cli/assembly.xml</descriptor>
+                            </descriptors>
+                            <attach>false</attach>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <!-- Collects the libraries for the installer. Used by packaging/build-installer.ps1 -->
             <plugin>

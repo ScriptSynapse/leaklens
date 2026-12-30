@@ -21,6 +21,11 @@ public class HighEntropyRule extends AssignmentRule {
     }
 
     @Override
+    public String description() {
+        return "Value that looks randomly generated";
+    }
+
+    @Override
     protected List<Candidate> examine(SourceText source, List<Assignment> assignments) {
         List<Candidate> candidates = new ArrayList<>();
         Set<Integer> examined = new HashSet<>();

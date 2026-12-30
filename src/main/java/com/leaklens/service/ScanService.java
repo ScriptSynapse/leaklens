@@ -30,6 +30,7 @@ import com.leaklens.model.SkipReason;
 import com.leaklens.model.SkippedPath;
 import com.leaklens.model.SourceFile;
 import com.leaklens.scanner.FileDiscoveryEngine;
+import com.leaklens.scanner.PathExclusions;
 import com.leaklens.scanner.ScanOptions;
 import com.leaklens.scanner.SourceReader;
 
@@ -45,7 +46,11 @@ public class ScanService {
     private final RiskCalculator riskCalculator = new RiskCalculator();
 
     public ScanService(ScanOptions options, SourceAnalyzer analyzer) {
-        this.discoveryEngine = new FileDiscoveryEngine(options);
+        this(options, PathExclusions.NONE, analyzer);
+    }
+
+    public ScanService(ScanOptions options, PathExclusions exclusions, SourceAnalyzer analyzer) {
+        this.discoveryEngine = new FileDiscoveryEngine(options, exclusions);
         this.reader = new SourceReader(options.maxFileSizeBytes());
         this.analyzer = analyzer;
     }

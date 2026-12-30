@@ -54,7 +54,9 @@ flowchart TD
 |---|---|
 | `controller` | `MainController`, one controller for each screen, `ForensicsContext`, `Background`, `ScanTask`, `InvestigationTask` |
 | `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ExposureTimelineService`, `SecretLineageService`, `BlastRadiusService`, `RemediationVerificationService`, `ExposureCaseService`, `ReportService`, `NoteGuard`, `DataFolder` |
-| `project` | `ProjectCheck`, `CheckReport`: a check without the scan history, for the planned command line |
+| `project` | `ProjectCheck`, `CheckReport`: a check without the scan history |
+| `output` | `OutputFormat` with one class each for text, JSON and SARIF |
+| `cli` | `LeakLensCli`, `CommandLine`, `ScanCommand`, `ExitCode`: the [command line](COMMAND_LINE.md) |
 | `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
 | `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy`, `CredentialMask` |
 | `git` | `GitProgram`, `GitRepository`, `GitCommands`, `GitHistoryReader` |
@@ -110,6 +112,8 @@ Every skipped file or folder is recorded with a reason. The types, folders and s
 `ProjectCheck` runs the same scan with a random key that only exists in memory, and saves nothing. Its `CheckReport` contains the `Coverage`: a file that is unreadable or too large leaves a gap, and a check with a gap, or without any file, is never clean.
 
 Each finding of a new scan has a `FindingPlace` with the rule, the column and an identifier such as `LL-3A9C21F04B7D`. The identifier is made from the rule, file, name and position among equals, and never from the credential. The scan history does not keep it yet.
+
+`CommandLine` runs one command and returns an `ExitCode`. `LeakLensCli` starts it and handles Ctrl+C: Java then runs a second thread, which interrupts the scan, waits until it has stopped and ends the program with code 4. `PathExclusions` compares patterns without regular expressions, so no pattern can take very long.
 
 ## 4. Detection
 
@@ -396,12 +400,13 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 535 tests. Those for Git history need Git.
+`mvn test` runs 623 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
 | Structure | `ArchitectureTest` fails if anything but the user interface uses JavaFX, or if a project check uses the database |
 | Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
+| Command line | `LeakLensCliTest` starts the program and checks its exit codes. `OutputFormatTest` compares reports with the official SARIF schema and the published JSON schema |
 | Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting |
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |

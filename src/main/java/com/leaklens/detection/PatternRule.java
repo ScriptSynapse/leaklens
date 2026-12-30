@@ -13,6 +13,7 @@ public class PatternRule extends DetectionRule {
 
     static final String SECRET_GROUP = "secret";
 
+    private final String description;
     private final CredentialType type;
     private final Pattern pattern;
     private final List<String> requiredTexts;
@@ -22,15 +23,21 @@ public class PatternRule extends DetectionRule {
      * @param requiredTexts every match contains at least one of these, for example "AKIA". An
      *                      empty list means that there is no such text
      */
-    public PatternRule(String id, CredentialType type, int baseConfidence, Pattern pattern,
+    public PatternRule(String id, String description, CredentialType type, int baseConfidence, Pattern pattern,
             List<String> requiredTexts) {
         super(id, baseConfidence);
         if (!pattern.namedGroups().containsKey(SECRET_GROUP)) {
             throw new IllegalArgumentException("Pattern needs a group named \"secret\": " + id);
         }
+        this.description = description;
         this.type = type;
         this.pattern = pattern;
         this.requiredTexts = List.copyOf(requiredTexts);
+    }
+
+    @Override
+    public String description() {
+        return description;
     }
 
     @Override
