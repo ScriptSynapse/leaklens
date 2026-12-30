@@ -7,6 +7,9 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.leaklens.config.AppInfo;
 import com.leaklens.database.Database;
@@ -23,6 +26,10 @@ public record DataFolder(Path path) {
     private static final DateTimeFormatter NAME_OF_TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss");
 
+    /** How Windows names the folder of an installed package: name, version, ..., publisher. */
+    private static final Pattern PACKAGE =
+            Pattern.compile("([^_]+)_[0-9.]+_[^_]*_[^_]*_([a-z0-9]{13})");
+
     /**
      * Returns the usual folder, which Windows reserves for the data of programs. A development
      * version has a folder of its own. Otherwise it would upgrade the user's real history, which
@@ -30,17 +37,57 @@ public record DataFolder(Path path) {
      */
     public static DataFolder current() {
         String localData = System.getenv("LOCALAPPDATA");
-        // Only Windows has this variable.
-        return localData == null || localData.isBlank()
-                ? earlier() : new DataFolder(Path.of(localData, folderName()));
+        if (localData == null || localData.isBlank()) { // Only Windows has this variable.
+            return firstVersion();
+        }
+        return ofStore(Path.of(localData), System.getProperty("jpackage.app-path"))
+                .orElseGet(() -> new DataFolder(Path.of(localData, folderName())));
     }
 
     private static String folderName() {
         return AppInfo.isDevelopmentVersion() ? "LEAKLENS-dev" : "LEAKLENS";
     }
 
-    /** Returns the folder that version 1 used. */
+    /**
+     * Returns the folder of the edition from the Microsoft Store, if this is that edition.
+     *
+     * <p>In other folders, Windows would secretly store new files of a Store app somewhere else,
+     * but change files of the other edition in place. A database and its journal could then be
+     * separated. This folder is real, and Windows deletes it with the app.
+     *
+     * @param program full path of the running program, or null if it was not started by jpackage
+     */
+    static Optional<DataFolder> ofStore(Path localData, String program) {
+        if (program == null) {
+            return Optional.empty();
+        }
+        Path installed = Path.of(program).getParent();
+        Matcher name = PACKAGE.matcher(String.valueOf(installed.getFileName()));
+        if (!name.matches()) {
+            return Optional.empty();
+        }
+        Path reserved = localData.resolve("Packages")
+                .resolve(name.group(1) + "_" + name.group(2)).resolve("LocalState");
+        return Files.isDirectory(reserved) ? Optional.of(new DataFolder(reserved))
+                : Optional.empty();
+    }
+
+    /**
+     * Returns the folder whose history is copied the first time. For the edition from the Store,
+     * that is the folder of the other edition, if there is one.
+     */
     public static DataFolder earlier() {
+        String localData = System.getenv("LOCALAPPDATA");
+        if (localData != null && !localData.isBlank()) {
+            DataFolder other = new DataFolder(Path.of(localData, folderName()));
+            if (!other.equals(current()) && Files.exists(other.database())) {
+                return other;
+            }
+        }
+        return firstVersion();
+    }
+
+    private static DataFolder firstVersion() {
         return new DataFolder(Path.of(System.getProperty("user.home"), ".leaklens"));
     }
 

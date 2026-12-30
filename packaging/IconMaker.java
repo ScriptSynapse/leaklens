@@ -22,6 +22,9 @@ import javax.imageio.ImageIO;
  * small ones stay sharp. Only needed when the design changes. Run it from the project folder:
  *
  * <pre>java packaging/IconMaker.java</pre>
+ *
+ * With a folder as argument, it draws the images for the Microsoft Store package there instead.
+ * With a folder and a size, it draws one image, such as the icon of 300 pixels for the listing.
  */
 class IconMaker {
 
@@ -29,11 +32,28 @@ class IconMaker {
     private static final int[] WINDOW_SIZES = {16, 32, 48, 256};
 
     public static void main(String[] args) throws IOException {
+        if (args.length == 1) {
+            drawStoreImages(Path.of(args[0]));
+            return;
+        }
+        if (args.length == 2) {
+            int size = Integer.parseInt(args[1]);
+            Files.write(Path.of(args[0], "icon-" + size + ".png"), png(draw(size)));
+            return;
+        }
         for (int size : WINDOW_SIZES) {
             String name = size == 256 ? "leaklens.png" : "leaklens-" + size + ".png";
             Files.write(Path.of("src/main/resources/icons", name), png(draw(size)));
         }
         Files.write(Path.of("packaging/leaklens.ico"), ico());
+    }
+
+    private static void drawStoreImages(Path folder) throws IOException {
+        Files.write(folder.resolve("StoreLogo.png"), png(draw(50)));
+        for (int size : new int[] {44, 150}) {
+            Files.write(folder.resolve("Square" + size + "x" + size + "Logo.png"),
+                    png(draw(size)));
+        }
     }
 
     private static BufferedImage draw(int size) {

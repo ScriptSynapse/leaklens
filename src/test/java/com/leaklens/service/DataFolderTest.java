@@ -87,4 +87,18 @@ class DataFolderTest {
         return services.scanRunner(ScanOptions.defaults())
                 .run(project.toString(), new SilentListener(), () -> { });
     }
+
+    @Test
+    void usesTheFolderThatWindowsReservesForAStoreApp() throws Exception {
+        Path reserved = Files.createDirectories(
+                folder.resolve("Packages/12345.LEAKLENS_8wekyb3d8bbwe/LocalState"));
+        String apps = "C:\\Program Files\\WindowsApps\\";
+
+        assertEquals(new DataFolder(reserved), DataFolder.ofStore(folder,
+                apps + "12345.LEAKLENS_2.1.1.0_x64__8wekyb3d8bbwe\\LEAKLENS.exe").orElseThrow());
+        for (String other : new String[] {null, "C:\\LEAKLENS.exe", "C:\\Programs\\LEAKLENS\\x.exe",
+                apps + "Other_2.1.1.0_x64__8wekyb3d8bbwe\\LEAKLENS.exe"}) {
+            assertTrue(DataFolder.ofStore(folder, other).isEmpty(), "not the Store edition");
+        }
+    }
 }
