@@ -46,6 +46,7 @@
             </VBox>
             <Region VBox.vgrow="ALWAYS"/>
             <Label fx:id="systemStatus" text="Checking components..." styleClass="system-status"/>
+            <Label fx:id="version" styleClass="muted, system-status"/>
         </VBox>
     </left>
     <center>

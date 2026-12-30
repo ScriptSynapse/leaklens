@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.LeakLensApp;
 import com.leaklens.SyntheticSecrets;
+import com.leaklens.config.Theme;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
@@ -30,7 +31,10 @@ import com.leaklens.service.ApplicationServices;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -40,6 +44,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.layout.Pane;
 import javafx.scene.text.Text;
+import javafx.stage.Stage;
 
 /** Uses the real screens the way a person would, without opening a window. */
 class MainViewTest {
@@ -454,6 +459,76 @@ class MainViewTest {
         });
 
         waitUntil("the dashboard opens", () -> !scene.lookup("#navigation").isDisabled());
+    }
+
+    @Test
+    void remembersTheChosenThemeWithoutSavingOtherFields() throws Exception {
+        openWindow();
+        assertEquals(1, onFx(() -> scene.getStylesheets().size()));
+        onFx(() -> {
+            ((TextInputControl) find(SETTINGS, "#sizeField")).setText("9");
+            themeChoice().setValue(new Choice<>(Theme.LIGHT.displayName(), Theme.LIGHT));
+            return null;
+        });
+
+        assertTrue(onFx(() -> scene.getStylesheets().getLast().endsWith("light.css")));
+        waitUntil("the theme is saved", () -> controller.savedTheme() == Theme.LIGHT);
+        onFx(() -> {
+            controller.shutdown();
+            return null;
+        });
+        openWindow();
+        assertTrue(onFx(() -> scene.getStylesheets().getLast().endsWith("light.css")));
+        assertEquals("5", onFx(() -> ((TextInputControl) find(SETTINGS, "#sizeField")).getText()));
+    }
+
+    @Test
+    void warnsBeforeClosingOnlyIfSomethingWouldBeLost() throws Exception {
+        openWindow();
+        assertEquals(List.of(), onFx(controller::findLosses));
+        // Checked in the same action that starts the scan, so it cannot have finished yet.
+        assertTrue(onFx(() -> {
+            ((TextField) find(NEW_SCAN, "#folderField")).setText(project.toString());
+            ((ButtonBase) find(NEW_SCAN, "#startButton")).fire();
+            return controller.findLosses();
+        }).getFirst().contains("scan is still running"));
+        waitUntil("the scan is finished", () -> find(NEW_SCAN, "#resultPanel").isVisible());
+        assertEquals(List.of(), onFx(controller::findLosses));
+
+        navigate("#findingsButton");
+        waitUntil("the findings are listed", () -> findings().getItems().size() == 2);
+        select(0);
+        editDecision(FindingStatus.UNDER_REVIEW, "Rotated on Monday");
+        select(1); // An unsaved change still counts when another finding is shown.
+        assertTrue(onFx(controller::findLosses).getFirst().contains("status or note"));
+
+        onFx(() -> {
+            ((TextInputControl) find(SETTINGS, "#sizeField")).setText("9");
+            return null;
+        });
+        assertEquals(2, onFx(controller::findLosses).size());
+    }
+
+    @Test
+    void pressingEnterInAConfirmationLosesNothing() throws Exception {
+        openWindow();
+        onFx(() -> {
+            Stage window = new Stage();
+            window.setScene(scene);
+            ButtonType confirm = new ButtonType("Delete");
+            ButtonType cancel = ButtonType.CANCEL;
+            Alert alert = Dialogs.create(window, "Delete it?", "It is gone.", confirm, cancel);
+
+            assertFalse(((Button) alert.getDialogPane().lookupButton(confirm)).isDefaultButton());
+            assertTrue(((Button) alert.getDialogPane().lookupButton(cancel)).isDefaultButton());
+            assertEquals(scene.getStylesheets(), alert.getDialogPane().getStylesheets());
+            return null;
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private ComboBox<Choice<Theme>> themeChoice() {
+        return (ComboBox<Choice<Theme>>) find(SETTINGS, "#themeChoice");
     }
 
     private Path dataFolder() {

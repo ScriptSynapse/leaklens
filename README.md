@@ -55,7 +55,7 @@ Searching for secrets is not a new idea. LEAKLENS combines it with context analy
 | Remediation | Recommends steps for each type of credential, and keeps your status and notes |
 | Reports | Saves a scan as PDF or CSV, without the secrets |
 | Dashboard | Shows totals, open risks, the trend of the last scanned project and recent scans |
-| Settings | Lets you choose file types, skipped folders, the largest file size and the report folder |
+| Settings | Lets you choose a dark or light theme, file types, skipped folders, the largest file size and the report folder |
 
 ## Screenshots
 
@@ -263,7 +263,7 @@ Reports contain the project's folder path, which can include your Windows user n
 
 ## Settings
 
-You can change the file types, skipped folders, largest file size and suggested report folder. Changes apply to new scans. If the settings file is damaged, LEAKLENS uses the default settings and says so.
+You can change the file types, skipped folders, largest file size and suggested report folder. Changes to scanning apply to new scans. A new theme is used and saved at once. If the settings file is damaged, LEAKLENS uses the default settings and says so.
 
 ## Security and privacy
 
@@ -281,6 +281,8 @@ LEAKLENS keeps its data in the `.leaklens` folder of your user folder and writes
 | `leaklens.db` | Scan history, statuses and notes |
 | `fingerprint.key` | The key for fingerprints. If it is lost, old findings can no longer be matched |
 | `settings.properties` | Your settings |
+| `window.properties` | The size and position of the window |
+| `leaklens.lock` | Prevents two copies of LEAKLENS from running at once |
 
 ## Architecture
 
@@ -370,7 +372,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 309 tests in one to two minutes. No windows open.
+This runs 322 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|

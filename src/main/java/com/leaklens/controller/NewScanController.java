@@ -103,7 +103,7 @@ class NewScanController implements Screen {
 
     @FXML
     private void startScan() {
-        if (task != null && task.isRunning()) {
+        if (isScanning()) {
             return;
         }
         message.setText("");
@@ -144,6 +144,11 @@ class NewScanController implements Screen {
     @FXML
     private void openComparison() {
         navigator.openComparison(lastScan);
+    }
+
+    /** Not the same as isRunning, which is still false for a moment after the scan was started. */
+    boolean isScanning() {
+        return task != null && !task.isDone();
     }
 
     void shutdown() {

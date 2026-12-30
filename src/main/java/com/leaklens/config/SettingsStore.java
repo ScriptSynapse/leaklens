@@ -1,12 +1,8 @@
 package com.leaklens.config;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -19,6 +15,7 @@ public class SettingsStore {
     private static final String FOLDERS = "scan.skippedFolders";
     private static final String MEGABYTES = "scan.maximumFileSizeMb";
     private static final String REPORT_FOLDER = "reports.folder";
+    private static final String THEME = "interface.theme";
 
     private final Path file;
     private final String problem;
@@ -57,13 +54,9 @@ public class SettingsStore {
         properties.setProperty(FOLDERS, settings.foldersText());
         properties.setProperty(MEGABYTES, settings.megabytesText());
         properties.setProperty(REPORT_FOLDER, settings.reportFolder().toString());
+        properties.setProperty(THEME, settings.theme().text());
         try {
-            // Writing a second file first means a crash cannot leave half a settings file.
-            Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-            try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                properties.store(writer, "LEAKLENS settings");
-            }
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            PropertiesFile.write(file, properties, "LEAKLENS settings");
         } catch (IOException e) {
             throw new SettingsException("The settings could not be saved.",
                     "Check that the disk has free space, then try again.", e);
@@ -72,13 +65,11 @@ public class SettingsStore {
     }
 
     private static Settings read(Path file) throws IOException, SettingsException {
-        Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            properties.load(reader);
-        }
+        Properties properties = PropertiesFile.read(file);
         // Missing entries become empty text. Only the folder list may be empty.
         return Settings.parse(properties.getProperty(EXTENSIONS, ""),
                 properties.getProperty(FOLDERS, ""), properties.getProperty(MEGABYTES, ""),
-                properties.getProperty(REPORT_FOLDER, ""));
+                properties.getProperty(REPORT_FOLDER, ""),
+                Theme.fromText(properties.getProperty(THEME, "")));
     }
 }

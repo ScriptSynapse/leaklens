@@ -122,6 +122,10 @@ class FindingsController implements Screen {
         statusChoice.setValue(NEEDS_ACTION);
     }
 
+    boolean hasUnsavedChanges() {
+        return details.hasUnsavedChanges();
+    }
+
     @Override
     public void refresh() {
         background.run(() -> history.findRecentScans(SCAN_CHOICES), this::showScans, this::showError);

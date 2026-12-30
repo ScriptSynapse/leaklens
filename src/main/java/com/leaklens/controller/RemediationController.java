@@ -88,6 +88,10 @@ class RemediationController implements Screen {
         details.show(null);
     }
 
+    boolean hasUnsavedChanges() {
+        return details.hasUnsavedChanges();
+    }
+
     @Override
     public void refresh() {
         background.run(history::findTrackedFindings, this::show,

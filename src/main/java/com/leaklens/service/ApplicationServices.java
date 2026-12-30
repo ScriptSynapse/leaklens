@@ -22,7 +22,7 @@ public final class ApplicationServices {
 
     private ApplicationServices(Path dataFolder, Database database, byte[] key) {
         this.dataFolder = dataFolder;
-        this.settings = new SettingsStore(dataFolder.resolve("settings.properties"));
+        this.settings = openSettings(dataFolder);
         this.fingerprinter = new Fingerprinter(key);
         this.history = new HistoryService(database, new NoteGuard(detectionEngine, fingerprinter));
         this.reports = new ReportService(history);
@@ -31,6 +31,11 @@ public final class ApplicationServices {
     /** The folder that holds the database, the fingerprint key and the settings. */
     public static Path defaultDataFolder() {
         return Path.of(System.getProperty("user.home"), ".leaklens");
+    }
+
+    /** Reads only the settings, which is quick enough to do before the window opens. */
+    public static SettingsStore openSettings(Path dataFolder) {
+        return new SettingsStore(dataFolder.resolve("settings.properties"));
     }
 
     /** Opens the database and key in a folder, creating them the first time. */

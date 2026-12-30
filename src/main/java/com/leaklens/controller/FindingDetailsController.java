@@ -165,6 +165,12 @@ class FindingDetailsController {
         });
     }
 
+    /** Whether any finding, not only the one shown, has changes that are not saved. */
+    boolean hasUnsavedChanges() {
+        keepDraft();
+        return !drafts.isEmpty();
+    }
+
     private void keepDraft() {
         if (shown == null) {
             return;

@@ -54,7 +54,7 @@ flowchart TD
 | `database` | `Database`, `SchemaManager`, `AbstractDao` and five DAOs |
 | `reports` | `ReportWriter`, `PdfReportWriter`, `CsvReportWriter` |
 | `remediation` | `RemediationAdvisor` |
-| `config` | `Settings`, `SettingsStore` |
+| `config` | `Settings`, `SettingsStore`, `Theme`, `WindowStateStore`, `AppInfo` |
 
 [`ApplicationServices`](../src/main/java/com/leaklens/service/ApplicationServices.java) creates the services and connects them. The controllers receive it and never run SQL themselves.
 
@@ -280,6 +280,16 @@ Each screen has an FXML file for its layout and a controller for its behaviour. 
 
 The window therefore never freezes, and an old query result cannot replace a newer one.
 
+### The window
+
+| Behaviour | How it works |
+|---|---|
+| Themes | `leaklens.css` holds the shapes and the dark colours. `light.css` is added after it and only replaces colours |
+| Window position | `WindowMemory` saves the size and position when LEAKLENS closes. They are ignored if that place is no longer on a screen |
+| One copy at a time | `SingleInstance` locks a file in the data folder. Windows releases the lock even after a crash. A second copy creates a small request file, the first copy shows its window, and the second one ends. No network port is used |
+| Closing | `MainController.findLosses` lists a running scan and unsaved changes. If there are any, LEAKLENS asks first, and Enter chooses "Keep open" |
+| Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
+
 ## 10. Error handling
 
 Every expected failure extends [`LeakLensException`](../src/main/java/com/leaklens/exception/LeakLensException.java), which requires a message and a suggestion.
@@ -343,7 +353,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 309 tests.
+`mvn test` runs 322 tests.
 
 | Tests | Check |
 |---|---|

@@ -1,9 +1,12 @@
 package com.leaklens.controller;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import com.leaklens.config.AppInfo;
+import com.leaklens.config.Theme;
 import com.leaklens.database.DatabaseProbe;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
@@ -58,6 +61,8 @@ public class MainController implements Navigator {
     @FXML
     private Label systemStatus;
     @FXML
+    private Label version;
+    @FXML
     private StackPane content;
     @FXML
     private VBox startupPanel;
@@ -79,6 +84,7 @@ public class MainController implements Navigator {
                 before.setSelected(true);
             }
         });
+        version.setText("Version " + AppInfo.version());
         background.run(() -> new SystemCheckService(new DatabaseProbe()).runChecks(),
                 this::showSystemChecks, failure -> systemStatus.setText("System check failed"));
         start();
@@ -103,7 +109,8 @@ public class MainController implements Navigator {
         remediation = new RemediationController(services.history(), background);
         comparison = new ComparisonController(services.history(), background, this);
         reports = new ReportsController(services, background);
-        settings = new SettingsController(services, background);
+        settings = new SettingsController(services, background,
+                theme -> Appearance.apply(content.getScene(), theme));
         addScreen("dashboard", dashboard, dashboardButton);
         addScreen("new-scan", newScan, newScanButton);
         addScreen("findings", findings, findingsButton);
@@ -163,6 +170,36 @@ public class MainController implements Navigator {
     /** Lets tests save a report without the file dialog of the operating system. */
     ReportsController reports() {
         return reports;
+    }
+
+    /** The theme to open the window with. */
+    public Theme savedTheme() {
+        return ApplicationServices.openSettings(dataFolder).current().theme();
+    }
+
+    /** Asks before closing if something would be lost. Returns true if the window may close. */
+    public boolean confirmClose() {
+        List<String> losses = findLosses();
+        return losses.isEmpty() || Dialogs.confirm(content.getScene().getWindow(),
+                "Close LEAKLENS?", String.join("\n", losses), "Close anyway", "Keep open");
+    }
+
+    /** Explains what closing now would lose. */
+    List<String> findLosses() {
+        List<String> losses = new ArrayList<>();
+        if (newScan == null) {
+            return losses; // The screens do not exist yet.
+        }
+        if (newScan.isScanning()) {
+            losses.add("A scan is still running. It will stop, and its results are not saved.");
+        }
+        if (findings.hasUnsavedChanges() || remediation.hasUnsavedChanges()) {
+            losses.add("You have changed a finding's status or note without saving it.");
+        }
+        if (settings.hasUnsavedChanges()) {
+            losses.add("You have changed the settings without saving them.");
+        }
+        return losses;
     }
 
     /** Stops a running scan and waits briefly for unfinished saving. */

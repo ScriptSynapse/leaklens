@@ -1,5 +1,7 @@
 package com.leaklens;
 
+import javax.swing.JOptionPane;
+
 import javafx.application.Application;
 
 /**
@@ -15,6 +17,15 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        Application.launch(LeakLensApp.class, args);
+        try {
+            Application.launch(LeakLensApp.class, args);
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            // An installed copy has no console, and JavaFX may be what failed.
+            JOptionPane.showMessageDialog(null, "LEAKLENS could not start.\n"
+                    + "Restart the computer or install LEAKLENS again. Your scan history is kept.",
+                    "LEAKLENS", JOptionPane.ERROR_MESSAGE);
+            System.exit(1);
+        }
     }
 }
