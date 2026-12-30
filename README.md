@@ -4,7 +4,7 @@
 
 > Find the secrets. Understand the exposure. Prioritise the risk. Prevent the next leak.
 
-LEAKLENS is a Java desktop application that finds passwords, API keys and other credentials left in source code. It explains how risky each one is, recommends how to fix it, and checks in later scans whether it is really gone.
+LEAKLENS is a Windows desktop application, written in Java, that finds passwords, API keys and other credentials left in source code. It explains how risky each one is, recommends how to fix it, and checks in later scans whether it is really gone.
 
 Everything happens on your computer. Files are never uploaded, and detected secrets are never stored.
 
@@ -17,7 +17,7 @@ Everything happens on your computer. Files are never uploaded, and detected secr
 - [Screenshots](#screenshots)
 - [Technology](#technology)
 - [Installation](#installation)
-- [Running LEAKLENS](#running-leaklens)
+- [Running from the source code](#running-from-the-source-code)
 - [Using LEAKLENS](#using-leaklens)
 - [Sample projects](#sample-projects)
 - [How detection works](#how-detection-works)
@@ -108,10 +108,19 @@ The screenshots show an invented project.
 | Apache PDFBox | 3.0 | PDF reports |
 | Maven | 3.9 or later | Build management |
 | JUnit | 5.14 | Testing |
+| jpackage and WiX | JDK 21, WiX 3.14 | Windows installer |
 
 ## Installation
 
-LEAKLENS was built and tested on Windows 11. You need:
+LEAKLENS runs on 64-bit Windows 11. Run `LEAKLENS-2.0.0.exe` and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+
+The installer is not part of this repository, but you can [build it](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
+
+The database needs no setup. LEAKLENS creates it the first time it starts.
+
+## Running from the source code
+
+You need:
 
 - [JDK 21](https://adoptium.net/temurin/releases/?version=21), with `JAVA_HOME` pointing to it
 - [Maven 3.9 or later](https://maven.apache.org/download.cgi), with its `bin` folder on `PATH`
@@ -135,23 +144,17 @@ LEAKLENS was built and tested on Windows 11. You need:
    cd leaklens
    ```
 
-The database needs no setup. LEAKLENS creates it the first time it starts.
+4. Start LEAKLENS:
 
-## Running LEAKLENS
-
-```powershell
-mvn javafx:run
-```
+   ```powershell
+   mvn javafx:run
+   ```
 
 The first start needs an internet connection, because Maven downloads the libraries. LEAKLENS itself never uses one.
 
 In VS Code, open the project folder, install the recommended Java extensions and start the **Run LEAKLENS** configuration with `F5`.
 
-| Problem | Solution |
-|---|---|
-| `mvn` is not recognised | Add Maven's `bin` folder to `PATH`, then open a new terminal |
-| "LEAKLENS is built with Java 21" | Set `JAVA_HOME` to the JDK 21 folder, then open a new terminal |
-| "Unsupported JavaFX configuration" | This warning can appear in VS Code and during tests. It is harmless |
+If something does not work, see [troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Using LEAKLENS
 
@@ -160,6 +163,8 @@ In VS Code, open the project folder, install the recommended Java extensions and
 3. Replace the exposed credential wherever it is used, and take it out of the code.
 4. Set the finding's status, add a note if you like, and select **Save**.
 5. Scan the folder again, then select **Compare with previous** to see what changed.
+
+The [user guide](docs/USER_GUIDE.md) explains each step.
 
 | Screen | Purpose |
 |---|---|
@@ -318,6 +323,7 @@ flowchart TD
 leaklens/
   pom.xml                      Maven configuration
   docs/                        Documentation and screenshots
+  packaging/                   Installer script, icon and third-party licenses
   reports/                     A place for your own reports (contents not committed)
   src/main/java/com/leaklens/
     Main.java                  Entry point
@@ -418,13 +424,17 @@ Detection was measured on the source code of Java itself: 8,616 files, 137 MB, u
 
 - Scanning the Git history
 - Detection rules defined by the user
-- An installer that does not need Maven
+- A digital signature for the installer
 
 ## More documentation
 
+- [Installation guide](docs/INSTALLATION.md): install, update, uninstall and build the installer
+- [User guide](docs/USER_GUIDE.md): from the first scan to a checked fix
+- [Troubleshooting](docs/TROUBLESHOOTING.md): problems and what to do
+- [Test report](docs/TEST_REPORT.md): what was tested in version 2.0.0, and what was not
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
 
 ## License
 
-LEAKLENS is available under the [MIT License](LICENSE).
+LEAKLENS is available under the [MIT License](LICENSE). The installer also contains Java, JavaFX and other libraries with [their own licenses](packaging/THIRD_PARTY_NOTICES.txt).

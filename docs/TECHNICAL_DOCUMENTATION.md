@@ -1,6 +1,6 @@
 # LEAKLENS technical documentation
 
-This document explains how LEAKLENS 1.0.0 is built and why. To install and use it, start with the [README](../README.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
+This document explains how LEAKLENS 2.0.0 is built and why. To install and use it, see the [installation guide](INSTALLATION.md) and the [user guide](USER_GUIDE.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
 
 1. [Overview](#1-overview)
 2. [Architecture](#2-architecture)
@@ -15,8 +15,9 @@ This document explains how LEAKLENS 1.0.0 is built and why. To install and use i
 11. [Security](#11-security)
 12. [Java concepts](#12-java-concepts)
 13. [Testing](#13-testing)
-14. [Design decisions](#14-design-decisions)
-15. [Limits](#15-limits)
+14. [Packaging](#14-packaging)
+15. [Design decisions](#15-design-decisions)
+16. [Limits](#16-limits)
 
 ## 1. Overview
 
@@ -397,7 +398,30 @@ Some details are worth knowing:
 - **Hostile input**, such as a megabyte of repeated quotation marks, must be scanned within a time limit.
 - **Interface tests** use the real screens without opening a window, and check that no label or button is cut off in the smallest window.
 
-## 14. Design decisions
+## 14. Packaging
+
+[`build-installer.ps1`](../packaging/build-installer.ps1) builds the installer from the source code.
+
+```mermaid
+flowchart LR
+    M["Maven<br/>tests, .jar and libraries"] --> I["jpackage<br/>program folder with Java"]
+    I --> W["jpackage and WiX<br/>.msi inside an .exe"]
+    W --> H["SHA-256 file"]
+```
+
+| Decision | Reason |
+|---|---|
+| The program folder is built first, and the installer from that folder | What is tested is what is installed |
+| Only the needed parts of Java are included | The installer is about 51 MB, and users do not need Java |
+| Installed for one user, in `%LOCALAPPDATA%\Programs\LEAKLENS` | No administrator rights are needed |
+| Program and data are in separate folders | Updating or uninstalling cannot delete the scan history. jpackage would normally use `%LOCALAPPDATA%\LEAKLENS`, which holds the data |
+| The upgrade code never changes | Windows recognises a newer version and replaces the old one |
+| One rule is added to the template of jpackage | Without it, WiX refuses to build, because nothing removes the folder `Programs`. Windows only removes it if it is empty |
+| The installer is not signed | A certificate costs money. Windows therefore warns about it, and users can check the SHA-256 value |
+
+The version comes from `pom.xml` and appears in the application, the installer and Windows. [`IconMaker`](../packaging/IconMaker.java) draws the icon in every size, so the window, shortcuts and installer look the same.
+
+## 15. Design decisions
 
 | Decision | Reason |
 |---|---|
@@ -411,7 +435,7 @@ Some details are worth knowing:
 | No dependency injection framework | One class connects the services, which is enough for this size |
 | PDFBox | Java cannot create PDF files itself |
 
-## 15. Limits
+## 16. Limits
 
 - Finding every secret cannot be guaranteed, and some findings will be false alarms.
 - Only the current files are scanned, not the Git history.
@@ -422,4 +446,4 @@ Some details are worth knowing:
 - Values built from several joined strings are not reassembled, except private keys.
 - Algorithm names that look random can still be reported, normally as Low.
 
-Possible next steps are scanning the Git history, rules defined by the user, and an installer that does not need Maven.
+Possible next steps are scanning the Git history, rules defined by the user, and a digital signature for the installer.

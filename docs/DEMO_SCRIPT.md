@@ -1,16 +1,10 @@
 # Demonstration script
 
-A live demonstration of about 10 minutes. It uses an invented online shop from this repository, so no real credential is ever shown. The numbers below were checked with version 1.0.0.
+A live demonstration of about 10 minutes. It uses an invented online shop from this repository, so no real credential is ever shown. The numbers below were checked with version 2.0.0.
 
 ## Before the presentation
 
-1. Run the application once while you are online, so that Maven has downloaded everything it needs:
-
-   ```powershell
-   mvn javafx:run
-   ```
-
-   Then close it. After this, `mvn -o javafx:run` also starts it without internet access.
+1. [Install LEAKLENS](INSTALLATION.md), so that it starts without Maven or internet access. Open it once, then close it.
 
 2. Copy the sample project, so that you can change it freely:
 
@@ -130,8 +124,7 @@ A live demonstration of about 10 minutes. It uses an invented online shop from t
 
 | Problem | What to do |
 |---|---|
-| The application does not start | Run `mvn -version`. It must report Java 21 |
-| Maven cannot download something | Use `mvn -o javafx:run` |
+| The application does not start | See [troubleshooting](TROUBLESHOOTING.md#starting), or run `mvn -o javafx:run` in the project folder |
 | The numbers differ | You probably scanned a changed copy. Delete it and copy the project again |
 | Nothing else helps | Continue with the screenshots |
 
