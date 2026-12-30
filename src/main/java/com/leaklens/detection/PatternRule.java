@@ -45,8 +45,9 @@ public class PatternRule extends DetectionRule {
         while (matcher.find()) {
             String value = matcher.group(SECRET_GROUP);
             if (isPlausible(value)) {
-                candidates.add(new Candidate(type, "", value, matcher.start(SECRET_GROUP),
-                        matcher.end(SECRET_GROUP), baseConfidence(), true));
+                candidates.add(new Candidate(id(), type, "", value,
+                        matcher.start(SECRET_GROUP), matcher.end(SECRET_GROUP), baseConfidence(),
+                        true));
             }
         }
         return candidates;

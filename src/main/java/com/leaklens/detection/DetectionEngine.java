@@ -3,6 +3,7 @@ package com.leaklens.detection;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.TreeMap;
 
 import com.leaklens.scanner.SourceText;
 
@@ -50,13 +51,42 @@ public class DetectionEngine {
             // Each rule class supplies its own detect method; this loop treats them all alike.
             matches.addAll(rule.detect(source));
         }
+        List<Assignment> assignments = List.of();
         if (!assignmentRules.isEmpty()) {
-            List<Assignment> assignments = parser.parse(source);
+            assignments = parser.parse(source);
             for (AssignmentRule rule : assignmentRules) {
                 matches.addAll(rule.examine(source, assignments));
             }
         }
-        return removeOverlaps(matches);
+        return addPlaces(source, removeOverlaps(matches), assignments);
+    }
+
+    /**
+     * A known format is recognised without looking at its name, so the name is added here. A
+     * password inside an address belongs to the name of the address.
+     */
+    private static List<Candidate> addPlaces(SourceText source, List<Candidate> matches,
+            List<Assignment> assignments) {
+        if (matches.isEmpty()) {
+            return matches; // The usual case, so nothing else is worked out.
+        }
+        TreeMap<Integer, Assignment> byStart = new TreeMap<>();
+        for (Assignment assignment : assignments) {
+            // Several syntaxes can match the same value. The longest one contains all others.
+            byStart.merge(assignment.start(), assignment,
+                    (first, second) -> second.end() > first.end() ? second : first);
+        }
+        YamlParents parents = YamlParents.of(source);
+        List<Candidate> placed = new ArrayList<>();
+        for (Candidate match : matches) {
+            String name = match.variableName();
+            var before = byStart.floorEntry(match.start());
+            if (name.isEmpty() && before != null && match.start() < before.getValue().end()) {
+                name = before.getValue().name();
+            }
+            placed.add(match.at(parents.pathAt(match.start()) + name));
+        }
+        return placed;
     }
 
     /**

@@ -2,6 +2,7 @@ package com.leaklens.analysis;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import com.leaklens.detection.Candidate;
 import com.leaklens.detection.CredentialMask;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingPlace;
 import com.leaklens.model.SourceFile;
 import com.leaklens.scanner.SourceText;
 
@@ -49,15 +51,20 @@ public class SourceAnalyzer {
     public Analysis analyze(SourceText source) {
         List<Exposure> exposures = new ArrayList<>();
         int ignored = 0;
+        Map<List<String>, Integer> alike = new HashMap<>();
         ConnectionWords connections = new ConnectionWords(source.content());
         for (Candidate candidate : engine.detect(source)) {
             Optional<ContextAssessment> context = contextAnalyzer.analyze(candidate, source,
                     connections);
             if (context.isPresent()) {
+                int number = alike.merge(List.of(candidate.ruleId(), candidate.place()), 1,
+                        Integer::sum);
                 exposures.add(new Exposure(candidate.type(), source.file().relativePath(),
                         source.lineNumberAt(candidate.start()), context.get(),
                         CredentialMask.preview(candidate),
-                        fingerprinter.fingerprint(candidate.value())));
+                        fingerprinter.fingerprint(candidate.value()),
+                        FindingPlace.of(candidate.ruleId(), source.file().relativePath(),
+                                candidate.place(), number, source.columnAt(candidate.start()))));
             } else {
                 ignored++;
             }

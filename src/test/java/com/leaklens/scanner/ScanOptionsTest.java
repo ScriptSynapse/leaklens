@@ -19,6 +19,15 @@ class ScanOptionsTest {
     }
 
     @Test
+    void theListForDevelopersOnlyAddsTypes() {
+        ScanOptions options = ScanOptions.forDevelopers();
+
+        assertTrue(options.extensions().containsAll(ScanOptions.defaults().extensions()));
+        assertTrue(options.includesExtension("go"));
+        assertEquals(ScanOptions.defaults().excludedDirectories(), options.excludedDirectories());
+    }
+
+    @Test
     void ignoresCaseAndLeadingDots() {
         ScanOptions options = new ScanOptions(Set.of(".Java", "java"), Set.of("Build"), 10);
 

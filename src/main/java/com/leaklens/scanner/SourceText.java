@@ -33,6 +33,11 @@ public final class SourceText {
         return index >= 0 ? index + 1 : -index - 1;
     }
 
+    /** Returns the place in its line, starting at 1 and counted in Java characters. */
+    public int columnAt(int position) {
+        return position - lineStarts[lineNumberAt(position) - 1] + 1;
+    }
+
     /** Leaves out the content, so logging this object cannot reveal a secret. */
     @Override
     public String toString() {

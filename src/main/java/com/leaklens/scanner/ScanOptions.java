@@ -18,6 +18,13 @@ public record ScanOptions(Set<String> extensions, Set<String> excludedDirectorie
     private static final Set<String> DEFAULT_EXTENSIONS = Set.of("java", "py", "js", "ts", "json",
             "xml", "yaml", "yml", "properties", "env", "config", "txt");
 
+    /** Other languages, scripts and files that often hold credentials. */
+    private static final Set<String> MORE_EXTENSIONS = Set.of("bash", "bat", "c", "cfg", "cjs",
+            "cmd", "conf", "cpp", "cs", "dockerfile", "go", "gradle", "groovy", "h", "hpp", "html",
+            "ini", "jsx", "key", "kt", "kts", "md", "mjs", "netrc", "npmrc", "pem", "php", "ps1",
+            "psm1", "pypirc", "rb", "rs", "scala", "sh", "sql", "swift", "tf", "tfvars", "toml",
+            "tsx", "vue");
+
     /** Version control data, downloaded dependencies and generated output. */
     private static final Set<String> DEFAULT_EXCLUDED_DIRECTORIES = Set.of(".git", ".svn", ".hg",
             "node_modules", "target", "build", "dist", ".gradle", ".venv", "venv", "__pycache__");
@@ -37,6 +44,17 @@ public record ScanOptions(Set<String> extensions, Set<String> excludedDirectorie
 
     public static ScanOptions defaults() {
         return new ScanOptions(DEFAULT_EXTENSIONS, DEFAULT_EXCLUDED_DIRECTORIES,
+                DEFAULT_MAX_FILE_SIZE_BYTES);
+    }
+
+    /**
+     * Also covers the other languages and scripts that developers use. The desktop application
+     * keeps the shorter list, so that its new scans can be compared with earlier ones.
+     */
+    public static ScanOptions forDevelopers() {
+        Set<String> extensions = new HashSet<>(DEFAULT_EXTENSIONS);
+        extensions.addAll(MORE_EXTENSIONS);
+        return new ScanOptions(extensions, DEFAULT_EXCLUDED_DIRECTORIES,
                 DEFAULT_MAX_FILE_SIZE_BYTES);
     }
 

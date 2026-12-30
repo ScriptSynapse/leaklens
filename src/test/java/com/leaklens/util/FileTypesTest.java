@@ -17,7 +17,13 @@ class FileTypesTest {
         ".env, env",
         ".env.production, env",
         "prod.env, env",
-        "Dockerfile, ''",
+        "Dockerfile, dockerfile",
+        "Dockerfile.release, dockerfile",
+        "release.Dockerfile, dockerfile",
+        ".npmrc, npmrc",
+        "id_ed25519, key",
+        "id_ed25519.pub, pub",
+        "Makefile, ''",
         "trailing., ''"
     })
     void readsTheTypeFromTheName(String fileName, String expected) {

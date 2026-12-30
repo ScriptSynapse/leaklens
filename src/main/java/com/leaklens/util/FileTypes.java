@@ -2,11 +2,16 @@ package com.leaklens.util;
 
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Set;
 
 /** Works out a file's type from its name. */
 public final class FileTypes {
 
     private static final String ENV = "env";
+    private static final String DOCKERFILE = "dockerfile";
+    /** The names that ssh-keygen gives to private keys. */
+    private static final Set<String> KEY_FILES =
+            Set.of("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519");
 
     private FileTypes() {
     }
@@ -27,6 +32,12 @@ public final class FileTypes {
         String name = fileName.toLowerCase(Locale.ROOT);
         if (name.startsWith(".env.")) {
             return ENV;
+        }
+        if (name.equals(DOCKERFILE) || name.startsWith(DOCKERFILE + ".")) {
+            return DOCKERFILE;
+        }
+        if (KEY_FILES.contains(name)) {
+            return "key";
         }
         int lastDot = name.lastIndexOf('.');
         return lastDot < 0 ? "" : name.substring(lastDot + 1);

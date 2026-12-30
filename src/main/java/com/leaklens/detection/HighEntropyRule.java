@@ -41,8 +41,9 @@ public class HighEntropyRule extends AssignmentRule {
 
     private void addIfRandom(List<Candidate> candidates, Assignment assignment) {
         if (Entropy.looksRandom(assignment.value())) {
-            candidates.add(new Candidate(CredentialType.HIGH_ENTROPY_STRING, assignment.name(),
-                    assignment.value(), assignment.start(), assignment.end(), baseConfidence(), false));
+            candidates.add(new Candidate(id(), CredentialType.HIGH_ENTROPY_STRING,
+                    assignment.name(), assignment.value(), assignment.start(), assignment.end(),
+                    baseConfidence(), false));
         }
     }
 }

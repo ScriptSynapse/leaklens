@@ -26,7 +26,7 @@ public class NamedValueRule extends AssignmentRule {
         for (Assignment assignment : assignments) {
             if (assignment.value().length() >= MINIMUM_LENGTH) {
                 classify(assignment, parents).ifPresent(type -> candidates.add(
-                        new Candidate(type, assignment.name(), assignment.value(),
+                        new Candidate(id(), type, assignment.name(), assignment.value(),
                                 assignment.start(), assignment.end(), baseConfidence(), false)));
             }
         }

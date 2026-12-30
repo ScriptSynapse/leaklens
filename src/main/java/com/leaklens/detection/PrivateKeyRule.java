@@ -42,8 +42,8 @@ public class PrivateKeyRule extends DetectionRule {
             }
             String material = extractKeyMaterial(content.substring(header.end(), end));
             if (material.length() >= MINIMUM_KEY_MATERIAL) {
-                candidates.add(new Candidate(CredentialType.PRIVATE_KEY, "", material,
-                        header.start(), end, baseConfidence(), true));
+                candidates.add(new Candidate(id(), CredentialType.PRIVATE_KEY, "",
+                        material, header.start(), end, baseConfidence(), true));
             }
         }
         return candidates;

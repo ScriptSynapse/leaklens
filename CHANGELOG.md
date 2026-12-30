@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0, in development
+
+- Preparation for a command line: a project can be checked without the scan history, and findings name their rule and exact place
+- Settings can include more file types with their own syntax, such as Go, shell scripts, Dockerfiles, `.ini` and `.npmrc`
+- `Dockerfile` and SSH keys such as `id_ed25519` are recognised by their names, as the types `dockerfile` and `key`
+
 ## 2.1.1, 30 December 2026
 
 ### Corrected

@@ -54,6 +54,7 @@ flowchart TD
 |---|---|
 | `controller` | `MainController`, one controller for each screen, `ForensicsContext`, `Background`, `ScanTask`, `InvestigationTask` |
 | `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ExposureTimelineService`, `SecretLineageService`, `BlastRadiusService`, `RemediationVerificationService`, `ExposureCaseService`, `ReportService`, `NoteGuard`, `DataFolder` |
+| `project` | `ProjectCheck`, `CheckReport`: a check without the scan history, for the planned command line |
 | `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
 | `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy`, `CredentialMask` |
 | `git` | `GitProgram`, `GitRepository`, `GitCommands`, `GitHistoryReader` |
@@ -100,7 +101,15 @@ sequenceDiagram
 - **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
+`ScanOptions.forDevelopers()` is a longer list with other languages, scripts and key files. Only `ProjectCheck` uses it, so new scans of the desktop application can still be compared with earlier ones.
+
 Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the data folder.
+
+### A check without the scan history
+
+`ProjectCheck` runs the same scan with a random key that only exists in memory, and saves nothing. Its `CheckReport` contains the `Coverage`: a file that is unreadable or too large leaves a gap, and a check with a gap, or without any file, is never clean.
+
+Each finding of a new scan has a `FindingPlace` with the rule, the column and an identifier such as `LL-3A9C21F04B7D`. The identifier is made from the rule, file, name and position among equals, and never from the credential. The scan history does not keep it yet.
 
 ## 4. Detection
 
@@ -387,10 +396,11 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 444 tests. Those for Git history need Git.
+`mvn test` runs 533 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
+| Structure | `ArchitectureTest` fails if anything but the user interface uses JavaFX, or if a project check uses the database |
 | Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
 | Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting |
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |

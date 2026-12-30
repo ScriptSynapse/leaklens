@@ -41,15 +41,55 @@ class AssignmentParser {
     private static final Pattern XML_ELEMENT = Pattern.compile(
             "(?:<|key=\"|name=\")" + NAME + "\"?>([^<\\r\\n]" + VALUE + ")</");
 
+    /** Matches name string = "value" in Go, name[] = "value" in C and name: &str = "value" in Rust. */
+    private static final Pattern TYPED = Pattern.compile("(?<![\\w.$-])" + NAME
+            + "(?:[ \\t]{1,10}string|\\[\\d{0,9}\\]"
+            + "|[ \\t]{0,3}:[ \\t]{0,3}&(?:'\\w{1,20}[ \\t]{1,3})?\\w{1,20})"
+            + "[ \\t]{0,10}=[ \\t]{0,10}\"([^\"\\r\\n]" + VALUE + ")\"");
+
+    /** Matches #define name "value". */
+    private static final Pattern DEFINE = Pattern.compile("#[ \\t]{0,10}define[ \\t]{1,10}" + NAME
+            + "[ \\t]{1,40}\"([^\"\\r\\n]" + VALUE + ")\"");
+
+    /** Matches name=value in a shell script, where a space ends the value and $ starts a variable. */
+    private static final Pattern SHELL = Pattern.compile("^[ \\t]*+"
+            + "(?:(?:export|local|readonly|declare|ENV|ARG)[ \\t]++)?" + NAME
+            + "=([^\\s\"'`$#;&|()<>][^\\s;&|]{0,1999}+)", Pattern.MULTILINE);
+
+    /** Matches the older form ENV name value of a Dockerfile. */
+    private static final Pattern DOCKER_ENV = Pattern.compile("^[ \\t]*+ENV[ \\t]++" + NAME
+            + "[ \\t]++([^\\s\"'=$][^\\s]{0,1999}+)", Pattern.MULTILINE);
+
+    /** Matches set name=value and set "name=value", where % and ! start a variable. */
+    private static final Pattern BATCH = Pattern.compile("^[ \\t@]*+(?i:set)[ \\t]++\"?" + NAME
+            + "=([^\\s\"%!][^\"\\r\\n]{0,1999}+)", Pattern.MULTILINE);
+
+    /** Matches //registry.example/:name=value. */
+    private static final Pattern NPM_REGISTRY = Pattern.compile("^[ \\t]*+//[^\\r\\n=]{1,200}:"
+            + "([A-Za-z_]\\w{0,79}+)[ \\t]*+=[ \\t]*+([^\\s\"'][^\\r\\n]{0,1999}+)",
+            Pattern.MULTILINE);
+
+    /** Matches password value, which can be on two lines. */
+    private static final Pattern NETRC =
+            Pattern.compile("(?<!\\S)(password)\\s{1,20}(\\S" + VALUE + ")");
+
+    /** Text in double quotes that a script replaces by the value of a variable or command. */
+    private static final Pattern VARIABLE = Pattern.compile("^\\$[\\w({:]");
+
     /** In these files, unquoted text is a literal value. In source code it is an expression. */
     private static final Set<String> UNQUOTED_TYPES =
-            Set.of("properties", "env", "yaml", "yml", "config", "txt");
+            Set.of("properties", "env", "yaml", "yml", "config", "txt", "ini", "cfg", "conf",
+                    "npmrc", "pypirc");
     private static final Set<String> XML_TYPES = Set.of("xml", "config");
+    /** In these files, text in double quotes can contain variables. */
+    private static final Set<String> SCRIPT_TYPES =
+            Set.of("sh", "bash", "ps1", "psm1", "php", "dockerfile", "groovy", "gradle", "kt", "kts");
 
     List<Assignment> parse(SourceText source) {
         String content = source.content();
         String extension = source.file().extension();
-        List<Assignment> assignments = new ArrayList<>(parseQuoted(content));
+        List<Assignment> assignments = new ArrayList<>(
+                parseQuoted(content, SCRIPT_TYPES.contains(extension)));
         assignments.addAll(parseSimple(PAIR, content));
         if (UNQUOTED_TYPES.contains(extension)) {
             assignments.addAll(parseUnquoted(content));
@@ -58,21 +98,48 @@ class AssignmentParser {
             assignments.addAll(parseSimple(XML_ATTRIBUTES, content));
             assignments.addAll(parseSimple(XML_ELEMENT, content));
         }
+        for (Pattern pattern : patternsOf(extension)) {
+            assignments.addAll(parseSimple(pattern, content));
+        }
         return assignments;
     }
 
-    private static List<Assignment> parseQuoted(String content) {
+    /** Returns what is only written in one kind of file. */
+    private static List<Pattern> patternsOf(String extension) {
+        return switch (extension) {
+            case "go", "rs" -> List.of(TYPED);
+            case "c", "h", "cpp", "hpp" -> List.of(TYPED, DEFINE);
+            case "sh", "bash" -> List.of(SHELL);
+            case "dockerfile" -> List.of(SHELL, DOCKER_ENV);
+            case "bat", "cmd" -> List.of(BATCH);
+            case "html", "vue" -> List.of(XML_ATTRIBUTES);
+            case "npmrc" -> List.of(NPM_REGISTRY);
+            case "netrc" -> List.of(NETRC);
+            default -> List.of();
+        };
+    }
+
+    /** @param variables whether text in double quotes can contain variables */
+    private static List<Assignment> parseQuoted(String content, boolean variables) {
         List<Assignment> assignments = new ArrayList<>();
         Matcher matcher = QUOTED.matcher(content);
         int position = 0;
         while (matcher.find(position)) {
             int group = matcher.group(2) != null ? 2 : matcher.group(3) != null ? 3 : 4;
-            assignments.add(new Assignment(matcher.group(1), matcher.group(group), matcher.start(group)));
+            String value = matcher.group(group);
+            if (!variables || !isFilledIn(group, value)) {
+                assignments.add(new Assignment(matcher.group(1), value, matcher.start(group)));
+            }
             // Continue at the value's opening quote, because a value can also be the next name,
             // as in kind: "password": "x".
             position = matcher.start(group) - 1;
         }
         return assignments;
+    }
+
+    /** Whether a script replaces the text. Backquotes run a command, and single quotes do nothing. */
+    private static boolean isFilledIn(int group, String value) {
+        return group == 4 || group == 2 && VARIABLE.matcher(value).find();
     }
 
     private static List<Assignment> parseUnquoted(String content) {

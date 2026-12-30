@@ -1,6 +1,6 @@
 # Developer experience: architecture audit and plan
 
-Status: **proposed**. No source code has been changed yet. Section 5 lists the decisions that need approval.
+Status: **approved**, with option A and the other recommendations in section 5. Phase 2a is done.
 
 The goal is a command line, a pre-commit check, a project configuration file, CI output and a Developer Mode in the desktop application, all using the detection engine that exists now.
 
@@ -132,13 +132,21 @@ Incremental results are never stored with a secret. A cached result is only used
 
 `leaklens-cli.exe` is a second launcher with a console in the same installation. A small `leaklens.cmd` in a folder of its own gives the short name. For other systems and CI there is a `.zip` with the `.jar` files, which needs Java 21. The changes to the installer and the Store package can only be verified on Windows.
 
+### Result of phase 2a
+
+- Findings of a new scan name their rule, column and identifier. The end of a match is left out on purpose, because it would reveal the length of the credential.
+- Selecting a file type was not enough: 19 of 41 usual ways to write a password in the new types were not understood at first. The parser now knows them, and only uses these patterns for the new types.
+- Measured with eight public packages (Go, Rust, Ruby, Python and JavaScript): with the types of the desktop application, all 813 findings are the same as in 2.1.1. The longer list examines 12,182 files instead of 10,091 and reports 39 more findings, mostly keys and passwords in tests and documentation.
+- `id_rsa`, `id_dsa`, `id_ecdsa` and `id_ed25519` were added to the list.
+- `FileSource` is left for phase 3, when there is a second source.
+
 ## 4. What this will not do
 
 - It will not rewrite history, change files, install hooks by itself, contact a provider or open a network connection.
 - A pre-commit check can be skipped with `git commit --no-verify`. CI is the check that counts.
 - A pull request can change `.leaklens.yml` too. The CI guide will explain how to require a review for that file.
 
-## 5. Decisions needed
+## 5. Decisions
 
 ### 1. How a suppression or baseline entry recognises its finding
 

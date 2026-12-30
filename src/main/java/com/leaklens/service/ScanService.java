@@ -124,7 +124,7 @@ public class ScanService {
                         riskCalculator.assess(exposure.type(), exposure.context(),
                                 new ExposureContext(occurrences.get(exposure.fingerprint()),
                                         versionControlled)),
-                        exposure.fingerprint()))
+                        exposure.fingerprint(), exposure.place()))
                 .sorted(Comparator.comparingInt(Finding::getRiskScore).reversed()
                         .thenComparing(Finding::getRelativePath)
                         .thenComparingInt(Finding::getLineNumber))
