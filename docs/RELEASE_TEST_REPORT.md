@@ -19,6 +19,7 @@ This is a developer's computer and **not a clean Windows**. The tests did run fr
 |---|---|---|
 | Released state of 2.1.0, before any change | 433 | All passed |
 | 2.1.1 from a clean copy | 444 | All passed, without compiler warnings |
+| 2.1.1 on a [computer of GitHub](https://github.com/ScriptSynapse/leaklens/actions/runs/52746218888) with Windows | 444 | All passed |
 
 The plain command is `mvn clean test`. To save time, the same tests ran in 13 groups, five at a time. Each group was started like this, after one `mvn test-compile`:
 
@@ -69,5 +70,4 @@ See the [Windows installation tests](WINDOWS_INSTALLATION_TESTS.md) and [Microso
 - A clean Windows 11. The 2.1.1 installer was only tried on the publisher's computer
 - Uninstalling 2.1.1, and saving the report of a case with the installed program, as far as could be confirmed
 - Installing the MSIX package
-- The GitHub Actions workflow. Its file is valid YAML, but it has not run yet
 - Screen readers, other versions of Windows, and ARM processors

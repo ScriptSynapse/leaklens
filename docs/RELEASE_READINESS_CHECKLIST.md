@@ -29,14 +29,14 @@ State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 | Licence review | Complete | **Complete** | [Audit](RELEASE_AUDIT.md#9-dependencies-and-licences), notices completed. This is not legal advice |
 | Code signing | Verified or pending | **Pending** | [Explained](RELEASE_SIGNING.md). The Store signs its package itself |
 | Store listing | Complete | **Implemented** | [Text and images](MICROSOFT_STORE_LISTING.md). The publisher's details are missing |
-| Continuous integration | – | **Implemented** | Has not run yet |
+| Continuous integration | – | **Passed** | [First run](https://github.com/ScriptSynapse/leaklens/actions/runs/52746218888) on GitHub: 444 of 444 tests |
 | Microsoft certification | Pending or passed | **Pending** | Not submitted |
 
 ## What is left, in order
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Push the branch, so the tests run on GitHub for the first time | Publisher approves |
+| 1 | Push the branch, so the tests run on GitHub for the first time | Done on 30 December 2026 |
 | 2 | Set the version to `2.1.1` and build the final installer. The one tested so far was built from a copy | Development |
 | 3 | Go through the [installation tests](WINDOWS_INSTALLATION_TESTS.md#to-do-by-hand), best on a clean computer | Publisher |
 | 4 | Merge into `main`. The privacy policy is then public. Release 2.1.1 on GitHub, because 2.1.0 contains the defect with the key | Publisher approves |
