@@ -377,6 +377,8 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed. The installed program also suppresses the crash reports of Java, which can contain memory | `SecretCanaryTest`, `DetectionEngineTest` |
 | No secrets in error messages | Messages never include file contents, and unexpected errors are shown without their message | `NoteGuardTest`, `ErrorDetailsTest`, `MainViewTest` |
 | No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
+| No secrets from the command line | Reports only have what `CheckReport` contains. The file for incremental scans has keyed hashes of files without any match | `CommandLineTest.leavesNoTraceOfACredential` |
+| Names of files cannot control a build system | `BuildLog` separates texts such as `##vso[`, which some systems run when they are in a log | `CommandLineTest` |
 | Prepared SQL statements | All values are parameters | `HistoryServiceTest` |
 | Links and large files | Links are never followed, and size is checked again while reading | `FileDiscoveryEngineTest`, `SourceReaderTest` |
 | Scanned text is untrusted | Patterns have limited repetition | `DetectionEngineTest` |
@@ -416,7 +418,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 790 tests. Those for Git history need Git.
+`mvn test` runs 792 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
@@ -497,7 +499,7 @@ The version comes from `pom.xml` and appears in the application, the installer a
 - Values built from several joined strings are not reassembled, except private keys.
 - Algorithm names that look random can still be reported, normally as Low.
 
-Possible next steps are rules defined by the user, and a digital signature for the installer.
+A possible next step is a digital signature for the installer.
 
 ## 17. Git history
 

@@ -186,11 +186,14 @@ jobs:
           $env:JAVA_HOME = ''
           $env:PATH = "$installed\cli;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
           ./packaging/try-command.ps1 -Command "$installed\cli\leaklens.cmd" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
-          $entry = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'LEAKLENS' }
-          $done = Start-Process msiexec.exe '/x', $entry.PSChildName, '/quiet', '/norestart' -Wait -PassThru
+          $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
+          $product = @($windowsInstaller.Products | Where-Object { $windowsInstaller.ProductInfo($_, 'ProductName') -eq 'LEAKLENS' })
+          if ($product.Count -ne 1) { throw "Expected one installed product: $product" }
+          $done = Start-Process msiexec.exe '/x', $product[0], '/quiet', '/norestart' -Wait -PassThru
           if ($done.ExitCode -ne 0 -or (Test-Path $installed)) { throw "Not removed: $($done.ExitCode)" }
 
       - name: Pack, install and use the Store package
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

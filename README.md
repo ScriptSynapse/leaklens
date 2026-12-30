@@ -438,7 +438,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 790 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 792 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|

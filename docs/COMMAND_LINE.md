@@ -12,7 +12,7 @@ You need [Java 21](https://adoptium.net/temurin/releases/?version=21).
 2. Extract it to a folder that only you can change.
 3. Add the folder `leaklens-cli` to `PATH`, or start `leaklens.cmd` by its full path.
 
-To remove it, delete the folder and its entry in `PATH`. Nothing else is stored.
+To remove it, delete the folder and its entry in `PATH`. If you used `--incremental`, also delete [its folder](#large-projects).
 
 ## Use
 
@@ -155,6 +155,8 @@ Each finding has an `id` such as `LL-3A9C21F04B7D`. It is made from the rule, fi
 If a credential is in several places, the text report names the others below `Same:`, and the JSON report gives them the same `credential` number.
 
 No report contains a credential or its length. If the name of a file contains a credential in a known format, that part is hidden, and the path then does not lead to the file.
+
+Some build systems run commands that they find in a log, and the name of a file could contain one. The text report therefore writes `##` as `# #`, and `::` at the start of a line as `: :`.
 
 ## Limits
 

@@ -6,9 +6,9 @@ It is in development and not in the Marketplace.
 
 ## Set up
 
-1. Install Java 21 and the LEAKLENS command line.
+1. Install the LEAKLENS command line. It is a part of the installed program. The separate folder `leaklens-cli` also works, but needs Java 21.
 2. Install the extension: **Extensions**, menu **...**, **Install from VSIX**.
-3. Put the folder `leaklens-cli` into `PATH`, or choose it in the setting `leaklens.folder`. A project cannot change that setting.
+3. Put its folder into `PATH`, or choose it in the setting `leaklens.folder`. For the installed program, that is `%LOCALAPPDATA%\Programs\LEAKLENS`. A project cannot change that setting.
 
 ## Use
 
@@ -26,6 +26,7 @@ For a problem, **Quick Fix** offers two actions. One shows what to do. The other
 - If a scan fails or is cancelled, the earlier problems stay.
 - A file whose own name contains a credential is only listed under **Show Details**.
 - The extension does not work in a workspace that you do not trust, because a project can bring its own configuration.
+- It does not find the edition from the Microsoft Store, because Windows protects its folder.
 - With Remote or WSL, the command line has to be installed on that computer.
 
 ## Build
