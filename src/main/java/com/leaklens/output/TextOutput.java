@@ -60,6 +60,11 @@ final class TextOutput {
             line("No staged file has to be searched.");
         } else if (report.coverage().filesExamined() == 0) {
             line("NOTHING EXAMINED: there was no file that LEAKLENS can search.");
+        } else if (total == 0 && (report.config().inBaseline() > 0
+                || !report.config().suppressed().isEmpty())) {
+            line("Nothing else was found" + (report.coverage().isComplete() ? ""
+                    : " in the files that were examined") + ". There are potential credentials that "
+                    + "are suppressed or in the baseline.");
         } else if (total == 0) {
             line(report.coverage().isComplete() ? "No " + kind + "s found."
                     : "No " + kind + "s found in the files that were examined.");

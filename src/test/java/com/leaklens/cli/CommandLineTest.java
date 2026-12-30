@@ -172,6 +172,8 @@ class CommandLineTest {
                 case "text" -> "0 suppressed, 1 in the baseline";
                 default -> "\"inBaseline\": 1";
             }));
+            assertFalse(results().contains("No potential credentials found"),
+                    "the old finding is still there");
         }
         assertEquals(ExitCode.PASSED, run(List.of("config", "validate", project.toString())));
         assertTrue(results().contains("Baseline: 1 finding"));

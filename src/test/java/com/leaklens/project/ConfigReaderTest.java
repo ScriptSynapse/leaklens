@@ -167,6 +167,12 @@ class ConfigReaderTest {
     }
 
     @Test
+    void explainsTheOnlyVersion() {
+        assertTrue(assertThrows(ConfigException.class, () -> read("version: 2")).getMessage()
+                .contains("expected the number 1 here"));
+    }
+
+    @Test
     void refusesFilesThatAreMeantToDoHarm() throws Exception {
         assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             for (String text : java.util.List.of("", "# nothing", "[".repeat(400_000),

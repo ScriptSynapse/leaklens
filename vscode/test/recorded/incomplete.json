@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "LEAKLENS",
+    "version": "2.2.0-SNAPSHOT"
+  },
+  "scope": "all",
+  "complete": false,
+  "failOn": "medium",
+  "findingsAtThreshold": 3,
+  "coverage": {
+    "filesExamined": 3,
+    "leftOut": {
+      "too-large": 1
+    },
+    "notExamined": [
+      {
+        "path": "large.yml",
+        "reason": "too-large"
+      }
+    ]
+  },
+  "configuration": {
+    "used": false,
+    "inBaseline": 0,
+    "suppressed": [],
+    "notices": []
+  },
+  "findings": [
+    {
+      "id": "LL-8771DA4C47FD",
+      "ruleId": "github-token",
+      "ruleDescription": "GitHub token",
+      "type": "authentication-token",
+      "severity": "high",
+      "scoreSeverity": "high",
+      "score": 73,
+      "confidence": 95,
+      "path": "my docs/b c.yml",
+      "line": 2,
+      "column": 8,
+      "preview": "ghp_••••••••",
+      "credential": 1,
+      "risk": [
+        {
+          "name": "Credential type and potential impact",
+          "points": 22,
+          "maximum": 30,
+          "explanation": "Authentication token"
+        },
+        {
+          "name": "Detection confidence",
+          "points": 24,
+          "maximum": 25,
+          "explanation": "95% confident: matches a known credential format"
+        },
+        {
+          "name": "File context",
+          "points": 16,
+          "maximum": 20,
+          "explanation": "Configuration file"
+        },
+        {
+          "name": "Exposure context",
+          "points": 5,
+          "maximum": 15,
+          "explanation": "stored as readable text"
+        },
+        {
+          "name": "Additional evidence",
+          "points": 6,
+          "maximum": 10,
+          "explanation": "recognised credential format; value looks randomly generated"
+        }
+      ],
+      "advice": [
+        "Revoke this token with the service that issued it and create a new one.",
+        "Give the new token only the permissions it needs, and an expiry date.",
+        "Keep the new value out of the code. Load it from an environment variable or a secret manager.",
+        "If this file was ever committed, the old value is still in the Git history. Replacing it is what makes it safe, not deleting the line."
+      ]
+    },
+    {
+      "id": "LL-AD084861FE9B",
+      "ruleId": "named-value",
+      "ruleDescription": "Value whose name suggests a credential",
+      "type": "password",
+      "severity": "high",
+      "scoreSeverity": "high",
+      "score": 63,
+      "confidence": 60,
+      "path": "a.yml",
+      "line": 2,
+      "column": 11,
+      "preview": "••••••••",
+      "credential": 2,
+      "risk": [
+        {
+          "name": "Credential type and potential impact",
+          "points": 22,
+          "maximum": 30,
+          "explanation": "Password"
+        },
+        {
+          "name": "Detection confidence",
+          "points": 15,
+          "maximum": 25,
+          "explanation": "60% confident: variable name suggests a credential"
+        },
+        {
+          "name": "File context",
+          "points": 16,
+          "maximum": 20,
+          "explanation": "Configuration file"
+        },
+        {
+          "name": "Exposure context",
+          "points": 10,
+          "maximum": 15,
+          "explanation": "stored as readable text; found in 2 places"
+        },
+        {
+          "name": "Additional evidence",
+          "points": 0,
+          "maximum": 10,
+          "explanation": "none"
+        }
+      ],
+      "advice": [
+        "Change this password everywhere it is used.",
+        "Keep the new value out of the code. Load it from an environment variable or a secret manager.",
+        "If this file was ever committed, the old value is still in the Git history. Replacing it is what makes it safe, not deleting the line."
+      ]
+    },
+    {
+      "id": "LL-8D0A043048FF",
+      "ruleId": "named-value",
+      "ruleDescription": "Value whose name suggests a credential",
+      "type": "password",
+      "severity": "high",
+      "scoreSeverity": "high",
+      "score": 63,
+      "confidence": 60,
+      "path": "••••••••.yml",
+      "line": 1,
+      "column": 11,
+      "preview": "••••••••",
+      "credential": 2,
+      "risk": [
+        {
+          "name": "Credential type and potential impact",
+          "points": 22,
+          "maximum": 30,
+          "explanation": "Password"
+        },
+        {
+          "name": "Detection confidence",
+          "points": 15,
+          "maximum": 25,
+          "explanation": "60% confident: variable name suggests a credential"
+        },
+        {
+          "name": "File context",
+          "points": 16,
+          "maximum": 20,
+          "explanation": "Configuration file"
+        },
+        {
+          "name": "Exposure context",
+          "points": 10,
+          "maximum": 15,
+          "explanation": "stored as readable text; found in 2 places"
+        },
+        {
+          "name": "Additional evidence",
+          "points": 0,
+          "maximum": 10,
+          "explanation": "none"
+        }
+      ],
+      "advice": [
+        "Change this password everywhere it is used.",
+        "Keep the new value out of the code. Load it from an environment variable or a secret manager.",
+        "If this file was ever committed, the old value is still in the Git history. Replacing it is what makes it safe, not deleting the line."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "LEAKLENS",
+    "version": "2.2.0-SNAPSHOT"
+  },
+  "scope": "all",
+  "complete": true,
+  "failOn": "medium",
+  "findingsAtThreshold": 0,
+  "coverage": {
+    "filesExamined": 1,
+    "leftOut": {},
+    "notExamined": []
+  },
+  "configuration": {
+    "used": false,
+    "inBaseline": 0,
+    "suppressed": [],
+    "notices": []
+  },
+  "findings": []
+}

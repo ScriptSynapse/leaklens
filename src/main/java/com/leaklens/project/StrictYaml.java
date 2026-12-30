@@ -155,7 +155,8 @@ final class StrictYaml {
     }
 
     int number(int minimum, int maximum) throws ConfigException {
-        String message = "expected a whole number from " + minimum + " to " + maximum + " here.";
+        String message = minimum == maximum ? "expected the number " + minimum + " here."
+                : "expected a whole number from " + minimum + " to " + maximum + " here.";
         try {
             int value = Integer.parseInt(scalar(Tag.INT, message));
             if (value >= minimum && value <= maximum) {
