@@ -1,6 +1,6 @@
 # Installation guide
 
-LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, so you do not have to install Java.
+LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, so you do not have to install Java. Only the section LEAKLENS FORENSICS also needs [Git](https://git-scm.com/downloads), to read the history of a repository.
 
 - [Install](#install)
 - [Where things are](#where-things-are)
@@ -10,11 +10,11 @@ LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, 
 
 ## Install
 
-1. Download `LEAKLENS-2.0.0.exe` and `LEAKLENS-2.0.0.exe.sha256` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest). If you have the source code, you can also [build them yourself](#build-the-installer-yourself).
+1. Download `LEAKLENS-2.1.0.exe` and `LEAKLENS-2.1.0.exe.sha256` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest). If you have the source code, you can also [build them yourself](#build-the-installer-yourself).
 2. Check that the installer is unchanged. In the folder with the downloaded files, this command must show the same value as the `.sha256` file:
 
    ```powershell
-   Get-FileHash .\LEAKLENS-2.0.0.exe -Algorithm SHA256
+   Get-FileHash .\LEAKLENS-2.1.0.exe -Algorithm SHA256
    ```
 
 3. Open the installer. Windows may show **Windows protected your PC**, because the installer has no paid digital signature. If you built it yourself or its SHA-256 value matches, select **More info**, then **Run anyway**.
@@ -37,7 +37,9 @@ To back up your history, close LEAKLENS and copy the folder `%LOCALAPPDATA%\LEAK
 
 ## Update
 
-Close LEAKLENS and run the newer installer. It replaces the program and keeps your history and settings. An older version cannot open a history that a newer one has upgraded.
+Close LEAKLENS and run the newer installer. It replaces the program and keeps your history and settings.
+
+The first start of the new version upgrades your history. It saves a copy first, for example `leaklens-backup-v2.db` for the history of version 2.0.0. An older version cannot open an upgraded history. To go back, uninstall LEAKLENS, install the older version, and replace `leaklens.db` with the copy.
 
 ## Uninstall
 
@@ -72,3 +74,5 @@ The script runs all tests, then builds the installer and its SHA-256 file in `ta
 | `-SkipTests` | Builds without running the tests |
 
 For a new version, change `<version>` in `pom.xml` first. It must be three numbers, such as `2.1.0`.
+
+While `<version>` ends in `-SNAPSHOT`, LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS-dev`. A version in development therefore never changes your real history.

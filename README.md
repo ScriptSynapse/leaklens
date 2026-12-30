@@ -114,7 +114,7 @@ The screenshots show an invented project.
 
 ## Installation
 
-LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.0.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.1.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
 
 You can also [build the installer](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
 
@@ -275,6 +275,8 @@ Deleting a credential from a file does not delete it from the Git history. This 
 | Blast Radius | See how far it spread inside the repository, from 0 to 100, with the evidence for each point |
 | Remediation Closure | Work through the steps until the case can be closed |
 | Exposure Casebook | Keep one case for each credential, add notes, and save a report |
+
+![Credentials that were found in the files and history of a repository](docs/screenshots/exposure-overview.png)
 
 A credential is recognised by its value, so it is still found under another name, such as `banner.label`.
 
@@ -480,9 +482,9 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 ## More documentation
 
 - [Installation guide](docs/INSTALLATION.md): install, update, uninstall and build the installer
-- [User guide](docs/USER_GUIDE.md): from the first scan to a checked fix
+- [User guide](docs/USER_GUIDE.md): from the first scan to a closed case
 - [Troubleshooting](docs/TROUBLESHOOTING.md): problems and what to do
-- [Test report](docs/TEST_REPORT.md): what was tested in version 2.0.0, and what was not
+- [Test report](docs/TEST_REPORT.md): what was tested in version 2.1.0, and what was not
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
 
