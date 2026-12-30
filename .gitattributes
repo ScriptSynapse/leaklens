@@ -2,3 +2,4 @@
 *.cmd text eol=crlf
 packaging/cli/leaklens text eol=lf
 packaging/cli/pre-commit text eol=lf
+packaging/cli/installed/leaklens text eol=lf

@@ -150,3 +150,59 @@ jobs:
           path: vscode/leaklens-vscode.vsix
           if-no-files-found: error
           retention-days: 14
+
+  # Builds the installer and the Store package, and uses both on this computer. They have the
+  # number of a version in development, so they are not kept.
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./packaging/build-installer.ps1 -Development -SkipTests -Maven mvn.cmd -WixFolder "$env:WIX\bin"
+
+      - name: Install, use and remove it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Get-Item target/installer/LEAKLENS-*.exe).FullName
+          $done = Start-Process $installer '/quiet', '/norestart' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "The installer failed: $($done.ExitCode)" }
+          $installed = "$env:LOCALAPPDATA\Programs\LEAKLENS"
+          Get-ChildItem $installed, $installed\cli | Out-Host
+          $links = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", ([Environment]::GetFolderPath('Desktop')) -Recurse -Filter *.lnk | Where-Object Name -Like '*leaklens*')
+          if ($links.Count -ne 2) { throw "Expected two shortcuts: $($links.FullName)" }
+          # The program has to bring its own Java.
+          $env:JAVA_HOME = ''
+          $env:PATH = "$installed\cli;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
+          ./packaging/try-command.ps1 -Command "$installed\cli\leaklens.cmd" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
+          $entry = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'LEAKLENS' }
+          $done = Start-Process msiexec.exe '/x', $entry.PSChildName, '/quiet', '/norestart' -Wait -PassThru
+          if ($done.ExitCode -ne 0 -or (Test-Path $installed)) { throw "Not removed: $($done.ExitCode)" }
+
+      - name: Pack, install and use the Store package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          ./packaging/build-msix.ps1 -Development -Name Test.LEAKLENS -Publisher 'CN=Test' -PublisherDisplayName Test -MakeAppx $makeappx.FullName
+          # The package is not signed, so its folder is registered instead, as developers do it.
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key AllowDevelopmentWithoutDevLicense 1 -Type DWord
+          powershell -NoProfile -Command "Add-AppxPackage -Register target\msix\package\AppxManifest.xml -ErrorAction Stop"
+          if ($LASTEXITCODE -ne 0) { throw 'The package could not be registered.' }
+          $env:JAVA_HOME = ''
+          $env:PATH = "$env:LOCALAPPDATA\Microsoft\WindowsApps;$env:SystemRoot\System32;$env:ProgramFiles\Git\cmd"
+          ./packaging/try-command.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\leaklens.exe" -GitBash "$env:ProgramFiles\Git\bin\bash.exe"
+          powershell -NoProfile -Command "Get-AppxPackage Test.LEAKLENS | Remove-AppxPackage"
