@@ -2,7 +2,7 @@
 
 State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 
-**Verdict: READY FOR PRIVATE TESTING.** It is not ready for submission to the Microsoft Store: the package has never been installed and has no real identity, and the privacy policy is not public.
+**Verdict: READY FOR PRIVATE TESTING.** It is not ready for submission to the Microsoft Store: the Store package has never been installed and has no real identity, and the privacy policy is not public.
 
 | Word | Meaning |
 |---|---|
@@ -21,8 +21,8 @@ State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 | Fingerprint protection | Verified | **Verified** | `LostHistoryTest`, `FingerprintTest`, packaged program without its key. The key is not encrypted, for [these reasons](TECHNICAL_DOCUMENTATION.md#11-security) |
 | Database migrations | Verified | **Verified** | Real data from 1.0.0 and 2.0.0 in tests, and from 2.1.0 in the packaged program |
 | Automated tests | Passed | **Passed** | 444 of 444, from a clean copy |
-| Windows 11 installation | Verified | **Pending** | 2.1.1 was never installed. No clean computer |
-| Upgrade and uninstall | Verified | **Pending** | Only the upgrade of the data was checked |
+| Windows 11 installation | Verified | **Partly** | Installed by the publisher on one computer, and confirmed there. Not on a clean computer |
+| Upgrade and uninstall | Verified | **Partly** | The update from 2.1.0 is confirmed, including the real history. Uninstalling 2.1.1 is not |
 | Java runtime packaging | Verified | **Implemented** | The program uses its own Java. A computer without Java is missing as proof |
 | MSIX package | Validated | **Partly** | Built, accepted by `makeappx`. Not installed, no App Certification Kit |
 | Privacy policy | Published | **Pending** | Written. Becomes public with `main` |
@@ -37,7 +37,7 @@ State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 | # | Step | Who |
 |---|---|---|
 | 1 | Push the branch, so the tests run on GitHub for the first time | Publisher approves |
-| 2 | Set the version to `2.1.1` and build the installer | Development |
+| 2 | Set the version to `2.1.1` and build the final installer. The one tested so far was built from a copy | Development |
 | 3 | Go through the [installation tests](WINDOWS_INSTALLATION_TESTS.md#to-do-by-hand), best on a clean computer | Publisher |
 | 4 | Merge into `main`. The privacy policy is then public. Release 2.1.1 on GitHub, because 2.1.0 contains the defect with the key | Publisher approves |
 | 5 | Turn on **private vulnerability reporting** in the settings of the repository, which the security policy refers to | Publisher |
