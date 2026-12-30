@@ -10,15 +10,16 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.leaklens.model.ScanResult;
+import com.leaklens.model.ScanStatus;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
 
-/** Stores the history of completed scans. */
+/** Stores the history of scans. */
 public class ScanDao extends AbstractDao {
 
     private static final String SELECT = """
-            SELECT scans.id, project_id, projects.name AS project_name, started_at, finished_at,
-                   files_scanned, files_skipped, bytes_scanned, ignored_candidates
+            SELECT scans.id, project_id, projects.name AS project_name, status, started_at,
+                   finished_at, files_scanned, files_skipped, bytes_scanned, ignored_candidates
             FROM scans JOIN projects ON projects.id = scans.project_id
             """;
     private static final String NEWEST_FIRST = " ORDER BY finished_at DESC, scans.id DESC";
@@ -28,35 +29,55 @@ public class ScanDao extends AbstractDao {
     }
 
     public long insert(long projectId, ScanResult result) throws SQLException {
+        return insert(projectId, ScanStatus.COMPLETED, result.startedAt(), result.finishedAt(),
+                result.discovery().files().size(), result.discovery().skipped().size(),
+                result.discovery().totalBytes(), result.ignoredCandidates());
+    }
+
+    /** Stores a scan that was stopped, for which only the number of analysed files is known. */
+    public long insertUnfinished(long projectId, ScanStatus status, Instant startedAt,
+            Instant finishedAt, int filesAnalysed) throws SQLException {
+        return insert(projectId, status, startedAt, finishedAt, filesAnalysed, 0, 0, 0);
+    }
+
+    private long insert(long projectId, ScanStatus status, Instant startedAt, Instant finishedAt,
+            int filesScanned, int filesSkipped, long bytesScanned, int ignoredCandidates)
+            throws SQLException {
         return insert("""
-                INSERT INTO scans (project_id, started_at, finished_at, files_scanned,
+                INSERT INTO scans (project_id, status, started_at, finished_at, files_scanned,
                                    files_skipped, bytes_scanned, ignored_candidates)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, projectId, result.startedAt().toEpochMilli(),
-                result.finishedAt().toEpochMilli(), result.discovery().files().size(),
-                result.discovery().skipped().size(), result.discovery().totalBytes(),
-                result.ignoredCandidates());
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, projectId, status.name(), startedAt.toEpochMilli(), finishedAt.toEpochMilli(),
+                filesScanned, filesSkipped, bytesScanned, ignoredCandidates);
     }
 
     public Optional<ScanSummary> findById(long id) throws SQLException {
         return query(SELECT + "WHERE scans.id = ?", this::map, id).stream().findFirst();
     }
 
-    /** Returns every scan of one project, newest first. */
+    /** Returns every completed scan of one project, newest first. */
     public List<ScanSummary> findByProject(long projectId) throws SQLException {
-        return query(SELECT + "WHERE project_id = ?" + NEWEST_FIRST, this::map, projectId);
+        return query(SELECT + "WHERE status = 'COMPLETED' AND project_id = ?" + NEWEST_FIRST,
+                this::map, projectId);
     }
 
-    /** Returns the latest scans of all projects, newest first. */
+    /** Returns the latest completed scans of all projects, newest first. */
     public List<ScanSummary> findRecent(int limit) throws SQLException {
+        return query(SELECT + "WHERE status = 'COMPLETED'" + NEWEST_FIRST + " LIMIT ?",
+                this::map, limit);
+    }
+
+    /** Returns the latest scans of all projects, however they ended, newest first. */
+    public List<ScanSummary> findRecentWithUnfinished(int limit) throws SQLException {
         return query(SELECT + NEWEST_FIRST + " LIMIT ?", this::map, limit);
     }
 
-    /** Returns the newest scan of each project. */
+    /** Returns the newest completed scan of each project. */
     public List<ScanSummary> findLatestOfEachProject() throws SQLException {
         return query(SELECT + """
                 WHERE scans.id = (SELECT newest.id FROM scans newest
                                   WHERE newest.project_id = scans.project_id
+                                        AND newest.status = 'COMPLETED'
                                   ORDER BY newest.finished_at DESC, newest.id DESC LIMIT 1)
                 """ + NEWEST_FIRST, this::map);
     }
@@ -69,6 +90,7 @@ public class ScanDao extends AbstractDao {
     private ScanSummary map(ResultSet row) throws SQLException {
         long id = row.getLong("id");
         return new ScanSummary(id, row.getLong("project_id"), row.getString("project_name"),
+                ScanStatus.valueOf(row.getString("status")),
                 Instant.ofEpochMilli(row.getLong("started_at")),
                 Instant.ofEpochMilli(row.getLong("finished_at")),
                 row.getInt("files_scanned"), row.getInt("files_skipped"),

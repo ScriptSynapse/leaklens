@@ -1,6 +1,5 @@
 package com.leaklens.controller;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -12,6 +11,7 @@ import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SystemCheck;
 import com.leaklens.service.ApplicationServices;
+import com.leaklens.service.DataFolder;
 import com.leaklens.service.SystemCheckService;
 
 import javafx.fxml.FXML;
@@ -26,7 +26,8 @@ import javafx.scene.layout.VBox;
 /** Controls the window: it starts the services and switches between screens. */
 public class MainController implements Navigator {
 
-    private final Path dataFolder;
+    private final DataFolder dataFolder;
+    private final DataFolder earlierFolder;
     private final Background background = new Background();
 
     private DashboardController dashboard;
@@ -71,9 +72,13 @@ public class MainController implements Navigator {
     @FXML
     private VBox startupActions;
 
-    /** @param dataFolder folder that holds the database and the fingerprint key */
-    public MainController(Path dataFolder) {
+    /**
+     * @param dataFolder    folder that holds the database and the fingerprint key
+     * @param earlierFolder folder of an earlier version, which is copied the first time
+     */
+    public MainController(DataFolder dataFolder, DataFolder earlierFolder) {
         this.dataFolder = dataFolder;
+        this.earlierFolder = earlierFolder;
     }
 
     @FXML
@@ -95,7 +100,8 @@ public class MainController implements Navigator {
     private void start() {
         startupMessage.setText("Opening LEAKLENS...");
         startupActions.setVisible(false);
-        background.run(() -> ApplicationServices.open(dataFolder), this::createScreens, failure -> {
+        background.run(() -> ApplicationServices.open(dataFolder, earlierFolder),
+                this::createScreens, failure -> {
             startupMessage.setText(ErrorText.describe(failure));
             startupActions.setVisible(true);
         });
@@ -119,6 +125,8 @@ public class MainController implements Navigator {
         addScreen("comparison", comparison, comparisonButton);
         addScreen("reports", reports, reportsButton);
         addScreen("settings", settings, settingsButton);
+        // Settings copied from an earlier version were not there yet when the window opened.
+        Appearance.apply(content.getScene(), services.settings().current().theme());
         content.getChildren().remove(startupPanel);
         navigation.setDisable(false);
         dashboardButton.fire();

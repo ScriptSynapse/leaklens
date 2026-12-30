@@ -18,7 +18,13 @@ A live demonstration of about 10 minutes. It uses an invented online shop from t
    Copy-Item src\test\resources\projects\online-shop "$HOME\online-shop" -Recurse
    ```
 
-3. To begin with an empty dashboard, put your own scan history aside while LEAKLENS is closed. Skip this if there is no history yet:
+3. To begin with an empty dashboard, put your own scan history aside while LEAKLENS is closed. Skip a command if its folder does not exist:
+
+   ```powershell
+   Rename-Item "$env:LOCALAPPDATA\LEAKLENS" LEAKLENS-own
+   ```
+
+   The folder of version 1 must be put aside too, because LEAKLENS would copy it:
 
    ```powershell
    Rename-Item "$HOME\.leaklens" .leaklens-own
@@ -131,14 +137,18 @@ A live demonstration of about 10 minutes. It uses an invented online shop from t
 
 ## Afterwards
 
-Close LEAKLENS. If you put your own history aside, bring it back. These commands delete nothing: the demonstration's history stays in `.leaklens-demo`.
+Close LEAKLENS. If you put your own history aside, bring it back. These commands delete nothing: the demonstration's history stays in `LEAKLENS-demo`.
 
 ```powershell
-Rename-Item "$HOME\.leaklens" .leaklens-demo
+Rename-Item "$env:LOCALAPPDATA\LEAKLENS" LEAKLENS-demo
+```
+
+```powershell
+Rename-Item "$env:LOCALAPPDATA\LEAKLENS-own" LEAKLENS
 ```
 
 ```powershell
 Rename-Item "$HOME\.leaklens-own" .leaklens
 ```
 
-If you repeat the demonstration, first remove the old `.leaklens-demo` and `online-shop` folders from your user folder.
+If you repeat the demonstration, first remove `LEAKLENS-demo` from `%LOCALAPPDATA%` and `online-shop` from your user folder.

@@ -27,7 +27,8 @@ class NoteGuardTest {
 
     private final Fingerprinter fingerprinter = new Fingerprinter(new byte[] {1, 2, 3});
     private final NoteGuard guard = new NoteGuard(DetectionEngine.createDefault(), fingerprinter);
-    private final Finding finding = new Finding(CredentialType.PASSWORD, "a.yml", 1,
+    private final Finding finding = new Finding(CredentialType.PASSWORD, "a.yml", 1, 80,
+            Finding.MASK,
             new RiskAssessment(List.of(new RiskFactor("Test", 50, 100, "test"))),
             fingerprinter.fingerprint(SECRET));
 
@@ -43,7 +44,8 @@ class NoteGuardTest {
 
     @Test
     void findsASimpleSecretInsideAnAssignment() {
-        Finding simple = new Finding(CredentialType.PASSWORD, "a.yml", 1, finding.getRisk(),
+        Finding simple = new Finding(CredentialType.PASSWORD, "a.yml", 1, 80,
+                Finding.MASK, finding.getRisk(),
                 fingerprinter.fingerprint("sunflower"));
 
         assertThrows(SecretInNoteException.class, () -> guard.check("password=sunflower", simple));
@@ -51,7 +53,8 @@ class NoteGuardTest {
 
     @Test
     void findsASecretThatContainsSpaces() {
-        Finding phrase = new Finding(CredentialType.PASSWORD, "a.yml", 1, finding.getRisk(),
+        Finding phrase = new Finding(CredentialType.PASSWORD, "a.yml", 1, 80,
+                Finding.MASK, finding.getRisk(),
                 fingerprinter.fingerprint("nine quiet rivers 4"));
 
         assertThrows(SecretInNoteException.class,

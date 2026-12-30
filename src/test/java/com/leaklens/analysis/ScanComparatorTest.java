@@ -17,6 +17,7 @@ import com.leaklens.model.RiskAssessment;
 import com.leaklens.model.RiskFactor;
 import com.leaklens.model.ScanChange;
 import com.leaklens.model.ScanComparison;
+import com.leaklens.model.ScanStatus;
 import com.leaklens.model.ScanSummary;
 
 class ScanComparatorTest {
@@ -60,12 +61,13 @@ class ScanComparatorTest {
     }
 
     private static ScanSummary scan(long id, long projectId) {
-        return new ScanSummary(id, projectId, "shop", Instant.EPOCH, Instant.EPOCH, 1, 0, 0, 0,
+        return new ScanSummary(id, projectId, "shop", ScanStatus.COMPLETED,
+            Instant.EPOCH, Instant.EPOCH, 1, 0, 0, 0,
                 Map.of());
     }
 
     private static Finding finding(int line) {
-        return new Finding(CredentialType.API_KEY, "a.yml", line,
+        return new Finding(CredentialType.API_KEY, "a.yml", line, 80, Finding.MASK,
                 new RiskAssessment(List.of(new RiskFactor("Test", 50, 100, "test"))), "fingerprint");
     }
 }

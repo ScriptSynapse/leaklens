@@ -286,7 +286,7 @@ class HistoryServiceTest {
                     }
 
                     @Override
-                    public void onAnalysis(int filesAnalysed, int totalFiles) {
+                    public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
                         // Progress is not needed here.
                     }
                 });
@@ -332,7 +332,8 @@ class HistoryServiceTest {
     }
 
     private static Finding finding(String relativePath, int score, String fingerprint) {
-        return new Finding(CredentialType.API_KEY, relativePath, 7, new RiskAssessment(List.of(
+        return new Finding(CredentialType.API_KEY, relativePath, 7, 80, Finding.MASK,
+                new RiskAssessment(List.of(
                 new RiskFactor("First factor", 20, 40, "first reason"),
                 new RiskFactor("Second factor", score - 20, 80, "second reason"))), fingerprint);
     }

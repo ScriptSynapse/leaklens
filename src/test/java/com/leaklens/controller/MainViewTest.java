@@ -27,6 +27,7 @@ import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
 import com.leaklens.service.ApplicationServices;
+import com.leaklens.service.DataFolder;
 
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -536,7 +537,8 @@ class MainViewTest {
     }
 
     private void openWindowWithoutWaiting() throws Exception {
-        controller = new MainController(dataFolder());
+        controller = new MainController(new DataFolder(dataFolder()),
+                new DataFolder(folder.resolve("earlier")));
         scene = onFx(() -> LeakLensApp.createMainScene(controller));
         layout();
     }

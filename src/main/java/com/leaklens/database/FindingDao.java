@@ -31,8 +31,8 @@ public class FindingDao extends AbstractDao {
     public void insertAll(long scanId, List<Finding> findings) throws SQLException {
         try (PreparedStatement insertFinding = prepare("""
                      INSERT INTO findings (scan_id, credential_type, relative_path, line_number,
-                                           risk_score, fingerprint)
-                     VALUES (?, ?, ?, ?, ?, ?)
+                                           confidence, masked_preview, risk_score, fingerprint)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                      """);
              PreparedStatement insertFactor = prepare("""
                      INSERT INTO risk_factors (finding_id, position, name, points, maximum, explanation)
@@ -40,8 +40,8 @@ public class FindingDao extends AbstractDao {
                      """)) {
             for (Finding finding : findings) {
                 long findingId = insert(insertFinding, scanId, finding.getType().name(),
-                        finding.getRelativePath(), finding.getLineNumber(), finding.getRiskScore(),
-                        finding.getFingerprint());
+                        finding.getRelativePath(), finding.getLineNumber(), finding.getConfidence(),
+                        finding.getMaskedPreview(), finding.getRiskScore(), finding.getFingerprint());
                 int position = 0;
                 for (RiskFactor factor : finding.getRisk().factors()) {
                     bind(insertFactor, findingId, position++, factor.name(), factor.points(),
@@ -59,7 +59,8 @@ public class FindingDao extends AbstractDao {
         // LEFT JOIN keeps findings for which the user has not decided anything yet.
         return query("""
                 SELECT findings.id, credential_type, findings.relative_path, line_number,
-                       findings.fingerprint, remediations.status, remediations.note
+                       confidence, masked_preview, findings.fingerprint,
+                       remediations.status, remediations.note
                 FROM findings
                 JOIN scans ON scans.id = findings.scan_id
                 LEFT JOIN remediations ON remediations.project_id = scans.project_id
@@ -119,6 +120,7 @@ public class FindingDao extends AbstractDao {
             throws SQLException {
         Finding finding = new Finding(CredentialType.valueOf(row.getString("credential_type")),
                 row.getString("relative_path"), row.getInt("line_number"),
+                row.getInt("confidence"), row.getString("masked_preview"),
                 new RiskAssessment(factors.getOrDefault(row.getLong("id"), List.of())),
                 row.getString("fingerprint"));
         String status = row.getString("status");

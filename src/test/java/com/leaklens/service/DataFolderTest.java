@@ -1,0 +1,88 @@
+package com.leaklens.service;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.leaklens.SyntheticProjects;
+import com.leaklens.config.Settings;
+import com.leaklens.config.Theme;
+import com.leaklens.exception.DatabaseException;
+import com.leaklens.model.ScanChange;
+import com.leaklens.model.ScanComparison;
+
+class DataFolderTest {
+
+    @TempDir
+    private Path folder;
+    private DataFolder earlier;
+    private DataFolder current;
+    private Path project;
+
+    @BeforeEach
+    void createEarlierData() throws Exception {
+        earlier = new DataFolder(folder.resolve("earlier"));
+        current = new DataFolder(folder.resolve("current"));
+        project = SyntheticProjects.copy("online-shop", folder);
+        ApplicationServices services = ApplicationServices.open(earlier.path());
+        services.settings().save(Settings.defaults().withTheme(Theme.LIGHT));
+        run(services);
+    }
+
+    @Test
+    void copiesEverythingAndStillRecognisesOldFindings() throws Exception {
+        byte[] database = Files.readAllBytes(earlier.database());
+
+        ApplicationServices services = ApplicationServices.open(current, earlier);
+
+        assertEquals(1, services.history().findRecentScans(10).size());
+        assertEquals(Theme.LIGHT, services.settings().current().theme());
+        // Only the copied key gives the same secrets the same fingerprints.
+        ScanComparison changes = run(services).changes().orElseThrow();
+        assertEquals(0, changes.count(ScanChange.NEW));
+        assertTrue(changes.count(ScanChange.UNCHANGED) > 0);
+        assertArrayEquals(database, Files.readAllBytes(earlier.database()));
+    }
+
+    @Test
+    void copiesOnlyTheFirstTime() throws Exception {
+        run(ApplicationServices.open(current, earlier));
+
+        assertEquals(2, ApplicationServices.open(current, earlier)
+                .history().findRecentScans(10).size());
+    }
+
+    @Test
+    void startsEmptyWithoutEarlierData() throws Exception {
+        ApplicationServices services = ApplicationServices.open(current,
+                new DataFolder(folder.resolve("missing")));
+
+        assertTrue(services.history().findRecentScans(10).isEmpty());
+        assertFalse(Files.exists(folder.resolve("missing")));
+    }
+
+    /** Starting with an empty history would look as if everything was lost. */
+    @Test
+    void explainsEarlierDataThatCannotBeCopied() throws Exception {
+        Files.writeString(earlier.database(), "not a database ".repeat(99));
+
+        DatabaseException error = assertThrows(DatabaseException.class,
+                () -> ApplicationServices.open(current, earlier));
+
+        assertTrue(error.getMessage().contains("could not be copied"));
+        assertFalse(Files.exists(current.database()), "the next start tries again");
+    }
+
+    private ScanRunner.Outcome run(ApplicationServices services) throws Exception {
+        return services.scanRunner().run(project.toString(), new SilentListener(), () -> { });
+    }
+}

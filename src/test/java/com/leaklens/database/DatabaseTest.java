@@ -133,6 +133,19 @@ class DatabaseTest {
         assertTrue(error.getMessage().contains("CHECK constraint failed"));
     }
 
+    @Test
+    void refusesAPreviewThatIsNotMasked() throws Exception {
+        Database.open(file);
+
+        SQLException error = assertThrows(SQLException.class, () -> execute("""
+                INSERT INTO findings (scan_id, credential_type, relative_path, line_number,
+                                      risk_score, fingerprint, masked_preview)
+                VALUES (1, 'PASSWORD', 'a.txt', 1, 50, '%s', 'a raw password')
+                """.formatted("a".repeat(64))));
+
+        assertTrue(error.getMessage().contains("CHECK constraint failed"));
+    }
+
     private static void addProject(Database database, String name) throws DatabaseException {
         database.inTransaction(daos -> daos.projects().findOrCreate(project(name), Instant.now()));
     }

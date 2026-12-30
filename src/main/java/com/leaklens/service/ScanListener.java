@@ -9,6 +9,10 @@ public interface ScanListener {
     /** Called while files are being found. The total is not known yet. */
     void onDiscovery(int filesExamined);
 
-    /** Called after each file is analysed. */
-    void onAnalysis(int filesAnalysed, int totalFiles);
+    /**
+     * Called after each file is analysed.
+     *
+     * @param findings number of potential credentials found so far
+     */
+    void onAnalysis(int filesAnalysed, int totalFiles, int findings);
 }

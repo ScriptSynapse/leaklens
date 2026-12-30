@@ -3,10 +3,14 @@ package com.leaklens.database;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Properties;
+
+import org.sqlite.SQLiteOpenMode;
 
 import com.leaklens.exception.DatabaseException;
 
@@ -40,11 +44,39 @@ public class Database {
                     + database.file.getParent(), e);
         }
         try (Connection connection = database.connect()) {
-            new SchemaManager().prepare(connection);
+            new SchemaManager().prepare(connection, database.file);
         } catch (SQLException e) {
             throw new DatabaseException("The database cannot be opened: " + database.file, e);
         }
         return database;
+    }
+
+    /** Copies a database file. The original is opened for reading only. */
+    public static void copy(Path source, Path target) throws DatabaseException {
+        Properties settings = new Properties();
+        settings.setProperty("open_mode", String.valueOf(SQLiteOpenMode.READONLY.flag));
+        settings.setProperty("busy_timeout", "5000");
+        try (Connection connection = DriverManager.getConnection(
+                "jdbc:sqlite:" + source.toAbsolutePath(), settings)) {
+            copy(connection, target);
+        } catch (SQLException | IOException e) {
+            throw new DatabaseException("The scan history could not be copied from " + source, e);
+        }
+    }
+
+    /**
+     * Copies a database as it is at one moment. Copying the file itself could catch another
+     * program halfway through a change.
+     */
+    static void copy(Connection source, Path target) throws SQLException, IOException {
+        // The target only gets its name once it is complete.
+        Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
+        Files.deleteIfExists(temporary);
+        try (PreparedStatement statement = source.prepareStatement("VACUUM INTO ?")) {
+            statement.setString(1, temporary.toString());
+            statement.execute();
+        }
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
     }
 
     /** Runs the work and saves its changes, or undoes all of them if anything fails. */

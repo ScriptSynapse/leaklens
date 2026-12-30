@@ -13,6 +13,7 @@ import com.leaklens.model.ScanSummary;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SkipReason;
 import com.leaklens.service.ApplicationServices;
+import com.leaklens.service.ScanRunner;
 import com.leaklens.util.Formats;
 
 import javafx.fxml.FXML;
@@ -28,9 +29,12 @@ import javafx.stage.DirectoryChooser;
 /** Lets the user choose a folder, scan it and see a summary. */
 class NewScanController implements Screen {
 
+    private static final int SHUTDOWN_TIMEOUT_MS = 3000;
+
     private final ApplicationServices services;
     private final Navigator navigator;
     private ScanTask task;
+    private Thread scanThread;
     private ScanSummary lastScan;
 
     @FXML
@@ -111,7 +115,8 @@ class NewScanController implements Screen {
         showRunning(true);
         cancelButton.setDisable(false);
 
-        task = new ScanTask(services, folderField.getText(), () -> cancelButton.setDisable(true));
+        task = new ScanTask(services.scanRunner(), folderField.getText(),
+                () -> cancelButton.setDisable(true));
         progressBar.progressProperty().bind(task.progressProperty());
         progressLabel.textProperty().bind(task.messageProperty());
         task.setOnSucceeded(event -> {
@@ -126,9 +131,9 @@ class NewScanController implements Screen {
             showRunning(false);
             message.setText(ErrorText.describe(task.getException()));
         });
-        Thread thread = new Thread(task, "leaklens-scan");
-        thread.setDaemon(true);
-        thread.start();
+        scanThread = new Thread(task, "leaklens-scan");
+        scanThread.setDaemon(true);
+        scanThread.start();
     }
 
     @FXML
@@ -152,8 +157,16 @@ class NewScanController implements Screen {
     }
 
     void shutdown() {
-        if (task != null) {
-            task.cancel();
+        if (scanThread == null) {
+            return;
+        }
+        task.cancel();
+        try {
+            // The thread may still be recording that the scan was cancelled, even if the user
+            // cancelled it before closing the window.
+            scanThread.join(SHUTDOWN_TIMEOUT_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -164,7 +177,7 @@ class NewScanController implements Screen {
         startButton.setDisable(running);
     }
 
-    private void showResult(ScanTask.Outcome outcome) {
+    private void showResult(ScanRunner.Outcome outcome) {
         ScanResult result = outcome.result();
         lastScan = outcome.saved();
         int files = lastScan.filesScanned();

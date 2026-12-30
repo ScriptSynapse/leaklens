@@ -86,7 +86,7 @@ class ReportServiceTest {
             }
 
             @Override
-            public void onAnalysis(int filesAnalysed, int totalFiles) {
+            public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
                 // Progress is not needed here.
             }
         }));
@@ -170,7 +170,8 @@ class ReportServiceTest {
     }
 
     private static Finding finding(String path, int score) {
-        return new Finding(CredentialType.API_KEY, path, 7, new RiskAssessment(List.of(
+        return new Finding(CredentialType.API_KEY, path, 7, 80, Finding.MASK,
+                new RiskAssessment(List.of(
                 new RiskFactor("Factor", score, 100, "why it matters"))), "a".repeat(64));
     }
 }

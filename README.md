@@ -270,11 +270,12 @@ You can change the file types, skipped folders, largest file size and suggested 
 - **Local only:** the application opens no network connections.
 - **Read only:** scanned files are never run or changed.
 - **No stored secrets:** each value is replaced by an HMAC-SHA256 fingerprint, made with a random key. The same secret can be recognised later without knowing its value.
+- **Masked previews:** LEAKLENS stores a preview that shows only the public start of a known format, such as `ghp_••••••••`. Passwords are only dots, and the number of dots never shows the length.
 - **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs.
 - **Checked notes:** a note is refused if it contains the finding's own secret or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
 - **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula, and patterns are limited so that hostile files cannot block a scan.
 
-LEAKLENS keeps its data in the `.leaklens` folder of your user folder and writes nothing inside scanned projects.
+LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside scanned projects.
 
 | File | Contents |
 |---|---|
@@ -283,6 +284,9 @@ LEAKLENS keeps its data in the `.leaklens` folder of your user folder and writes
 | `settings.properties` | Your settings |
 | `window.properties` | The size and position of the window |
 | `leaklens.lock` | Prevents two copies of LEAKLENS from running at once |
+| `leaklens-backup-v1.db` | Your history as it was before it was upgraded, if it came from version 1 |
+
+Version 1 used the `.leaklens` folder in your user folder. The first time a newer version starts, it copies that history, key and settings. The old folder is never changed, so version 1 still works, but new scans are only added to the new folder.
 
 ## Architecture
 
@@ -337,7 +341,7 @@ Up to four threads analyse files at the same time. Scans and database work never
 |---|---|
 | `projects` | Scanned folders, each stored once |
 | `scans` | When each scan ran and how much it covered |
-| `findings` | What each scan found: type, file, line, score and fingerprint |
+| `findings` | What each scan found: type, file, line, confidence, masked preview, score and fingerprint |
 | `risk_factors` | The factors that explain each score |
 | `remediations` | The user's status and note for a finding |
 | `audit_logs` | Saved scans, decisions, deletions and exported reports |
@@ -372,7 +376,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 322 tests in one to two minutes. No windows open.
+This runs 342 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|

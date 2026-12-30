@@ -20,7 +20,7 @@ class ResolutionStatsTest {
 
     private static OptionalInt percentage(FindingStatus... statuses) {
         return ResolutionStats.of(Arrays.stream(statuses).map(status -> {
-            Finding finding = new Finding(CredentialType.API_KEY, "a.yml", 1,
+            Finding finding = new Finding(CredentialType.API_KEY, "a.yml", 1, 80, Finding.MASK,
                     new RiskAssessment(List.of(new RiskFactor("Test", 50, 100, "test"))), "f");
             finding.setStatus(status);
             return finding;

@@ -47,9 +47,9 @@ flowchart TD
 | Package | Main classes |
 |---|---|
 | `controller` | `MainController`, one controller for each screen, `Background`, `ScanTask` |
-| `service` | `ApplicationServices`, `ScanService`, `HistoryService`, `ReportService`, `NoteGuard` |
+| `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ReportService`, `NoteGuard`, `DataFolder` |
 | `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
-| `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy` |
+| `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy`, `CredentialMask` |
 | `analysis` | `ContextAnalyzer`, `RiskCalculator`, `Fingerprinter`, `ScanComparator` |
 | `database` | `Database`, `SchemaManager`, `AbstractDao` and five DAOs |
 | `reports` | `ReportWriter`, `PdfReportWriter`, `CsvReportWriter` |
@@ -64,24 +64,26 @@ flowchart TD
 sequenceDiagram
     participant U as New Scan screen
     participant T as ScanTask
+    participant X as ScanRunner
     participant S as ScanService
     participant W as Worker threads (up to 4)
     participant H as HistoryService
     U->>T: start with the chosen folder
-    T->>S: scan(folder)
+    T->>X: run(folder)
+    X->>S: scan(folder)
     S->>S: find files and record skipped ones
     S->>W: one job for each file
     W->>W: read, detect, check context
-    W-->>S: fingerprints, never raw values
+    W-->>S: fingerprints and masked previews, never raw values
     S->>S: count repeated secrets and score findings
-    S-->>T: ScanResult
-    T->>H: save in one transaction
-    H-->>U: saved scan and changes since the previous one
+    S-->>X: ScanResult
+    X->>H: save in one transaction
+    X-->>U: saved scan and changes since the previous one
 ```
 
 - **Repeatable:** results are collected in file order, so scanning the same files twice gives the same report.
-- **Cancellable:** cancelling interrupts the thread. Discovery and analysis both check for this, and a cancelled scan saves nothing.
-- **Short-lived secrets:** a worker replaces each raw value with its fingerprint before it returns its result.
+- **Cancellable:** cancelling interrupts the thread. Discovery and analysis both check for this, and a cancelled scan saves no findings. `ScanRunner` only records that it was cancelled, or that it failed.
+- **Short-lived secrets:** a worker replaces each raw value with its fingerprint and a masked preview before it returns its result.
 
 ### Which files are scanned
 
@@ -90,7 +92,7 @@ sequenceDiagram
 - **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
-Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the `.leaklens` folder.
+Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the data folder.
 
 ## 4. Detection
 
@@ -172,7 +174,7 @@ Scores are estimates. LEAKLENS never tests whether a credential works.
 
 ## 6. Database
 
-SQLite stores everything in one file, `leaklens.db`, in the `.leaklens` folder of the user's home folder.
+SQLite stores everything in one file, `leaklens.db`, in the data folder `%LOCALAPPDATA%\LEAKLENS`.
 
 ```mermaid
 erDiagram
@@ -190,6 +192,7 @@ erDiagram
     scans {
         INTEGER id PK
         INTEGER project_id FK
+        TEXT status
         INTEGER started_at
         INTEGER finished_at
         INTEGER files_scanned
@@ -203,6 +206,8 @@ erDiagram
         TEXT credential_type
         TEXT relative_path
         INTEGER line_number
+        INTEGER confidence
+        TEXT masked_preview
         INTEGER risk_score
         TEXT fingerprint
     }
@@ -232,17 +237,23 @@ erDiagram
     }
 ```
 
-**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction followed by [`upgrade-2.sql`](../src/main/resources/database/upgrade-2.sql), and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+
+**Upgrading.** The saved version shows which scripts still have to run. An older database is first copied to `leaklens-backup-v1.db`. All missing scripts then run in one transaction, so a failed upgrade changes nothing. If the backup fails, there is no upgrade. New databases run the same scripts, so both always have the same tables.
+
+**Data from version 1.** Version 1 used `.leaklens` in the user folder. [`DataFolder`](../src/main/java/com/leaklens/service/DataFolder.java) copies the key, the settings and then the database, once. The old folder is opened for reading only. The database is copied last, so an interrupted copy starts again the next time.
+
+**Unfinished scans.** A cancelled or failed scan has a row in `scans` but no findings. It is left out of every list, comparison and count of completed scans, where it would look like a clean project. `HistoryService.findScanLog` includes it. No screen shows it yet.
 
 **Access.** Each table has a DAO, except `risk_factors`, which `FindingDao` handles together with findings. Values are always passed as parameters of prepared statements. A plain `Statement` is only used for the fixed text that creates the tables.
 
 **Transactions.** `Database.inTransaction` saves all changes or none. If another program is writing, it waits up to five seconds.
 
-**Constraints.** Foreign keys delete a project's scans and findings with it. `CHECK` constraints limit scores to 0 to 100 and only accept fingerprints of 64 hexadecimal characters, so the database itself would refuse a raw secret there.
+**Constraints.** Foreign keys delete a project's scans and findings with it. `CHECK` constraints limit scores to 0 to 100 and only accept fingerprints of 64 hexadecimal characters, so the database itself would refuse a raw secret there. A masked preview must end in eight dots.
 
 `remediations` belongs to a project and not to a scan. A decision therefore still applies when a later scan finds the same secret in the same file.
 
-`audit_logs` records saved scans, decisions, deletions and exported reports. No screen shows it, but any SQLite viewer can open it.
+`audit_logs` records saved and stopped scans, decisions, deletions and exported reports. No screen shows it, but any SQLite viewer can open it.
 
 ## 7. History and remediation
 
@@ -312,7 +323,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 |---|---|---|
 | Work locally, upload nothing | No code opens a network connection | Code review |
 | Never run scanned files | Files are only read, as text | Code review |
-| Never store raw secrets | Only fingerprints are saved, and notes are checked | `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
+| Never store raw secrets | Only fingerprints and masked previews are saved, and notes are checked | `CredentialMaskTest`, `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
 | No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed | `DetectionEngineTest` |
 | No secrets in error messages | Messages never include file contents | `NoteGuardTest`, `ErrorText` |
 | No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
@@ -353,7 +364,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 322 tests.
+`mvn test` runs 342 tests.
 
 | Tests | Check |
 |---|---|
@@ -362,6 +373,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Interface tests | `MainViewTest` uses every screen |
+| Upgrades | `UpgradeTest` opens a version 1 database, and `DataFolderTest` copies earlier data |
 | Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
 
 To run one class:
@@ -385,6 +397,7 @@ Some details are worth knowing:
 | SQLite | No database server to install, and the data is one file |
 | Patterns in a properties file | They can be changed without changing code |
 | Fingerprints instead of encrypted secrets | Encrypted secrets could be decrypted. LEAKLENS only needs to recognise them |
+| A preview shows only the public start of a known format | Even two real characters or the length would help someone guess a password |
 | Decisions belong to a project | The user does not have to repeat them after each scan |
 | At most 4 scanning threads | Faster, while the computer stays usable |
 | No dependency injection framework | One class connects the services, which is enough for this size |

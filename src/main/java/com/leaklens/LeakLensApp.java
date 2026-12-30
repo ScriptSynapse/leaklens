@@ -2,14 +2,13 @@ package com.leaklens;
 
 import java.io.IOException;
 import java.net.URL;
-import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 
 import com.leaklens.config.WindowStateStore;
 import com.leaklens.controller.Appearance;
 import com.leaklens.controller.MainController;
-import com.leaklens.service.ApplicationServices;
+import com.leaklens.service.DataFolder;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -26,7 +25,7 @@ public class LeakLensApp extends Application {
     private static final String MAIN_VIEW = "/fxml/main.fxml";
     private static final String ICON = "/icons/leaklens.png";
 
-    private final Path dataFolder = ApplicationServices.defaultDataFolder();
+    private final DataFolder dataFolder = DataFolder.current();
     private SingleInstance instance;
     private boolean alreadyRunning;
     private boolean otherWindowShown;
@@ -38,10 +37,10 @@ public class LeakLensApp extends Application {
     @Override
     public void init() {
         try {
-            Optional<SingleInstance> claimed = SingleInstance.claim(dataFolder);
+            Optional<SingleInstance> claimed = SingleInstance.claim(dataFolder.path());
             alreadyRunning = claimed.isEmpty();
             instance = claimed.orElse(null);
-            otherWindowShown = alreadyRunning && SingleInstance.askToShowWindow(dataFolder);
+            otherWindowShown = alreadyRunning && SingleInstance.askToShowWindow(dataFolder.path());
         } catch (IOException e) {
             // The folder cannot be used. Opening the database will explain that in the window.
         }
@@ -60,7 +59,7 @@ public class LeakLensApp extends Application {
             Platform.exit();
             return;
         }
-        controller = new MainController(dataFolder);
+        controller = new MainController(dataFolder, DataFolder.earlier());
         stage.setTitle("LEAKLENS");
         stage.getIcons().add(new Image(resource(ICON).toExternalForm()));
         stage.setScene(createMainScene(controller));
@@ -71,8 +70,7 @@ public class LeakLensApp extends Application {
                 event.consume();
             }
         });
-        windowMemory = new WindowMemory(stage,
-                new WindowStateStore(dataFolder.resolve("window.properties")));
+        windowMemory = new WindowMemory(stage, new WindowStateStore(dataFolder.windowState()));
         windowMemory.restore();
         stage.show();
         window = stage;
