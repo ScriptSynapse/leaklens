@@ -5,6 +5,8 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
+import com.leaklens.util.FileTypes;
+
 /**
  * Settings that control which files are discovered.
  *
@@ -15,8 +17,7 @@ import java.util.Set;
 public record ScanOptions(Set<String> extensions, Set<String> excludedDirectories,
         long maxFileSizeBytes) {
 
-    private static final Set<String> DEFAULT_EXTENSIONS = Set.of("java", "py", "js", "ts", "json",
-            "xml", "yaml", "yml", "properties", "env", "config", "txt");
+    private static final Set<String> DEFAULT_EXTENSIONS = FileTypes.COMMON;
 
     /** Other languages, scripts and files that often hold credentials. */
     private static final Set<String> MORE_EXTENSIONS = Set.of("bash", "bat", "c", "cfg", "cjs",

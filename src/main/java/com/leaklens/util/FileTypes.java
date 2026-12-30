@@ -7,6 +7,10 @@ import java.util.Set;
 /** Works out a file's type from its name. */
 public final class FileTypes {
 
+    /** The types that LEAKLENS has always scanned. Special names never replace one of these. */
+    public static final Set<String> COMMON = Set.of("java", "py", "js", "ts", "json", "xml",
+            "yaml", "yml", "properties", "env", "config", "txt");
+
     private static final String ENV = "env";
     private static final String DOCKERFILE = "dockerfile";
     /** The names that ssh-keygen gives to private keys. */
@@ -33,13 +37,13 @@ public final class FileTypes {
         if (name.startsWith(".env.")) {
             return ENV;
         }
-        if (name.equals(DOCKERFILE) || name.startsWith(DOCKERFILE + ".")) {
-            return DOCKERFILE;
-        }
         if (KEY_FILES.contains(name)) {
             return "key";
         }
         int lastDot = name.lastIndexOf('.');
-        return lastDot < 0 ? "" : name.substring(lastDot + 1);
+        String extension = lastDot < 0 ? "" : name.substring(lastDot + 1);
+        // Dockerfile.release is a Dockerfile, but Dockerfile.yml is a YAML file.
+        boolean dockerfile = name.equals(DOCKERFILE) || name.startsWith(DOCKERFILE + ".");
+        return dockerfile && !COMMON.contains(extension) ? DOCKERFILE : extension;
     }
 }

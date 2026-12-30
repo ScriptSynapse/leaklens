@@ -396,7 +396,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 533 tests. Those for Git history need Git.
+`mvn test` runs 535 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|

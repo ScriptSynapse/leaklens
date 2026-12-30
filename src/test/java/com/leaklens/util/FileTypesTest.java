@@ -19,6 +19,8 @@ class FileTypesTest {
         "prod.env, env",
         "Dockerfile, dockerfile",
         "Dockerfile.release, dockerfile",
+        "Dockerfile.yml, yml",
+        "dockerfile.json, json",
         "release.Dockerfile, dockerfile",
         ".npmrc, npmrc",
         "id_ed25519, key",
