@@ -101,12 +101,19 @@ public class SourceAnalyzer {
     public String hideCredentials(String text) {
         SourceFile file = new SourceFile(Path.of("name.txt"), "name.txt", "txt", text.length());
         StringBuilder result = new StringBuilder(text);
-        // From the end to the start, so that earlier positions stay correct.
-        for (Candidate candidate : engine.detect(new SourceText(file, text)).reversed()) {
-            if (candidate.knownFormat()) {
-                result.replace(candidate.start(), candidate.end(), Finding.MASK);
+        List<int[]> ranges = new ArrayList<>();
+        for (Candidate candidate : engine.detect(new SourceText(file, text))) {
+            if (!candidate.knownFormat()) {
+                continue;
+            }
+            if (!ranges.isEmpty() && candidate.start() < ranges.getLast()[1]) {
+                ranges.getLast()[1] = Math.max(ranges.getLast()[1], candidate.end());
+            } else {
+                ranges.add(new int[] {candidate.start(), candidate.end()});
             }
         }
+        // From the end to the start, so that earlier positions stay correct.
+        ranges.reversed().forEach(range -> result.replace(range[0], range[1], Finding.MASK));
         return result.toString();
     }
 }

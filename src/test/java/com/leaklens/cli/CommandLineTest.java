@@ -1,5 +1,6 @@
 package com.leaklens.cli;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -78,7 +79,8 @@ class CommandLineTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "unknown", "scan --unknown", "scan --staged=x",
-        "scan --staged --staged", "scan --format", "scan --format xml",
+        "scan --staged --staged", "scan --no-config=x", "config", "config show", "config validate a b",
+        "config validate", "baseline a b", "baseline --force", "baseline does-not-exist", "scan --format", "scan --format xml",
         "scan --format --output", "scan --fail-on none", "scan --format json --format sarif",
         "scan --exclude **", "scan --exclude ../x", "scan --max-file-size 0", "scan --max-file-size 21",
         "scan --max-file-size x", "scan a b", "scan does-not-exist", "scan pom.xml",
@@ -134,6 +136,81 @@ class CommandLineTest {
         assertEquals(ExitCode.FAILED, new CommandLine(closed, StandardCharsets.UTF_8,
                 new PrintStream(messages)).run(List.of("scan", project.toString())));
         assertTrue(messages().contains("could not be written"));
+    }
+
+    @Test
+    void theCommandLineTakesPrecedenceOverTheConfiguration() throws Exception {
+        write("a.yml", "password: sunflower"); // Medium
+        write("b.yml", "x".repeat(1_100_000));
+        write(".leaklens.yml", "version: 1\nfail-on: critical\nscan: {max-file-size-mb: 1}\n");
+        assertEquals(ExitCode.INCOMPLETE, scan());
+        assertEquals(ExitCode.PASSED, scan("--max-file-size", "2"));
+        assertTrue(results().contains("Configuration: .leaklens.yml"));
+        assertEquals(ExitCode.FINDINGS, scan("--max-file-size", "2", "--fail-on", "medium"));
+        assertEquals(ExitCode.FINDINGS, scan("--no-config"));
+        assertFalse(results().contains("Configuration:"));
+
+        write(".leaklens.yml", "version: 1\nfail_on: critical\n");
+        assertEquals(ExitCode.INVALID_USE, scan());
+        assertEquals("", results());
+        assertTrue(messages().contains(".leaklens.yml, line 2"));
+        assertEquals(ExitCode.INVALID_USE, run(List.of("config", "validate", project.toString())));
+    }
+
+    @Test
+    void acceptsOldFindingsOnRequest() throws Exception {
+        write("a.yml", "password: " + SyntheticSecrets.PASSWORD);
+        assertEquals(ExitCode.PASSED, run(List.of("baseline", project.toString())));
+        assertTrue(results().contains("now has 1 finding. Added: 1, removed: 0."));
+        assertTrue(results().contains("baseline: .leaklens-baseline.json"));
+        assertEquals(ExitCode.FINDINGS, scan(), "it is not used without a configuration");
+
+        write(".leaklens.yml", "version: 1\nbaseline: .leaklens-baseline.json\n");
+        for (String format : List.of("text", "json", "sarif")) {
+            assertEquals(ExitCode.PASSED, scan("--format", format));
+            assertTrue(results().contains(switch (format) {
+                case "text" -> "0 suppressed, 1 in the baseline";
+                default -> "\"inBaseline\": 1";
+            }));
+        }
+        assertEquals(ExitCode.PASSED, run(List.of("config", "validate", project.toString())));
+        assertTrue(results().contains("Baseline: 1 finding"));
+
+        write("b.yml", "password: " + SyntheticSecrets.PASSWORD);
+        assertEquals(ExitCode.FINDINGS, scan());
+        assertEquals(ExitCode.PASSED, run(List.of("baseline", project.toString())));
+        assertTrue(results().contains("now has 2 findings. Added: 1, removed: 0."));
+
+        write("large.yml", "x".repeat(5_300_000));
+        byte[] before = Files.readAllBytes(project.resolve(".leaklens-baseline.json"));
+        assertEquals(ExitCode.INCOMPLETE, run(List.of("baseline", project.toString())));
+        assertArrayEquals(before, Files.readAllBytes(project.resolve(".leaklens-baseline.json")));
+    }
+
+    /** The name comes from the project, which could name any of its files. */
+    @Test
+    void neverReplacesAnotherFileWithABaseline() throws Exception {
+        write("package.json", "{\"name\": \"x\"}");
+        write(".leaklens.yml", "version: 1\nbaseline: package.json\n");
+
+        assertEquals(ExitCode.INVALID_USE, run(List.of("baseline", project.toString())));
+
+        assertEquals("{\"name\": \"x\"}", Files.readString(project.resolve("package.json")));
+    }
+
+    @Test
+    void aBaselineLeavesOutWhatSomeoneWantedToDecideAgain() throws Exception {
+        write("a.yml", "password: sunflower");
+        scan();
+        String id = results().replaceAll("(?s).*(LL-[0-9A-F]{12}).*", "$1");
+        write(".leaklens.yml", "version: 1\nbaseline: base.json\nsuppressions:\n- id: " + id
+                + "\n  reason: Test\n  expires: 2020-01-01\n");
+
+        assertEquals(ExitCode.PASSED, run(List.of("baseline", project.toString())));
+
+        assertTrue(results().contains("Left out because their suppression expired: 1."));
+        assertEquals(ExitCode.FINDINGS, scan());
+        assertTrue(results().contains("expired on 2020-01-01"));
     }
 
     @Test

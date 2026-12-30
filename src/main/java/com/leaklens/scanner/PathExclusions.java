@@ -22,24 +22,55 @@ public final class PathExclusions {
     private static final String ANY_FOLDERS = "**";
     private static final int MAXIMUM_LENGTH = 500;
 
-    private final List<String[]> patterns;
+    /** The names in a pattern, and whether it is meant for files, folders or both. */
+    private record PathPattern(String[] names, boolean files, boolean folders) {
+    }
 
-    private PathExclusions(List<String[]> patterns) {
+    private final List<PathPattern> patterns;
+
+    private PathExclusions(List<PathPattern> patterns) {
         this.patterns = List.copyOf(patterns);
     }
 
     /** @throws IllegalArgumentException if a pattern is not valid. The message explains why */
     public static PathExclusions of(List<String> patterns) {
-        return new PathExclusions(patterns.stream().map(PathExclusions::parse).toList());
+        return of(patterns, true, true);
+    }
+
+    /** Does the same, but a folder with a matching name is still searched. */
+    public static PathExclusions ofFiles(List<String> patterns) {
+        return of(patterns, true, false);
+    }
+
+    /** Does the same, but a file with a matching name is still searched. */
+    public static PathExclusions ofFolders(List<String> patterns) {
+        return of(patterns, false, true);
+    }
+
+    private static PathExclusions of(List<String> patterns, boolean files, boolean folders) {
+        return new PathExclusions(patterns.stream()
+                .map(pattern -> new PathPattern(parse(pattern), files, folders)).toList());
+    }
+
+    /** Leaves out what either of the two leaves out. */
+    public PathExclusions and(PathExclusions other) {
+        List<PathPattern> all = new ArrayList<>(patterns);
+        all.addAll(other.patterns);
+        return new PathExclusions(all);
     }
 
     /** @param relativePath location inside the project with "/" separators */
-    public boolean matches(String relativePath) {
-        if (patterns.isEmpty()) {
-            return false;
-        }
+    public boolean matchesFile(String relativePath) {
         String[] names = relativePath.split("/");
-        return patterns.stream().anyMatch(pattern -> matches(pattern, names));
+        return patterns.stream().anyMatch(
+                pattern -> pattern.files() && matches(pattern.names(), names));
+    }
+
+    /** @param relativePath location inside the project with "/" separators */
+    public boolean matchesFolder(String relativePath) {
+        String[] names = relativePath.split("/");
+        return patterns.stream().anyMatch(
+                pattern -> pattern.folders() && matches(pattern.names(), names));
     }
 
     private static String[] parse(String pattern) {

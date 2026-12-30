@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Packs the command line. It needs none of the libraries of the desktop application. -->
+<!-- Packs the command line. It only needs the libraries that read .leaklens.yml. -->
 <assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 http://maven.apache.org/xsd/assembly-2.2.0.xsd">
@@ -8,6 +8,26 @@
         <format>zip</format>
     </formats>
     <baseDirectory>leaklens-cli</baseDirectory>
+    <dependencySets>
+        <dependencySet>
+            <outputDirectory>lib</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <includes>
+                <include>org.snakeyaml:snakeyaml-engine</include>
+                <include>com.google.re2j:re2j</include>
+            </includes>
+        </dependencySet>
+    </dependencySets>
+    <fileSets>
+        <fileSet>
+            <directory>packaging/licenses</directory>
+            <outputDirectory>licenses</outputDirectory>
+            <includes>
+                <include>apache-2.0.txt</include>
+                <include>re2j.txt</include>
+            </includes>
+        </fileSet>
+    </fileSets>
     <files>
         <file>
             <source>packaging/cli/leaklens.cmd</source>

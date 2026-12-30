@@ -42,7 +42,8 @@ class PathExclusionsTest {
         "a[b].json,       a[b].json,          true"
     })
     void matchesPaths(String pattern, String path, boolean expected) {
-        assertEquals(expected, PathExclusions.of(List.of(pattern)).matches(path));
+        assertEquals(expected, PathExclusions.of(List.of(pattern)).matchesFile(path));
+        assertEquals(expected, PathExclusions.of(List.of(pattern)).matchesFolder(path));
     }
 
     /** Otherwise a project could pass because nothing was examined. */
@@ -55,7 +56,7 @@ class PathExclusionsTest {
 
     @Test
     void excludesNothingByDefault() {
-        assertFalse(PathExclusions.NONE.matches("a.json"));
+        assertFalse(PathExclusions.NONE.matchesFile("a.json"));
     }
 
     @Test
@@ -64,8 +65,8 @@ class PathExclusionsTest {
         String folders = "**/a/".repeat(90) + "b";
 
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
-            assertFalse(PathExclusions.of(List.of(stars)).matches("a".repeat(30_000)));
-            assertFalse(PathExclusions.of(List.of(folders)).matches("a/".repeat(15_000) + "c"));
+            assertFalse(PathExclusions.of(List.of(stars)).matchesFile("a".repeat(30_000)));
+            assertFalse(PathExclusions.of(List.of(folders)).matchesFile("a/".repeat(15_000) + "c"));
         });
     }
 }

@@ -113,6 +113,8 @@ Every skipped file or folder is recorded with a reason. The types, folders and s
 
 Each finding of a new scan has a `FindingPlace` with the rule, the column and an identifier such as `LL-3A9C21F04B7D`. The identifier is made from the rule, file, name and position among equals, and never from the credential. The scan history does not keep it yet.
 
+`ConfigReader` turns `.leaklens.yml` into a `ProjectConfig`. `StrictYaml` only accepts the expected values, never creates objects and never quotes the file. `ProjectCheck` applies suppressions and the baseline after the scan, and a `ConfigEffect` in the report counts what they removed. `CustomRule` uses RE2/J with a time limit, and `DetectionEngine` makes sure that such a rule never hides a built-in match.
+
 `StagedCheck` does the same for `--staged`. `StagedChanges` copies Git's list of staged files into the empty repository of `GitCommands` and compares it with the last commit there. Earlier versions are only read for files with a finding, and a finding is removed if the earlier version has the same fingerprint.
 
 `CommandLine` runs one command and returns an `ExitCode`. `LeakLensCli` starts it and handles Ctrl+C: Java then runs a second thread, which interrupts the scan, waits until it has stopped and ends the program with code 4. `PathExclusions` compares patterns without regular expressions, so no pattern can take very long.
@@ -402,12 +404,13 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 649 tests. Those for Git history need Git.
+`mvn test` runs 762 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
 | Structure | `ArchitectureTest` fails if anything but the user interface uses JavaFX, or if a project check uses the database |
 | Unit tests | Detection rules, context, scoring, fingerprints, settings, comparison and remediation advice |
+| Configuration | `ConfigReaderTest` tries more than 50 mistakes and hostile files. `ProjectConfigTest` checks expiry on the exact day, the baseline and severities. `CustomRuleTest` tries slow patterns and rules that would hide a finding |
 | Staged changes | `StagedCheckTest` uses real repositories, including damaged and hostile ones. `PreCommitTest` makes real commits with the hook |
 | Command line | `LeakLensCliTest` starts the program and checks its exit codes. `OutputFormatTest` compares reports with the official SARIF schema and the published JSON schema |
 | Integration tests | `WorkflowTest` follows a project through scanning, saving, fixing, rescanning, comparing and reporting |

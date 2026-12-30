@@ -1,6 +1,6 @@
 # Developer experience: architecture audit and plan
 
-Status: **approved**, with option A and the other recommendations in section 5. Phases 2a, 2b and 3 are done.
+Status: **approved**, with option A and the other recommendations in section 5. Phases 2a to 4 are done.
 
 The goal is a command line, a pre-commit check, a project configuration file, CI output and a Developer Mode in the desktop application, all using the detection engine that exists now.
 
@@ -156,6 +156,15 @@ Incremental results are never stored with a secret. A cached result is only used
 - Submodules are refused. Whether their Git folder really belongs to them is only written in the configuration of Git, which LEAKLENS does not trust.
 - A `hooks` folder that is a link is now accepted, because LEAKLENS never uses it. Other links are still refused.
 - Measured in Linux: 0.5 seconds for one staged file and 7 seconds for 12,000.
+
+### Result of phase 4
+
+- Everything in the example above works as described in the [guide](CONFIGURATION.md). `leaklens baseline` was added to create the baseline.
+- RE2/J alone does not prevent a slow pattern. One search for each match can read the file to its end, so 16,000 characters needed 6 seconds and the time grew with the square of the length. Each rule therefore also has a time limit for each file.
+- A custom rule could have hidden a built-in finding by matching the same text. It now only replaces one with the same value that is not more serious. Otherwise both are reported.
+- An expired suppression is not covered by the baseline, and `leaklens baseline` does not accept it either.
+- With `--staged`, the baseline is not used at all. Everything that is reported there is new.
+- RE2/J names a third library, JSpecify, which only contains annotations. It is left out.
 
 ## 4. What this will not do
 

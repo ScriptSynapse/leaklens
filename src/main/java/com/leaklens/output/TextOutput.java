@@ -9,6 +9,8 @@ import com.leaklens.model.Finding;
 import com.leaklens.model.Severity;
 import com.leaklens.model.SkippedPath;
 import com.leaklens.project.CheckReport;
+import com.leaklens.project.ConfigEffect;
+import com.leaklens.project.ProjectConfig;
 import com.leaklens.util.Formats;
 
 /** Writes a report for people. Apart from the names of files, it only uses plain ASCII. */
@@ -29,6 +31,7 @@ final class TextOutput {
         report.findings().forEach(this::writeFinding);
         writeSummary();
         writeCoverage(report.coverage());
+        writeConfiguration(report.config());
         return text.toString();
     }
 
@@ -36,8 +39,12 @@ final class TextOutput {
         // Editors and terminals open a file at the right place from this form.
         line(GitText.clean(finding.getRelativePath()) + ":" + finding.getLineNumber() + ":"
                 + finding.getPlace().column());
-        line("  " + finding.getSeverity().displayName().toUpperCase(Locale.ROOT) + " "
-                + finding.getRiskScore() + "/100  " + finding.getType().displayName());
+        Severity severity = report.severityOf(finding);
+        line("  " + severity.displayName().toUpperCase(Locale.ROOT) + " "
+                + finding.getRiskScore() + "/100  " + finding.getType().displayName()
+                + (severity == finding.getSeverity() ? "" : "  (severity from "
+                        + ProjectConfig.FILE + ", otherwise "
+                        + finding.getSeverity().displayName().toLowerCase(Locale.ROOT) + ")"));
         line("  Rule: " + finding.getPlace().ruleId() + " ("
                 + report.rules().get(finding.getPlace().ruleId()) + ")");
         line("  Why:  " + Names.reason(finding));
@@ -85,6 +92,20 @@ final class TextOutput {
         }
         line("To leave something out on purpose, use --exclude. "
                 + "For large files, there is also --max-file-size.");
+    }
+
+    private void writeConfiguration(ConfigEffect config) {
+        if (!config.present()) {
+            return;
+        }
+        line("Configuration: " + ProjectConfig.FILE + ". Not counted: "
+                + Formats.number(config.suppressed().size()) + " suppressed, "
+                + Formats.number(config.inBaseline()) + " in the baseline.");
+        config.notices().stream().limit(MAXIMUM_PATHS).forEach(notice -> line("  " + notice));
+        int more = config.notices().size() - MAXIMUM_PATHS;
+        if (more > 0) {
+            line("  and " + Formats.number(more) + " more");
+        }
     }
 
     private void writeNotExamined(SkippedPath path) {

@@ -77,11 +77,12 @@ final class StagedCheck {
             if (options.excludesDirectory(path.substring(start, slash))) {
                 return Optional.of(SkipReason.EXCLUDED_DIRECTORY);
             }
-            if (exclusions.matches(path.substring(0, slash))) {
+            if (exclusions.matchesFolder(path.substring(0, slash))) {
                 return Optional.of(SkipReason.EXCLUDED_PATH);
             }
         }
-        return exclusions.matches(path) ? Optional.of(SkipReason.EXCLUDED_PATH) : Optional.empty();
+        return exclusions.matchesFile(path) ? Optional.of(SkipReason.EXCLUDED_PATH)
+                : Optional.empty();
     }
 
     private boolean isSupported(String path) {

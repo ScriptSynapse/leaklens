@@ -56,6 +56,15 @@ jobs:
           if ((Get-Content report.json -Raw | ConvertFrom-Json).findings[0].path -ne 'docs/b.yml') { throw 'Wrong path' }
           Expect 0 @('scan', '--exclude', 'docs\*.yml')
           Expect 2 @('scan', '--unknown')
+          # A baseline and a configuration, written as Windows PowerShell does it.
+          Expect 0 @('baseline')
+          powershell -NoProfile -Command "'version: 1', 'baseline: .leaklens-baseline.json' > .leaklens.yml"
+          Expect 0 @('config', 'validate')
+          Expect 0 @('scan')
+          Expect 1 @('scan', '--no-config')
+          Set-Content .leaklens.yml 'version: 2'
+          Expect 2 @('scan')
+          Remove-Item .leaklens.yml
           # The hook, as the guide describes it.
           $env:PATH = "$(Split-Path $leaklens);$env:PATH"
           git init -q -b main ../repository

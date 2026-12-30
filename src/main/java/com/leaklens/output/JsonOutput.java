@@ -39,6 +39,7 @@ final class JsonOutput {
         root.put("failOn", Names.of(failOn));
         root.put("findingsAtThreshold", report.findingsFrom(failOn).size());
         root.put("coverage", coverage(report.coverage()));
+        root.put("configuration", configuration());
         root.put("findings", report.findings().stream().map(this::finding).toList());
         return root;
     }
@@ -51,13 +52,25 @@ final class JsonOutput {
                         "path", path.relativePath(), "reason", Names.of(path.reason()))).toList());
     }
 
+    private Map<String, Object> configuration() {
+        return object("used", report.config().present(),
+                "inBaseline", report.config().inBaseline(),
+                "suppressed", report.config().suppressed().stream().map(finding -> object(
+                        "id", finding.getPlace().id(), "ruleId", finding.getPlace().ruleId(),
+                        "severity", Names.of(report.severityOf(finding)),
+                        "path", finding.getRelativePath(),
+                        "line", finding.getLineNumber())).toList(),
+                "notices", report.config().notices());
+    }
+
     private Map<String, Object> finding(Finding finding) {
         Map<String, Object> result = object(
                 "id", finding.getPlace().id(),
                 "ruleId", finding.getPlace().ruleId(),
                 "ruleDescription", report.rules().get(finding.getPlace().ruleId()),
                 "type", Names.of(finding.getType()),
-                "severity", Names.of(finding.getSeverity()),
+                "severity", Names.of(report.severityOf(finding)),
+                "scoreSeverity", Names.of(finding.getSeverity()),
                 "score", finding.getRiskScore(),
                 "confidence", finding.getConfidence(),
                 "path", finding.getRelativePath(),

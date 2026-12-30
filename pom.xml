@@ -20,6 +20,8 @@
         <javafx.version>21.0.13.1</javafx.version>
         <sqlite.version>3.55.0.0</sqlite.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <snakeyaml.version>3.2</snakeyaml.version>
+        <re2j.version>1.9</re2j.version>
         <junit.version>5.14.5</junit.version>
         <json-schema.version>3.0.9</json-schema.version>
     </properties>
@@ -48,6 +50,25 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+        <!-- Reads .leaklens.yml. Java has no YAML support, and this never creates objects -->
+        <dependency>
+            <groupId>org.snakeyaml</groupId>
+            <artifactId>snakeyaml-engine</artifactId>
+            <version>${snakeyaml.version}</version>
+        </dependency>
+        <!-- Runs patterns from .leaklens.yml, which could make Java's own expressions hang -->
+        <dependency>
+            <groupId>com.google.re2j</groupId>
+            <artifactId>re2j</artifactId>
+            <version>${re2j.version}</version>
+            <exclusions>
+                <!-- Only annotations for compilers -->
+                <exclusion>
+                    <groupId>org.jspecify</groupId>
+                    <artifactId>jspecify</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- Test framework; never shipped with the application -->
         <dependency>

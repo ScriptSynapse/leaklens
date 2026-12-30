@@ -438,7 +438,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 649 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 762 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -490,6 +490,7 @@ An invented Git history with 100,000 commits and 5,000 files took 73 seconds and
 - [Release test report](docs/RELEASE_TEST_REPORT.md): what was tested in version 2.1.1, and what was not. The [earlier report](docs/TEST_REPORT.md) covers 2.1.0
 - [Changelog](CHANGELOG.md): what is new in each version
 - [Command line](docs/COMMAND_LINE.md), in development: scans for terminals and scripts, with JSON and SARIF reports and a check before each Git commit
+- [Project configuration](docs/CONFIGURATION.md), in development: exclusions, own rules, suppressions and a baseline
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
 

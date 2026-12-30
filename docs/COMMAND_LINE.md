@@ -2,7 +2,7 @@
 
 `leaklens` finds exposed credentials from a terminal or a script. It uses the same detection and scoring as the desktop application, but it does not open or change your scan history.
 
-It is in development and not part of a release yet. The project file `.leaklens.yml` will follow, see the [plan](DEVELOPER_EXPERIENCE_PLAN.md).
+It is in development and not part of a release yet, see the [plan](DEVELOPER_EXPERIENCE_PLAN.md).
 
 ## Install
 
@@ -18,17 +18,22 @@ To remove it, delete the folder and its entry in `PATH`. Nothing else is stored.
 
 ```text
 leaklens scan [folder] [options]
+leaklens baseline [folder]
+leaklens config validate [folder]
 leaklens version
 leaklens help
 ```
+
+The [project configuration](CONFIGURATION.md) describes `.leaklens.yml`, suppressions and the baseline.
 
 | Option of `scan` | Meaning |
 |---|---|
 | `--staged` | Checks only what the next Git commit would add, see [Git](#git) |
 | `--format text\|json\|sarif` | Form of the report. The default is `text` |
-| `--fail-on SEVERITY` | Least severe finding that gives exit code 1: `critical`, `high`, `medium`, `low` or `informational`. The default is `medium` |
+| `--fail-on SEVERITY` | Least severe finding that gives exit code 1: `critical`, `high`, `medium`, `low` or `informational`. The default is `medium`, or the value in `.leaklens.yml` |
 | `--exclude PATTERN` | Leaves out files or folders. Can be used several times |
 | `--max-file-size MB` | Largest file to examine, from 1 to 20. The default is 5 |
+| `--no-config` | Does not use the file `.leaklens.yml` of the folder |
 | `--output FILE` | Writes the report to a file and replaces an older one |
 
 ```powershell
@@ -46,7 +51,7 @@ Use `--output` for JSON and SARIF. Windows PowerShell 5 changes the encoding of 
 |---|---|
 | 0 | Everything was examined, and no finding reaches the `--fail-on` severity |
 | 1 | Everything was examined, and at least one finding does |
-| 2 | The command is not valid. Nothing was scanned |
+| 2 | The command, `.leaklens.yml` or the baseline is not valid. There is no report |
 | 3 | The scan or its report failed |
 | 4 | The scan is incomplete or was cancelled, even if there are findings |
 
@@ -95,7 +100,7 @@ repos:
 
 ### What to know
 
-- `git commit --no-verify` skips every hook, so this is a help and not a guarantee. Until findings can be suppressed, it is also the only way to commit a false alarm.
+- `git commit --no-verify` skips every hook, so this is a help and not a guarantee. For a false alarm, add a [suppression](CONFIGURATION.md#suppressions) instead.
 - If you commit a credential and then use `git commit --amend`, it is no longer new.
 - Your repository is not changed, and none of its hooks, settings or filters are used. LEAKLENS reads a copy of the list of staged files.
 - Linked worktrees work. Submodules, separate Git folders, the `reftable` format and clones that borrow their objects (`--shared` or `--reference`) end with code 3, so the hook stops the commit.

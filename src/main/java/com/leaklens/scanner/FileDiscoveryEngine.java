@@ -103,7 +103,7 @@ public class FileDiscoveryEngine {
             if (options.excludesDirectory(directory.getFileName().toString())) {
                 return skipDirectory(directory, SkipReason.EXCLUDED_DIRECTORY);
             }
-            if (exclusions.matches(relative(directory))) {
+            if (exclusions.matchesFolder(relative(directory))) {
                 return skipDirectory(directory, SkipReason.EXCLUDED_PATH);
             }
             try {
@@ -135,8 +135,10 @@ public class FileDiscoveryEngine {
             if (path.equals(root)) {
                 throw failure;
             }
-            skip(path, exclusions.matches(relative(path)) ? SkipReason.EXCLUDED_PATH
-                    : SkipReason.UNREADABLE);
+            // Nobody can tell whether it is a file or a folder.
+            boolean excluded = exclusions.matchesFile(relative(path))
+                    || exclusions.matchesFolder(relative(path));
+            skip(path, excluded ? SkipReason.EXCLUDED_PATH : SkipReason.UNREADABLE);
             reportProgress(path);
             return continueUnlessCancelled();
         }
@@ -155,7 +157,7 @@ public class FileDiscoveryEngine {
         }
 
         private Optional<SkipReason> findSkipReason(Path file, BasicFileAttributes attributes) {
-            if (exclusions.matches(relative(file))) {
+            if (exclusions.matchesFile(relative(file))) {
                 return Optional.of(SkipReason.EXCLUDED_PATH);
             }
             if (attributes.isSymbolicLink()) {

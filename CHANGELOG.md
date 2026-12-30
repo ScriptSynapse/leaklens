@@ -4,6 +4,8 @@
 
 - [Command line](docs/COMMAND_LINE.md) `leaklens scan` with text, JSON and SARIF reports, exclusions, and exit codes for scripts. It does not use the scan history, and an incomplete scan never passes
 - `leaklens scan --staged` finds credentials that the next Git commit would add, with a [hook](docs/COMMAND_LINE.md#git) that stops the commit
+- [Project configuration](docs/CONFIGURATION.md) `.leaklens.yml` with exclusions, own rules, severities, suppressions that need a reason and can expire, and a baseline for old findings
+- Two libraries: SnakeYAML Engine reads the configuration, and RE2/J runs its patterns
 - Settings can include more file types with their own syntax, such as Go, shell scripts, Dockerfiles, `.ini` and `.npmrc`
 - `Dockerfile` and SSH keys such as `id_ed25519` are recognised by their names, as the types `dockerfile` and `key`
 

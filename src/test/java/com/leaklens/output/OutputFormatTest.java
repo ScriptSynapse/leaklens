@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import com.leaklens.model.FindingPlace;
 import com.leaklens.model.RiskAssessment;
 import com.leaklens.model.Severity;
 import com.leaklens.project.CheckReport;
+import com.leaklens.project.ConfigEffect;
 import com.leaklens.project.ProjectCheck;
 import com.leaklens.scanner.PathExclusions;
 import com.leaklens.scanner.ScanOptions;
@@ -119,6 +121,38 @@ class OutputFormatTest {
                 .at("/runs/0/invocations/0/executionSuccessful").asBoolean());
         assertTrue(OutputFormat.TEXT.write(report, Severity.MEDIUM)
                 .startsWith("No potential credentials found."));
+    }
+
+    @Test
+    void everyFormatShowsWhatTheConfigurationChanged() throws Exception {
+        CheckReport all = check(5);
+        Finding suppressed = all.findings().getLast();
+        ConfigEffect effect = new ConfigEffect(true,
+                Map.of("github-token", Severity.INFORMATIONAL), List.of(suppressed), 7,
+                List.of("Notice"));
+        CheckReport report = new CheckReport(all.findings().subList(0, 1), all.coverage(),
+                all.rules(), effect);
+
+        String json = OutputFormat.JSON.write(report, Severity.LOW);
+        assertValid(json, Files.readString(Path.of("docs/schema/leaklens-report-1.schema.json")));
+        JsonNode root = JsonMapper.shared().readTree(json);
+        assertEquals(7, root.at("/configuration/inBaseline").asInt());
+        assertEquals(suppressed.getPlace().id(),
+                root.at("/configuration/suppressed/0/id").asString());
+        assertEquals("informational", root.at("/findings/0/severity").asString());
+        assertEquals("high", root.at("/findings/0/scoreSeverity").asString());
+
+        String sarif = OutputFormat.SARIF.write(report, Severity.LOW);
+        assertValid(sarif, sarifSchema());
+        assertEquals("note", JsonMapper.shared().readTree(sarif).at("/runs/0/results/0/level")
+                .asString());
+        assertTrue(sarif.contains("Notice"));
+
+        String text = OutputFormat.TEXT.write(report, Severity.LOW);
+        assertTrue(text.contains("INFORMATIONAL"));
+        assertTrue(text.contains("otherwise high"), text);
+        assertTrue(text.contains("Not counted: 1 suppressed, 7 in the baseline."));
+        assertTrue(text.contains("  Notice"));
     }
 
     @Test

@@ -30,6 +30,16 @@ Apache Commons Logging
     License and notice texts: META-INF inside commons-logging-*.jar
     Source code: https://commons.apache.org/logging
 
+SnakeYAML Engine
+    Apache License 2.0
+    License text: licenses\apache-2.0.txt
+    Source code: https://bitbucket.org/snakeyaml/snakeyaml-engine
+
+RE2/J
+    BSD license of the Go authors
+    License text: licenses\re2j.txt
+    Source code: https://github.com/google/re2j
+
 Microsoft Visual C++ and Universal C Runtime
     Distributed by OpenJDK and OpenJFX as files that Microsoft allows to be passed on:
     msvcp140*.dll, vcruntime140*.dll, ucrtbase.dll and api-ms-win-*.dll

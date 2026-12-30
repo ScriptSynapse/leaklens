@@ -42,8 +42,13 @@ final class SarifOutput {
                 "columnKind", "utf16CodeUnits",
                 // Tells other tools that a missing result proves nothing if the check has gaps.
                 "invocations", List.of(object("executionSuccessful", report.coverage().isComplete(),
-                        "toolExecutionNotifications", notifications())),
-                "results", report.findings().stream().map(this::result).toList());
+                        "toolExecutionNotifications", notifications(),
+                        "toolConfigurationNotifications", report.config().notices().stream()
+                                .map(notice -> object("level", "note",
+                                        "message", object("text", notice))).toList())),
+                "results", report.findings().stream().map(this::result).toList(),
+                "properties", object("suppressed", report.config().suppressed().size(),
+                        "inBaseline", report.config().inBaseline()));
         return object("$schema", SCHEMA, "version", "2.1.0", "runs", List.of(run));
     }
 
@@ -67,7 +72,7 @@ final class SarifOutput {
         String ruleId = finding.getPlace().ruleId();
         String advice = advisor.stepsFor(finding.getType()).getFirst();
         return object("ruleId", ruleId, "ruleIndex", ruleIds.indexOf(ruleId),
-                "level", level(finding.getSeverity()),
+                "level", level(report.severityOf(finding)),
                 "message", object("text", "Potential credential: "
                         + finding.getType().displayName() + ", risk " + finding.getRiskScore()
                         + " of 100. " + Names.reason(finding) + ". " + advice),
@@ -76,7 +81,7 @@ final class SarifOutput {
                         "region", object("startLine", finding.getLineNumber(),
                                 "startColumn", finding.getPlace().column())))),
                 "partialFingerprints", object(FINGERPRINT, finding.getPlace().id()),
-                "properties", object("severity", Names.of(finding.getSeverity()),
+                "properties", object("severity", Names.of(report.severityOf(finding)),
                         "score", finding.getRiskScore(), "confidence", finding.getConfidence()));
     }
 

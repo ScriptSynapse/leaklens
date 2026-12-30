@@ -42,8 +42,33 @@
         }
       }
     },
+    "configuration": {
+      "description": "What .leaklens.yml changed about the result. Missing in reports of older versions.",
+      "type": "object",
+      "required": ["used", "inBaseline", "suppressed", "notices"],
+      "properties": {
+        "used": { "description": "Whether there was a configuration.", "type": "boolean" },
+        "inBaseline": { "description": "Number of old findings that are not in the list below.", "type": "integer", "minimum": 0 },
+        "suppressed": {
+          "description": "Findings that are not in the list below, because a reason was given.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "ruleId", "severity", "path", "line"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^LL-[0-9A-F]{12}$" },
+              "ruleId": { "type": "string" },
+              "severity": { "$ref": "#/$defs/severity" },
+              "path": { "type": "string" },
+              "line": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "notices": { "description": "For people, such as an expired suppression.", "type": "array", "items": { "type": "string" } }
+      }
+    },
     "findings": {
-      "description": "Highest risk first.",
+      "description": "Most severe first.",
       "type": "array",
       "items": {
         "type": "object",
@@ -57,7 +82,8 @@
           "ruleId": { "type": "string" },
           "ruleDescription": { "type": "string" },
           "type": { "type": "string" },
-          "severity": { "$ref": "#/$defs/severity" },
+          "severity": { "description": "From the configuration if it sets one for the rule.", "$ref": "#/$defs/severity" },
+          "scoreSeverity": { "description": "The severity that belongs to the score.", "$ref": "#/$defs/severity" },
           "score": { "type": "integer", "minimum": 0, "maximum": 100 },
           "confidence": { "type": "integer", "minimum": 0, "maximum": 100 },
           "path": { "description": "Relative to the scanned folder, with / between folders.", "type": "string" },

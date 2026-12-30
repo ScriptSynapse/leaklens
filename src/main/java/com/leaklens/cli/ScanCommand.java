@@ -11,7 +11,6 @@ import com.leaklens.config.Settings;
 import com.leaklens.model.Severity;
 import com.leaklens.output.OutputFormat;
 import com.leaklens.scanner.PathExclusions;
-import com.leaklens.scanner.ScanOptions;
 
 /**
  * The arguments of "leaklens scan".
@@ -19,22 +18,22 @@ import com.leaklens.scanner.ScanOptions;
  * @param folder     folder to scan
  * @param staged     whether to check only what is staged for the next Git commit
  * @param format     form of the report
- * @param failOn     least severe finding that makes the command fail
- * @param options    which files are scanned
+ * @param failOn     least severe finding that makes the command fail, if it was chosen
+ * @param maximumMb  largest file to examine, if it was chosen
+ * @param useConfig  whether to use the configuration of the project
  * @param exclusions files and folders to leave out
  * @param output     file for the report, or empty to print it
  */
-record ScanCommand(String folder, boolean staged, OutputFormat format, Severity failOn,
-        ScanOptions options, PathExclusions exclusions, Optional<String> output) {
-
-    private static final int BYTES_PER_MB = 1024 * 1024;
+record ScanCommand(String folder, boolean staged, OutputFormat format,
+        Optional<Severity> failOn, Optional<Integer> maximumMb, boolean useConfig, PathExclusions exclusions, Optional<String> output) {
 
     static ScanCommand parse(List<String> arguments) throws UsageException {
         String folder = null;
         boolean staged = false;
         OutputFormat format = OutputFormat.TEXT;
-        Severity failOn = Severity.MEDIUM;
-        ScanOptions options = ScanOptions.forDevelopers();
+        Severity failOn = null;
+        Integer maximumMb = null;
+        boolean useConfig = true;
         List<String> patterns = new ArrayList<>();
         String output = null;
         Set<String> used = new HashSet<>();
@@ -52,18 +51,22 @@ record ScanCommand(String folder, boolean staged, OutputFormat format, Severity 
             // Both "--format json" and "--format=json" are usual.
             int equals = argument.indexOf('=');
             String name = equals < 0 ? argument : argument.substring(0, equals);
-            if (!Set.of("--staged", "--format", "--fail-on", "--exclude", "--max-file-size",
+            if (!Set.of("--staged", "--no-config", "--format", "--fail-on", "--exclude", "--max-file-size",
                     "--output").contains(name)) {
                 throw new UsageException("Unknown option: " + name);
             }
             if (!used.add(name) && !name.equals("--exclude")) {
                 throw new UsageException("This option can only be used once: " + name);
             }
-            if (name.equals("--staged")) {
+            if (name.equals("--staged") || name.equals("--no-config")) {
                 if (equals >= 0) {
                     throw new UsageException("This option has no value: " + name);
                 }
-                staged = true;
+                if (name.equals("--staged")) {
+                    staged = true;
+                } else {
+                    useConfig = false;
+                }
                 continue;
             }
             String value = equals >= 0 ? argument.substring(equals + 1)
@@ -74,14 +77,14 @@ record ScanCommand(String folder, boolean staged, OutputFormat format, Severity 
             switch (name) {
                 case "--format" -> format = choose(name, value, OutputFormat.values());
                 case "--fail-on" -> failOn = choose(name, value, Severity.values());
-                case "--max-file-size" -> options = new ScanOptions(options.extensions(),
-                        options.excludedDirectories(), parseSize(value));
+                case "--max-file-size" -> maximumMb = parseSize(value);
                 case "--output" -> output = value;
                 default -> patterns.add(value);
             }
         }
-        return new ScanCommand(folder == null ? "." : folder, staged, format, failOn,
-                options, parseExclusions(patterns), Optional.ofNullable(output));
+        return new ScanCommand(folder == null ? "." : folder, staged, format,
+                Optional.ofNullable(failOn), Optional.ofNullable(maximumMb), useConfig,
+                parseExclusions(patterns), Optional.ofNullable(output));
     }
 
     private static PathExclusions parseExclusions(List<String> patterns) throws UsageException {
@@ -109,11 +112,11 @@ record ScanCommand(String folder, boolean staged, OutputFormat format, Severity 
         throw new UsageException(option + " must be one of: " + String.join(", ", names));
     }
 
-    private static long parseSize(String value) throws UsageException {
+    private static int parseSize(String value) throws UsageException {
         try {
             int megabytes = Integer.parseInt(value);
             if (megabytes >= 1 && megabytes <= Settings.MAXIMUM_FILE_SIZE_MB) {
-                return (long) megabytes * BYTES_PER_MB;
+                return megabytes;
             }
         } catch (NumberFormatException e) {
             // Explained below, together with numbers outside the range.

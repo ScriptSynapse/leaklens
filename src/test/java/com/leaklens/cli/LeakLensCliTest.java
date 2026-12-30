@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,15 +15,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.snakeyaml.engine.v2.api.LoadSettings;
+
+import com.google.re2j.Pattern;
 
 /**
  * Starts the command line as a program of its own, as a script would. Only the classes of LEAKLENS
- * are available to it, so this also shows that it needs neither JavaFX nor any other library.
+ * are available to it, so this also shows that it needs neither JavaFX nor any other library, apart
+ * from the two that read a configuration.
  */
 class LeakLensCliTest {
 
     @TempDir
     private Path project;
+    private List<Class<?>> libraries = List.of();
 
     @Test
     void endsWithTheDocumentedNumbers() throws Exception {
@@ -39,6 +45,21 @@ class LeakLensCliTest {
 
         Files.writeString(project.resolve("b.yml"), "x".repeat(1_100_000));
         assertEquals(4, run("scan", "--max-file-size", "1"));
+    }
+
+    @Test
+    void readsAConfiguration() throws Exception {
+        libraries = List.of(LoadSettings.class, Pattern.class);
+        Files.writeString(project.resolve("a.md"), "Our key is acme_1234.");
+        Files.writeString(project.resolve(".leaklens.yml"), "version: 1\nrules: [{id: custom.acme, "
+                + "description: x, type: password, pattern: '(?P<secret>acme_[0-9]+)'}]\n");
+        assertEquals(1, run("scan"));
+        assertEquals(0, run("config", "validate"));
+        assertEquals(0, run("baseline"));
+
+        Files.writeString(project.resolve(".leaklens.yml"), "version: 9\n");
+        assertEquals(2, run("scan"));
+        assertEquals(2, run("config", "validate"));
     }
 
     /** A script has to be able to tell a missing report from one without findings. */
@@ -78,9 +99,15 @@ class LeakLensCliTest {
         return process.exitValue();
     }
 
+    private static String placeOf(Class<?> type) throws Exception {
+        return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
+    }
+
     private ProcessBuilder command(String... arguments) throws Exception {
-        Path classes = Path.of(LeakLensCli.class.getProtectionDomain().getCodeSource()
-                .getLocation().toURI());
+        StringBuilder classes = new StringBuilder(placeOf(LeakLensCli.class));
+        for (Class<?> library : libraries) {
+            classes.append(File.pathSeparator).append(placeOf(library));
+        }
         List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-cp", classes.toString(), LeakLensCli.class.getName()));
