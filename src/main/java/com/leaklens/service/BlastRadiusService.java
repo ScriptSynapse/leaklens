@@ -25,6 +25,14 @@ import com.leaklens.util.Formats;
  */
 public class BlastRadiusService {
 
+    private static final String CURRENT_NAME = "Current code";
+    private static final String FILES_NAME = "Files";
+    private static final String REFS_NAME = "Branches and tags";
+    private static final String HISTORY_NAME = "Git history";
+    private static final String DEPLOYMENT_NAME = "Deployment files";
+    private static final String COMMITS_NAME = "Commits";
+    private static final String DURATION_NAME = "Duration";
+
     private static final int CURRENT = 20;
     private static final int FILES = 15;
     private static final int REFS = 15;
@@ -46,51 +54,80 @@ public class BlastRadiusService {
                 duration(timeline, investigatedAt)));
     }
 
+    /**
+     * Lists what a factor was counted from, so that the user can check it.
+     *
+     * @param factor one of the factors of this timeline's score
+     */
+    public List<String> evidence(RiskFactor factor, ExposureTimeline timeline) {
+        return switch (factor.name()) {
+            case CURRENT_NAME -> timeline.current().stream()
+                    .map(place -> place.relativePath() + ":" + place.lineNumber()).toList();
+            case FILES_NAME -> timeline.paths();
+            case REFS_NAME -> timeline.refs().stream().map(ref -> ref.ref().kind().displayName()
+                    + " " + ref.ref().name() + (ref.atTip() ? " (newest commit)"
+                            : " (older commits)")).toList();
+            case DEPLOYMENT_NAME -> timeline.paths().stream()
+                    .filter(path -> isDeployment(path) || contextOf(path) == FileContext.CONFIGURATION)
+                    .toList();
+            case HISTORY_NAME, COMMITS_NAME, DURATION_NAME -> timeline.events().stream()
+                    .map(event -> event.commit().shortHash() + " " + event.commit().committedAt()
+                            .map(Formats::dateTime).orElse("no date") + ": "
+                            + event.kind().displayName()).distinct().toList();
+            default -> throw new IllegalArgumentException("Unknown factor " + factor.name());
+        };
+    }
+
     private static RiskFactor current(ExposureTimeline timeline) {
         long places = timeline.current().size();
-        return new RiskFactor("Current code", places > 0 ? CURRENT : 0, CURRENT, places > 0
+        return new RiskFactor(CURRENT_NAME, places > 0 ? CURRENT : 0, CURRENT, places > 0
                 ? "in " + Formats.count(places, "place") + " in the files on disk"
                 : "not found in the files on disk");
     }
 
     private static RiskFactor files(ExposureTimeline timeline) {
         int files = timeline.paths().size();
-        return new RiskFactor("Files", grow(files, FILES, 1, 2, 5), FILES,
+        return new RiskFactor(FILES_NAME, grow(files, FILES, 1, 2, 5), FILES,
                 Formats.count(files, "file") + " contained it, now or earlier");
     }
 
     private static RiskFactor refs(ExposureTimeline timeline) {
         int refs = timeline.refs().size();
-        return new RiskFactor("Branches and tags", grow(refs, REFS, 1, 3, 8), REFS, refs == 0
+        return new RiskFactor(REFS_NAME, grow(refs, REFS, 1, 3, 8), REFS, refs == 0
                 ? "no branch or tag leads to it"
                 : refs == 1 ? "1 branch or tag leads to it"
                 : Formats.number(refs) + " branches or tags lead to it");
     }
 
     private static RiskFactor history(ExposureTimeline timeline) {
-        return new RiskFactor("Git history", timeline.inHistory() ? HISTORY : 0, HISTORY,
+        return new RiskFactor(HISTORY_NAME, timeline.inHistory() ? HISTORY : 0, HISTORY,
                 timeline.inHistory() ? "anyone with a copy of the repository can still read it"
                         : "not found in a commit");
     }
 
     private static RiskFactor deployment(ExposureTimeline timeline) {
         for (String path : timeline.paths()) {
-            FileContext context = contextOf(path);
-            if (context == FileContext.PRODUCTION || context == FileContext.ENVIRONMENT
-                    || context != FileContext.TEST_OR_EXAMPLE
-                    && DEPLOYMENT_PATH.matcher(path.toLowerCase(Locale.ROOT)).find()) {
-                return new RiskFactor("Deployment files", DEPLOYMENT, DEPLOYMENT,
-                        path + " looks like a file for running the software");
+            if (isDeployment(path)) {
+                return new RiskFactor(DEPLOYMENT_NAME, DEPLOYMENT, DEPLOYMENT,
+                        "it was in " + path + ", which looks like a file for running the "
+                                + "software");
             }
         }
         for (String path : timeline.paths()) {
             if (contextOf(path) == FileContext.CONFIGURATION) {
-                return new RiskFactor("Deployment files", CONFIGURATION, DEPLOYMENT,
-                        path + " is a configuration file");
+                return new RiskFactor(DEPLOYMENT_NAME, CONFIGURATION, DEPLOYMENT,
+                        "it was in the configuration file " + path);
             }
         }
-        return new RiskFactor("Deployment files", 0, DEPLOYMENT,
+        return new RiskFactor(DEPLOYMENT_NAME, 0, DEPLOYMENT,
                 "no configuration or deployment file contained it");
+    }
+
+    private static boolean isDeployment(String path) {
+        FileContext context = contextOf(path);
+        return context == FileContext.PRODUCTION || context == FileContext.ENVIRONMENT
+                || context != FileContext.TEST_OR_EXAMPLE
+                && DEPLOYMENT_PATH.matcher(path.toLowerCase(Locale.ROOT)).find();
     }
 
     private static FileContext contextOf(String path) {
@@ -100,7 +137,7 @@ public class BlastRadiusService {
     }
 
     private static RiskFactor commits(ExposureTimeline timeline) {
-        return new RiskFactor("Commits", grow(timeline.commits(), COMMITS, 1, 10, 100), COMMITS,
+        return new RiskFactor(COMMITS_NAME, grow(timeline.commits(), COMMITS, 1, 10, 100), COMMITS,
                 Formats.count(timeline.commits(), "commit") + " contain"
                         + (timeline.commits() == 1 ? "s" : "") + " it");
     }
@@ -108,11 +145,11 @@ public class BlastRadiusService {
     private static RiskFactor duration(ExposureTimeline timeline, Instant investigatedAt) {
         Optional<Duration> duration = measure(timeline, investigatedAt);
         if (duration.isEmpty()) {
-            return new RiskFactor("Duration", 0, DURATION, timeline.inHistory()
+            return new RiskFactor(DURATION_NAME, 0, DURATION, timeline.inHistory()
                     ? "the commits have no usable times" : "it was never committed");
         }
         long days = duration.get().toDays();
-        return new RiskFactor("Duration", grow((int) Math.min(days, 100_000), DURATION, 1, 30, 365),
+        return new RiskFactor(DURATION_NAME, grow((int) Math.min(days, 100_000), DURATION, 1, 30, 365),
                 DURATION, (days == 0 ? "less than a day" : Formats.count(days, "day"))
                         + " in the code, going by the times in the commits");
     }

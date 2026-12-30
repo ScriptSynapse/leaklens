@@ -101,7 +101,7 @@ public class SecretLineageService {
 
     private static LineageNode credential(ExposureTimeline timeline, boolean chosen) {
         return new LineageNode(credentialId(timeline), LineageNodeKind.CREDENTIAL,
-                timeline.type().displayName() + " " + timeline.reference(),
+                timeline.reference() + " " + timeline.type().displayName(),
                 timeline.maskedPreview() + (chosen ? "\nThe chosen credential"
                         : "\nAnother credential in the same file"), timeline.inCurrentFiles());
     }

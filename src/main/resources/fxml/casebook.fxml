@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox minHeight="-Infinity">
+        <Label text="Exposure casebook" styleClass="screen-title"/>
+        <Label text="One case for each credential, with its evidence and everything done about it" styleClass="muted"/>
+    </VBox>
+    <VBox fx:id="pickerBox" minHeight="-Infinity"/>
+    <Label fx:id="message" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="emptyPanel" styleClass="centre-panel">
+            <Label fx:id="emptyLabel" styleClass="muted" wrapText="true"/>
+            <Button text="Open Exposure Overview" onAction="#openOverview" styleClass="primary"/>
+        </VBox>
+        <SplitPane fx:id="contentPanel" dividerPositions="0.52">
+            <TableView fx:id="table" accessibleText="Cases" minWidth="360"/>
+            <ScrollPane fx:id="details" fitToWidth="true" hbarPolicy="NEVER" minWidth="340" styleClass="details" SplitPane.resizableWithParent="false">
+                <VBox styleClass="details-content">
+                    <VBox spacing="2">
+                        <Label fx:id="titleLabel" styleClass="section-title" wrapText="true"/>
+                        <Label fx:id="stateLabel" wrapText="true"/>
+                    </VBox>
+                    <GridPane fx:id="facts" hgap="14" vgap="6">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="-Infinity"/>
+                            <ColumnConstraints hgrow="ALWAYS" minWidth="0"/>
+                        </columnConstraints>
+                    </GridPane>
+                    <Button text="Continue remediation" onAction="#openClosure"/>
+                    <VBox styleClass="details-section">
+                        <Label text="Notes" styleClass="details-heading"/>
+                        <TextArea fx:id="noteField" promptText="Add a note. Do not paste credentials here." accessibleText="New note" wrapText="true" prefRowCount="2" minHeight="60"/>
+                        <Button fx:id="addButton" text="Add note" onAction="#addNote"/>
+                        <Label fx:id="noteMessage" styleClass="error-message" wrapText="true"/>
+                    </VBox>
+                    <VBox styleClass="details-section">
+                        <Label text="Case report" styleClass="details-heading"/>
+                        <Label text="Reports never contain detected values." styleClass="muted" wrapText="true"/>
+                        <CheckBox fx:id="notesBox" text="Include my notes and reasons"/>
+                        <CheckBox fx:id="authorsBox" text="Include names and emails from commits"/>
+                        <HBox spacing="8">
+                            <ComboBox fx:id="formatChoice" accessibleText="Format" minWidth="90"/>
+                            <Button fx:id="exportButton" text="Save report..." onAction="#chooseFile" minWidth="-Infinity"/>
+                            <Button fx:id="openReportButton" text="Open" onAction="#openReport" minWidth="-Infinity"/>
+                        </HBox>
+                        <Label fx:id="exportMessage" wrapText="true"/>
+                    </VBox>
+                    <VBox styleClass="details-section">
+                        <Label text="History of the case, newest first" styleClass="details-heading" wrapText="true"/>
+                        <VBox fx:id="eventList" spacing="12"/>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </StackPane>
+</VBox>

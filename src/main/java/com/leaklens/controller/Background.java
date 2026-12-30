@@ -1,6 +1,7 @@
 package com.leaklens.controller;
 
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -46,6 +47,15 @@ class Background {
             }
         });
         executor.execute(task);
+    }
+
+    /** Waits until all work requested so far is done. Used by tests. */
+    void waitUntilIdle() throws InterruptedException {
+        try {
+            executor.submit(() -> { }).get();
+        } catch (ExecutionException e) {
+            throw new IllegalStateException(e); // Doing nothing cannot fail.
+        }
     }
 
     /** Gives work that already started, such as saving a note, a few seconds to finish. */

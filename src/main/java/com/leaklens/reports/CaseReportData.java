@@ -35,6 +35,13 @@ public record CaseReportData(CaseFile file, boolean includeNotes, boolean includ
 
     /** Facts about the case, in display order. */
     Map<String, String> facts() {
+        Map<String, String> facts = describe(file);
+        facts.put("Report created", Formats.dateTime(createdAt));
+        return facts;
+    }
+
+    /** Describes a case in the same words for reports and the screen. */
+    public static Map<String, String> describe(CaseFile file) {
         CaseProgress progress = file.exposureCase().progress();
         Map<String, String> facts = new LinkedHashMap<>();
         facts.put("Case", file.exposureCase().number());
@@ -65,7 +72,6 @@ public record CaseReportData(CaseFile file, boolean includeNotes, boolean includ
             facts.put("Excluded folders",
                     String.join(", ", investigation.scope().excludedDirectories()));
         });
-        facts.put("Report created", Formats.dateTime(createdAt));
         return facts;
     }
 

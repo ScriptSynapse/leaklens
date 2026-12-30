@@ -11,7 +11,8 @@ import javafx.application.Platform;
 /** Lets tests use JavaFX, which only allows its controls to be used on its own thread. */
 final class FxTestSupport {
 
-    private static final int TIMEOUT_SECONDS = 20;
+    /** The first window can take long to open while the computer is busy with something else. */
+    private static final int TIMEOUT_SECONDS = 60;
     private static boolean started;
 
     private FxTestSupport() {

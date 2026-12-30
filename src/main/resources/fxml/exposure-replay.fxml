@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox minHeight="-Infinity">
+        <Label text="Exposure replay" styleClass="screen-title"/>
+        <Label text="Every commit that changed where the credential is, in order" styleClass="muted"/>
+    </VBox>
+    <VBox fx:id="pickerBox" minHeight="-Infinity"/>
+    <Label fx:id="message" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="emptyPanel" styleClass="centre-panel">
+            <Label fx:id="emptyLabel" styleClass="muted" wrapText="true"/>
+            <Button text="Open Exposure Overview" onAction="#openOverview" styleClass="primary"/>
+        </VBox>
+        <VBox fx:id="contentPanel" spacing="12">
+            <HBox spacing="8" alignment="CENTER_LEFT" minHeight="-Infinity">
+                <Button fx:id="firstButton" text="First" onAction="#goToFirst" minWidth="-Infinity"/>
+                <Button fx:id="previousButton" text="Previous" onAction="#goBack" minWidth="-Infinity"/>
+                <Button fx:id="playButton" text="Play" onAction="#playOrPause" styleClass="primary" minWidth="72"/>
+                <Button fx:id="nextButton" text="Next" onAction="#goOn" minWidth="-Infinity"/>
+                <Button fx:id="lastButton" text="Last" onAction="#goToLast" minWidth="-Infinity"/>
+                <Label fx:id="stepLabel" styleClass="muted" minWidth="-Infinity"/>
+            </HBox>
+            <VBox fx:id="stripBox" styleClass="panel" minHeight="-Infinity">
+                <HBox spacing="18">
+                    <Label text="Appeared or spread" styleClass="muted"><graphic><Region styleClass="dot, severity-critical"/></graphic></Label>
+                    <Label text="Removed" styleClass="muted"><graphic><Region styleClass="dot, resolved"/></graphic></Label>
+                    <Label text="Moved, changed or not checked" styleClass="muted"><graphic><Region styleClass="dot, severity-informational"/></graphic></Label>
+                </HBox>
+            </VBox>
+            <SplitPane VBox.vgrow="ALWAYS" dividerPositions="0.6">
+                <TableView fx:id="table" accessibleText="Events" minWidth="400"/>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minWidth="280" styleClass="details" SplitPane.resizableWithParent="false">
+                    <VBox fx:id="eventPanel" styleClass="details-content">
+                        <Label fx:id="eventLabel" styleClass="section-title" wrapText="true"/>
+                        <GridPane fx:id="facts" hgap="14" vgap="6">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="-Infinity"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="0"/>
+                            </columnConstraints>
+                        </GridPane>
+                        <Label fx:id="reachedLabel" wrapText="true"/>
+                        <Label text="Names and dates come from the commits. Whoever creates a commit can choose them freely." styleClass="muted" wrapText="true"/>
+                    </VBox>
+                </ScrollPane>
+            </SplitPane>
+            <Label fx:id="nowLabel" wrapText="true" minHeight="-Infinity"/>
+        </VBox>
+    </StackPane>
+</VBox>

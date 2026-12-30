@@ -56,7 +56,7 @@ class SpreadTest {
         LineageGraph graph = lineage.trace(investigation(chosen, sameFile, unrelated), chosen, 10);
 
         assertEquals(List.of("COMMIT 1111111111", "COMMIT 2222222222", "FILE b.yml", "FILE a.yml",
-                "CREDENTIAL Password aaaaaaaa", "CREDENTIAL Password bbbbbbbb", "REF main",
+                "CREDENTIAL aaaaaaaa Password", "CREDENTIAL bbbbbbbb Password", "REF main",
                 "REF v1"), graph.nodes().stream().map(node -> node.kind() + " " + node.label())
                 .toList());
         Set<String> ids = Set.copyOf(graph.nodes().stream().map(LineageNode::id).toList());

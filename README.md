@@ -24,6 +24,7 @@ Everything happens on your computer. Files are never uploaded, and detected secr
 - [Risk score](#risk-score)
 - [Scan history and comparison](#scan-history-and-comparison)
 - [Remediation](#remediation)
+- [LEAKLENS FORENSICS](#leaklens-forensics)
 - [Reports](#reports)
 - [Settings](#settings)
 - [Security and privacy](#security-and-privacy)
@@ -53,7 +54,8 @@ Searching for secrets is not a new idea. LEAKLENS combines it with context analy
 | Risk score | Gives each finding a score from 0 to 100 and explains the five factors behind it |
 | History | Saves every scan and shows what is new, recurring, unchanged or no longer detected |
 | Remediation | Recommends steps for each type of credential, and keeps your status and notes |
-| Reports | Saves a scan as PDF or CSV, without the secrets |
+| Forensics | Reads the Git history of a project: when a credential appeared, how it spread, and whether it is really gone |
+| Reports | Saves a scan or a case as PDF or CSV, without the secrets |
 | Dashboard | Shows what needs action, totals, risks, recent exposures, recent scans and the trend of the last scanned project |
 | Settings | Lets you choose a dark or light theme, file types, skipped folders, the largest file size and the report folder |
 
@@ -177,7 +179,9 @@ The [user guide](docs/USER_GUIDE.md) explains each step.
 | Reports | Save a scan as a PDF or CSV file |
 | Settings | Change what is scanned and where reports are saved |
 
-**Shortcuts:** `Ctrl+1` to `Ctrl+8` open the screens in the order of the sidebar, `Ctrl+N` opens New Scan, and `F5` loads the open screen again.
+Six more screens are in the section [LEAKLENS FORENSICS](#leaklens-forensics) of the sidebar.
+
+**Shortcuts:** `Ctrl+1` to `Ctrl+8` open the screens in the order of the sidebar, `Ctrl+Shift+1` to `Ctrl+Shift+6` open the forensic ones, `Ctrl+N` opens New Scan, and `F5` loads the open screen again.
 
 You can keep working on another screen during a scan. A message in the corner tells you when it has finished. Messages disappear after a few seconds, but errors stay until you close them.
 
@@ -259,6 +263,35 @@ The Remediation screen points out two cases:
 - **Found after resolving:** a secret was marked as Resolved, but a later scan found it again.
 - **Gone, but not closed:** a secret is no longer in the files, but its status is still open.
 
+## LEAKLENS FORENSICS
+
+Deleting a credential from a file does not delete it from the Git history. This section investigates the history of a project that uses Git. [Git](https://git-scm.com/downloads) must be installed. The rest of LEAKLENS works without it.
+
+| Screen | Purpose |
+|---|---|
+| Exposure Overview | Investigate a repository, and see every credential that was found in it |
+| Exposure Replay | Go through the commits that added, moved, removed or returned a credential |
+| Secret Lineage | See how a credential is connected with commits, files, branches, tags and other credentials |
+| Blast Radius | See how far it spread inside the repository, from 0 to 100, with the evidence for each point |
+| Remediation Closure | Work through the steps until the case can be closed |
+| Exposure Casebook | Keep one case for each credential, add notes, and save a report |
+
+A credential is recognised by its value, so it is still found under another name, such as `banner.label`.
+
+**What you state and what is verified stay apart.** Three facts decide whether a case can be closed:
+
+| Fact | Who establishes it |
+|---|---|
+| The credential was rotated, so the old value no longer works | Only you. LEAKLENS never contacts the service behind it |
+| It is gone from the current files | An investigation made after you stated the rotation |
+| It is gone from the Git history | An investigation. If the value stays there, you can still close the case by giving a reason, and it is shown as "Closed, history remains" |
+
+If something could not be examined, the result is "Not verified" and never "absent". A case opens again by itself if the value returns. LEAKLENS never rewrites history. You do that yourself with a tool of your choice.
+
+The blast radius describes one copy of a repository. It does not show whether anyone outside saw or used a credential.
+
+Case reports leave out your notes, and names and email addresses from commits, unless you include them.
+
 ## Reports
 
 PDF is best for reading and printing. CSV opens in Excel for sorting and filtering. Both contain:
@@ -291,12 +324,12 @@ LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside s
 
 | File | Contents |
 |---|---|
-| `leaklens.db` | Scan history, statuses and notes |
+| `leaklens.db` | Scan history, investigations, cases, statuses and notes |
 | `fingerprint.key` | The key for fingerprints. If it is lost, old findings can no longer be matched |
 | `settings.properties` | Your settings |
 | `window.properties` | The size and position of the window |
 | `leaklens.lock` | Prevents two copies of LEAKLENS from running at once |
-| `leaklens-backup-v1.db`, `leaklens-backup-v2.db` | Your history as it was before an upgrade. The number is the old database version |
+| `leaklens-backup-v1.db`, `leaklens-backup-v2.db` and so on | Your history as it was before an upgrade. The number is the old database version |
 
 A version that is still being developed uses `%LOCALAPPDATA%\LEAKLENS-dev`, so it cannot change the data of the installed version.
 
@@ -365,10 +398,11 @@ Up to four threads analyse files at the same time. Scans and database work never
 | `findings` | What each scan found: type, file, line, confidence, masked preview, score and fingerprint |
 | `risk_factors` | The factors that explain each score |
 | `remediations` | The user's status and note for a finding |
-| `audit_logs` | Saved scans and investigations, decisions, deletions and exported reports |
+| `audit_logs` | Saved scans and investigations, decisions, steps in cases, deletions and exported reports |
 | `investigations`, `investigation_gaps` | What was examined in a Git history, and what could not be |
 | `git_commits` | Commits that are evidence, without their messages |
 | `exposures`, `exposure_events`, `exposure_refs`, `exposure_locations` | The timeline of each credential, the branches and tags that lead to it, and where it is now |
+| `exposure_cases`, `case_events` | One case for each credential, and everything that happened to it. Events are only ever added |
 
 - A scan is saved completely or not at all.
 - All values are passed to SQL through prepared statements.
@@ -400,7 +434,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 396 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 422 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -409,6 +443,7 @@ This runs 396 tests in a few minutes. No windows open. The tests for Git history
 | Sample projects | Exactly the expected findings, and no false alarms |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Git history | Timelines of invented repositories are compared with what Git itself finds. Hostile, damaged and incomplete repositories are included |
+| Cases | Credentials are followed from detection until they are closed, and the reports are searched for secrets |
 | Interface tests | Every screen works, and text fits in the smallest window |
 | Performance | Large scans and long histories stay fast |
 
@@ -427,7 +462,8 @@ Detection was measured on the source code of Java itself: 8,616 files, 137 MB, u
 ## Limits
 
 - No scanner finds everything, and some findings will be false alarms.
-- Scans and screens only cover the current files. Git history can be investigated by the code, but there is no screen for it yet.
+- Scans only cover the current files. Investigations also cover the Git history, but only of this copy of the repository, not of servers, forks or other copies.
+- An investigation finds values that detection recognised at least once. A value that always had a harmless name stays unknown.
 - Unnamed hexadecimal values are not reported, because they are usually checksums.
 - Passphrases made only of words and spaces are treated as ordinary text.
 - Values built from several joined strings are not reassembled, except private keys.
@@ -435,7 +471,6 @@ Detection was measured on the source code of Java itself: 8,616 files, 137 MB, u
 
 ## Possible next steps
 
-- Screens and reports for investigations of the Git history
 - Detection rules defined by the user
 - A digital signature for the installer
 

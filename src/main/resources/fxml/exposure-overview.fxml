@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox minHeight="-Infinity">
+        <Label text="Exposure overview" styleClass="screen-title"/>
+        <Label text="Finds when credentials entered a Git repository, how they spread and whether they are gone" styleClass="muted"/>
+    </VBox>
+    <VBox styleClass="panel" minHeight="-Infinity">
+        <HBox spacing="8">
+            <TextField fx:id="folderField" promptText="Top folder of a Git repository" accessibleText="Repository folder" onAction="#start" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="browseButton" text="Browse..." onAction="#chooseFolder" minWidth="-Infinity"/>
+            <Button fx:id="startButton" text="Investigate" onAction="#start" styleClass="primary" minWidth="-Infinity"/>
+        </HBox>
+        <HBox fx:id="progressPanel" visible="false" spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="progressLabel" minWidth="260"/>
+            <ProgressBar fx:id="progressBar" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="cancelButton" text="Cancel" onAction="#cancel" minWidth="-Infinity"/>
+        </HBox>
+        <Label fx:id="message" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    </VBox>
+    <Label fx:id="problem" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="emptyPanel" styleClass="centre-panel">
+            <Label text="No repository was investigated yet" styleClass="section-title"/>
+            <Label text="Choose the folder of a project that uses Git. LEAKLENS only reads it: nothing is changed, run or uploaded." styleClass="muted" wrapText="true" textAlignment="CENTER"/>
+        </VBox>
+        <VBox fx:id="contentPanel" spacing="12">
+            <HBox spacing="14" alignment="CENTER_LEFT" minHeight="-Infinity">
+                <VBox fx:id="pickerBox"/>
+                <Label fx:id="scopeLabel" styleClass="muted" wrapText="true"/>
+            </HBox>
+            <HBox styleClass="panel, stat-strip" minHeight="-Infinity">
+                <VBox styleClass="stat, stat-first" HBox.hgrow="ALWAYS">
+                    <Label fx:id="totalCount" text="0" styleClass="stat-value"/>
+                    <Label text="Credentials" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="currentCount" text="0" styleClass="stat-value"/>
+                    <Label text="In current files" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="historyCount" text="0" styleClass="stat-value"/>
+                    <Label text="In Git history" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="openCount" text="0" styleClass="stat-value"/>
+                    <Label text="Open cases" styleClass="muted"/>
+                </VBox>
+                <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                    <Label fx:id="closedCount" text="0" styleClass="stat-value"/>
+                    <Label text="Closed cases" styleClass="muted"/>
+                </VBox>
+            </HBox>
+            <Label fx:id="gapsLabel" wrapText="true" minHeight="-Infinity"/>
+            <TableView fx:id="table" accessibleText="Exposed credentials" minHeight="100" VBox.vgrow="ALWAYS">
+                <placeholder><Label text="No credentials were found in the files or the history"/></placeholder>
+            </TableView>
+            <HBox spacing="8" minHeight="-Infinity">
+                <Button fx:id="replayButton" text="Replay history" onAction="#openReplay"/>
+                <Button fx:id="caseButton" text="Open case" onAction="#openCase"/>
+            </HBox>
+        </VBox>
+    </StackPane>
+</VBox>

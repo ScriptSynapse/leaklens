@@ -17,6 +17,8 @@ import java.sql.Statement;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.leaklens.exception.DatabaseException;
 import com.leaklens.model.Finding;
@@ -69,18 +71,21 @@ class UpgradeTest {
         assertEquals(0, findings.getLast().getConfidence(), "it was not recorded");
     }
 
-    @Test
-    void upgradesVersion2WithoutChangingItsData() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    void upgradesLaterVersionsWithoutChangingTheirData(int version) throws Exception {
         try (Connection connection = connect(file)) {
-            new SchemaManager().upgrade(connection, 2);
+            new SchemaManager().upgrade(connection, version);
         }
 
         Database.open(file);
 
-        assertEquals(2, number(folder.resolve("leaklens-backup-v2.db"), "PRAGMA user_version"));
+        assertEquals(version, number(
+                folder.resolve("leaklens-backup-v" + version + ".db"), "PRAGMA user_version"));
         assertEquals(2, number(file, "SELECT COUNT(*) FROM findings"));
         assertEquals(1, number(file, "SELECT COUNT(*) FROM remediations"));
         assertEquals(0, number(file, "SELECT COUNT(*) FROM investigations"));
+        assertEquals(0, number(file, "SELECT COUNT(*) FROM exposure_cases"));
     }
 
     @Test

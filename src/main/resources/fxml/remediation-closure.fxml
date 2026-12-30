@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
+    <VBox minHeight="-Infinity">
+        <Label text="Remediation closure" styleClass="screen-title"/>
+        <Label text="What you state and what LEAKLENS verified are kept apart" styleClass="muted"/>
+    </VBox>
+    <VBox fx:id="pickerBox" minHeight="-Infinity"/>
+    <Label fx:id="message" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="emptyPanel" styleClass="centre-panel">
+            <Label fx:id="emptyLabel" styleClass="muted" wrapText="true"/>
+            <Button text="Open Exposure Overview" onAction="#openOverview" styleClass="primary"/>
+        </VBox>
+        <ScrollPane fx:id="contentPanel" fitToWidth="true" hbarPolicy="NEVER">
+            <VBox spacing="12">
+                <HBox styleClass="panel, stat-strip">
+                    <VBox styleClass="stat, stat-first" HBox.hgrow="ALWAYS">
+                        <Label text="Rotation" styleClass="muted"/>
+                        <Label fx:id="rotationLabel" styleClass="section-title"/>
+                        <Label text="Only you can know this. LEAKLENS never contacts the service." styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                    </VBox>
+                    <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                        <Label text="Current files" styleClass="muted"/>
+                        <Label fx:id="currentLabel" styleClass="section-title"/>
+                        <Label text="Checked on disk by an investigation." styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                    </VBox>
+                    <VBox styleClass="stat" HBox.hgrow="ALWAYS">
+                        <Label text="Git history" styleClass="muted"/>
+                        <Label fx:id="historyLabel" styleClass="section-title"/>
+                        <Label text="Checked in this copy, not on servers or in forks." styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                    </VBox>
+                </HBox>
+                <Label fx:id="checkLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                <FlowPane fx:id="stateList" hgap="6" vgap="6"/>
+                <VBox styleClass="panel">
+                    <Label text="Next step" styleClass="section-title"/>
+                    <Label fx:id="nextLabel" wrapText="true" minHeight="-Infinity"/>
+                    <Label fx:id="blockedLabel" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
+                    <TextArea fx:id="noteField" promptText="Note or reason for this step. Do not paste credentials here." accessibleText="Note or reason" wrapText="true" prefRowCount="2" minHeight="60"/>
+                    <FlowPane fx:id="stepButtons" hgap="8" vgap="8"/>
+                    <Label fx:id="stepMessage" styleClass="error-message" wrapText="true" minHeight="-Infinity"/>
+                </VBox>
+                <HBox spacing="12" alignment="CENTER_LEFT">
+                    <Button fx:id="againButton" text="Investigate again" onAction="#investigateAgain" minWidth="-Infinity"/>
+                    <Label text="LEAKLENS never changes your files or your Git history. Clean them yourself, then investigate again." styleClass="muted" wrapText="true"/>
+                </HBox>
+            </VBox>
+        </ScrollPane>
+    </StackPane>
+</VBox>

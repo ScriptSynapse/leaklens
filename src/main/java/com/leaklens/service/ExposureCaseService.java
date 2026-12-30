@@ -25,6 +25,7 @@ import com.leaklens.model.ExposureCase;
 import com.leaklens.model.ExposureTimeline;
 import com.leaklens.model.Investigation;
 import com.leaklens.model.InvestigationScope;
+import com.leaklens.model.ProjectExposures;
 import com.leaklens.model.SavedInvestigation;
 import com.leaklens.model.SavedProject;
 
@@ -109,16 +110,41 @@ public class ExposureCaseService {
             ExposureCase item = found.get();
             Optional<SavedInvestigation> latest =
                     daos.investigations().findLatest(item.projectId());
-            Optional<SavedInvestigation> evidence = daos.investigations()
-                    .findLatest(item.projectId(), item.fingerprint());
-            Optional<ExposureTimeline> timeline = evidence.flatMap(saved ->
-                    saved.investigation().timelines().stream().filter(candidate ->
-                            candidate.fingerprint().equals(item.fingerprint())).findFirst());
+            Optional<ExposureTimeline> timeline =
+                    latest.flatMap(saved -> findTimeline(saved, item));
+            Optional<SavedInvestigation> evidence = timeline.isPresent() ? latest
+                    : daos.investigations().findLatest(item.projectId(), item.fingerprint());
+            boolean stillFound = timeline.isPresent();
+            timeline = evidence.flatMap(saved -> findTimeline(saved, item));
             Optional<BlastRadius> radius = timeline.map(value ->
                     blastRadius.assess(value, evidence.get().investigation().finishedAt()));
-            boolean stillFound = latest.map(SavedInvestigation::id)
-                    .equals(evidence.map(SavedInvestigation::id));
-            return Optional.of(new CaseFile(item, latest, timeline, radius, stillFound));
+            return Optional.of(
+                    new CaseFile(item, latest, evidence, timeline, radius, stillFound));
+        });
+    }
+
+    private static Optional<ExposureTimeline> findTimeline(SavedInvestigation saved,
+            ExposureCase item) {
+        return saved.investigation().timelines().stream().filter(timeline ->
+                timeline.fingerprint().equals(item.fingerprint())).findFirst();
+    }
+
+    /** Returns the cases of a project with its newest investigation, or nothing if it is gone. */
+    public Optional<ProjectExposures> findExposures(long projectId) throws DatabaseException {
+        return database.inTransaction(daos -> {
+            Optional<SavedProject> project = daos.projects().findById(projectId);
+            if (project.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<SavedInvestigation> latest = daos.investigations().findLatest(projectId);
+            List<ExposureCase> cases = daos.cases().findByProject(projectId);
+            Map<Long, BlastRadius> radii = new HashMap<>();
+            for (ExposureCase item : cases) {
+                latest.flatMap(saved -> findTimeline(saved, item)).ifPresent(timeline ->
+                        radii.put(item.id(), blastRadius.assess(timeline,
+                                latest.get().investigation().finishedAt())));
+            }
+            return Optional.of(new ProjectExposures(project.get(), latest, cases, radii));
         });
     }
 

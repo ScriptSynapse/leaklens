@@ -1,5 +1,7 @@
 package com.leaklens.controller;
 
+import java.nio.file.Path;
+
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
@@ -25,4 +27,19 @@ interface Navigator {
 
     /** Opens current findings of one severity that still need action, in all projects. */
     void openFindingsNeedingAction(Severity severity);
+
+    /** Opens the exposures of the chosen project. */
+    void openExposureOverview();
+
+    /** Opens the history of the chosen credential. */
+    void openExposureReplay();
+
+    /** Opens the remediation of the chosen credential. */
+    void openClosure();
+
+    /** Opens the case of the chosen credential. */
+    void openCasebook();
+
+    /** Opens the overview and investigates a project there. */
+    void investigate(Path folder);
 }
