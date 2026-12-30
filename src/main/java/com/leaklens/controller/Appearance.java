@@ -17,7 +17,11 @@ public final class Appearance {
     }
 
     public static void apply(Scene scene, Theme theme) {
-        scene.getStylesheets().setAll(theme == Theme.LIGHT ? List.of(BASE, LIGHT) : List.of(BASE));
+        scene.getStylesheets().setAll(stylesheets(theme));
+    }
+
+    static List<String> stylesheets(Theme theme) {
+        return theme == Theme.LIGHT ? List.of(BASE, LIGHT) : List.of(BASE);
     }
 
     private static String stylesheet(String name) {

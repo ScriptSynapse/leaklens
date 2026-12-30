@@ -76,10 +76,12 @@ class FindingsController implements Screen {
     @FXML
     private TableView<ScannedFinding> table;
 
-    FindingsController(HistoryService history, Background background) {
+    FindingsController(HistoryService history, Background background,
+            Notifications notifications) {
         this.history = history;
         this.background = background;
-        this.details = new FindingDetailsController(history, background, this::showDecision);
+        this.details = new FindingDetailsController(history, background, notifications,
+                this::showDecision);
     }
 
     @FXML
@@ -263,6 +265,9 @@ class FindingsController implements Screen {
         }
         applyFilter();
         table.refresh();
+        if (table.getItems().stream().noneMatch(item -> item.sharesDecisionWith(saved))) {
+            details.notifyHidden(saved);
+        }
     }
 
     private static Choice<Severity> choiceOf(Severity severity) {

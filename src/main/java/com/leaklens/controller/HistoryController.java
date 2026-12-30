@@ -18,7 +18,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 
 /** Lists earlier scans, which can be opened or deleted. */
@@ -29,8 +28,8 @@ class HistoryController implements Screen {
     private final HistoryService history;
     private final Background background;
     private final Navigator navigator;
-    /** The scan the user was asked about. The selection could change before they answer. */
-    private ScanSummary scanToDelete;
+    private final Questions questions;
+    private final Notifications notifications;
     /** The change in the number of findings, by scan. */
     private Map<Long, Integer> changes = Map.of();
 
@@ -45,22 +44,20 @@ class HistoryController implements Screen {
     @FXML
     private Button deleteButton;
     @FXML
-    private HBox confirmPanel;
-    @FXML
-    private Label confirmLabel;
-    @FXML
     private Label message;
 
-    HistoryController(HistoryService history, Background background, Navigator navigator) {
+    HistoryController(HistoryService history, Background background, Navigator navigator,
+            Questions questions, Notifications notifications) {
         this.history = history;
         this.background = background;
         this.navigator = navigator;
+        this.questions = questions;
+        this.notifications = notifications;
     }
 
     @FXML
     private void initialize() {
         Views.hideWhenEmpty(message);
-        Views.collapseWhenHidden(confirmPanel);
         setUpTable();
         var selected = table.getSelectionModel().selectedItemProperty();
         deleteButton.disableProperty().bind(selected.isNull());
@@ -137,7 +134,6 @@ class HistoryController implements Screen {
 
     @Override
     public void refresh() {
-        closeConfirmation();
         background.run(() -> history.findScanLog(MAXIMUM_SCANS), this::showScans, this::showError);
     }
 
@@ -160,23 +156,18 @@ class HistoryController implements Screen {
     }
 
     @FXML
-    private void askToDelete() {
-        scanToDelete = table.getSelectionModel().getSelectedItem();
-        confirmLabel.setText("Delete the scan of " + scanToDelete.projectName() + " from "
-                + Formats.dateTime(scanToDelete.finishedAt())
-                + "? This cannot be undone. Your project files are not affected.");
-        confirmPanel.setVisible(true);
-    }
-
-    @FXML
-    private void closeConfirmation() {
-        confirmPanel.setVisible(false);
-    }
-
-    @FXML
     private void deleteScan() {
-        long id = scanToDelete.id();
-        background.run(() -> history.deleteScan(id), deleted -> refresh(), this::showError);
+        ScanSummary scan = table.getSelectionModel().getSelectedItem();
+        if (!questions.confirm("Delete this scan?", "The scan of " + scan.projectName() + " from "
+                + Formats.dateTime(scan.finishedAt()) + " is removed from the history. This cannot "
+                + "be undone. Your project files are not affected.", "Delete scan", "Keep")) {
+            return;
+        }
+        background.run(() -> history.deleteScan(scan.id()), deleted -> {
+            refresh();
+            notifications.show(Notifications.Kind.SUCCESS, "Scan of " + scan.projectName()
+                    + " from " + Formats.dateTime(scan.finishedAt()) + " deleted");
+        }, this::showError);
     }
 
     private void showScans(List<ScanSummary> scans) {

@@ -7,15 +7,15 @@ import java.util.Optional;
 
 import com.leaklens.config.WindowStateStore;
 import com.leaklens.controller.Appearance;
+import com.leaklens.controller.Dialogs;
 import com.leaklens.controller.MainController;
+import com.leaklens.service.ApplicationServices;
 import com.leaklens.service.DataFolder;
 
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Alert.AlertType;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
@@ -50,18 +50,17 @@ public class LeakLensApp extends Application {
     public void start(Stage stage) throws IOException {
         if (alreadyRunning) {
             if (!otherWindowShown) {
-                Alert alert = new Alert(AlertType.INFORMATION,
-                        "Look for its window on the taskbar.");
-                alert.setTitle("LEAKLENS");
-                alert.setHeaderText("LEAKLENS is already open");
-                alert.showAndWait();
+                Dialogs.inform(ApplicationServices.openSettings(dataFolder).current().theme(),
+                        icon(), "LEAKLENS is already open", "Look for its window on the taskbar.");
             }
             Platform.exit();
             return;
         }
         controller = new MainController(dataFolder, DataFolder.earlier());
+        Thread.setDefaultUncaughtExceptionHandler(
+                (thread, error) -> controller.reportUnexpected(error));
         stage.setTitle("LEAKLENS");
-        stage.getIcons().add(new Image(resource(ICON).toExternalForm()));
+        stage.getIcons().add(icon());
         stage.setScene(createMainScene(controller));
         stage.setMinWidth(1080);
         stage.setMinHeight(660);
@@ -109,6 +108,10 @@ public class LeakLensApp extends Application {
         window.toFront();
         window.setAlwaysOnTop(false);
         window.requestFocus();
+    }
+
+    private static Image icon() {
+        return new Image(resource(ICON).toExternalForm());
     }
 
     private static URL resource(String path) {

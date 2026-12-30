@@ -303,6 +303,8 @@ The window therefore never freezes, and an old query result cannot replace a new
 | Window position | `WindowMemory` saves the size and position when LEAKLENS closes. They are ignored if that place is no longer on a screen |
 | One copy at a time | `SingleInstance` locks a file in the data folder. Windows releases the lock even after a crash. A second copy creates a small request file, the first copy shows its window, and the second one ends. No network port is used |
 | Closing | `MainController.findLosses` lists a running scan and unsaved changes. If there are any, LEAKLENS asks first, and Enter chooses "Keep open" |
+| Notifications | `Notifications` shows up to three short messages in the corner, only if the open screen does not show the same thing. They wait while LEAKLENS is in the background. Errors stay until they are closed |
+| Confirmations | Closing with unsaved work and deleting a scan ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
 | Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
 
 ## 10. Error handling
@@ -319,7 +321,9 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | The settings file is damaged | The default settings are used and the Settings screen says so |
 | Settings contain invalid values | `SettingsException`, and nothing is saved |
 | A note contains a secret | `SecretInNoteException`, and nothing is saved |
-| Something unexpected | A general message without details, because the details could contain text from a scanned file |
+| Something unexpected | `MainController.reportUnexpected` shows a notification, and the window stays open. **Details** shows the kinds of error and the places in the code, which the user can copy |
+
+`LeakLensApp` installs a handler for errors that no other code caught, on any thread. `ErrorDetails` leaves out exception messages, both on the screen and in the console, because they could quote text from a scanned file.
 
 ## 11. Security
 
@@ -329,7 +333,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Never run scanned files | Files are only read, as text | Code review |
 | Never store raw secrets | Only fingerprints and masked previews are saved, and notes are checked | `CredentialMaskTest`, `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
 | No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed | `DetectionEngineTest` |
-| No secrets in error messages | Messages never include file contents | `NoteGuardTest`, `ErrorText` |
+| No secrets in error messages | Messages never include file contents, and unexpected errors are shown without their message | `NoteGuardTest`, `ErrorDetailsTest`, `MainViewTest` |
 | No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
 | Prepared SQL statements | All values are parameters | `HistoryServiceTest` |
 | Links and large files | Links are never followed, and size is checked again while reading | `FileDiscoveryEngineTest`, `SourceReaderTest` |
@@ -368,7 +372,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 348 tests.
+`mvn test` runs 358 tests.
 
 | Tests | Check |
 |---|---|

@@ -105,7 +105,6 @@
     -fx-background-color: -ll-surface;
     -fx-background-radius: 8;
 }
-.confirm-panel { -fx-border-color: -ll-critical; -fx-border-radius: 8; }
 .result-severities { -fx-padding: 6 0 6 0; }
 
 /* Figures and charts */
@@ -279,9 +278,33 @@
 .check-box:focused .box { -fx-border-color: -ll-focus; }
 .check-box:selected .mark { -fx-background-color: -ll-text; }
 
+/* Notifications */
+.notifications { -fx-spacing: 8; -fx-padding: 0 26 22 0; }
+.notification {
+    -fx-pref-width: 400;
+    -fx-min-height: 52;
+    -fx-alignment: center-left;
+    -fx-spacing: 10;
+    -fx-padding: 9 8 9 14;
+    -fx-background-color: -ll-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -ll-control-border;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 12, 0, 0, 3);
+}
+.button.notification-close {
+    -fx-padding: 4 8 4 8;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -ll-text-muted;
+}
+.button.notification-close:hover { -fx-text-fill: -ll-text; }
+.button.notification-close:focus-visible { -fx-border-color: -ll-focus; }
+
 /* Dialogs */
 .dialog-pane { -fx-background-color: -ll-surface; -fx-pref-width: 460; }
 .dialog-pane > .header-panel { -fx-background-color: -ll-surface; -fx-padding: 20 22 6 22; }
 .dialog-pane > .header-panel .label { -fx-font-size: 16px; -fx-font-weight: bold; }
 .dialog-pane > .content.label { -fx-padding: 4 22 12 22; -fx-text-fill: -ll-text; }
 .dialog-pane > .button-bar > .container { -fx-padding: 8 22 18 22; }
+.dialog-content { -fx-padding: 4 22 12 22; }

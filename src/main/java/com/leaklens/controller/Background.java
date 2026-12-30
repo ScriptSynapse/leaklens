@@ -22,6 +22,13 @@ class Background {
         return thread;
     });
 
+    private final Consumer<Throwable> onUnexpected;
+
+    /** @param onUnexpected is also told about failures that are defects in LEAKLENS */
+    Background(Consumer<Throwable> onUnexpected) {
+        this.onUnexpected = onUnexpected;
+    }
+
     /** Runs the work, then calls one of the two handlers on the JavaFX thread. */
     <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onFailure) {
         Task<T> task = new Task<>() {
@@ -31,7 +38,13 @@ class Background {
             }
         };
         task.setOnSucceeded(event -> onSuccess.accept(task.getValue()));
-        task.setOnFailed(event -> onFailure.accept(task.getException()));
+        task.setOnFailed(event -> {
+            Throwable failure = task.getException();
+            onFailure.accept(failure);
+            if (ErrorText.isUnexpected(failure)) {
+                onUnexpected.accept(failure);
+            }
+        });
         executor.execute(task);
     }
 

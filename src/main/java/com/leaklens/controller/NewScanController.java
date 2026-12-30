@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import com.leaklens.config.Settings;
@@ -39,6 +40,8 @@ class NewScanController implements Screen {
 
     private final ApplicationServices services;
     private final Navigator navigator;
+    private final Notifications notifications;
+    private final Consumer<Throwable> onUnexpected;
     private ScanTask task;
     private Thread scanThread;
     private ScanSummary lastScan;
@@ -96,9 +99,13 @@ class NewScanController implements Screen {
     @FXML
     private Button viewFindingsButton;
 
-    NewScanController(ApplicationServices services, Navigator navigator) {
+    /** @param onUnexpected is told about failures that are defects in LEAKLENS */
+    NewScanController(ApplicationServices services, Navigator navigator,
+            Notifications notifications, Consumer<Throwable> onUnexpected) {
         this.services = services;
         this.navigator = navigator;
+        this.notifications = notifications;
+        this.onUnexpected = onUnexpected;
     }
 
     @FXML
@@ -157,6 +164,9 @@ class NewScanController implements Screen {
         task.setOnSucceeded(event -> {
             showRunning(false);
             showResult(task.getValue());
+            notifyIfHidden(Notifications.Kind.SUCCESS, "Scan of " + lastScan.projectName()
+                    + " finished: " + Formats.count(lastScan.totalFindings(),
+                    "potential credential") + " found", "View results");
         });
         task.setOnCancelled(event -> {
             showRunning(false);
@@ -164,7 +174,14 @@ class NewScanController implements Screen {
         });
         task.setOnFailed(event -> {
             showRunning(false);
-            message.setText(ErrorText.describe(task.getException()));
+            Throwable failure = task.getException();
+            message.setText(ErrorText.describe(failure));
+            if (ErrorText.isUnexpected(failure)) {
+                onUnexpected.accept(failure);
+            } else {
+                notifyIfHidden(Notifications.Kind.ERROR, "The scan could not be completed.",
+                        "Show why");
+            }
         });
         scanThread = new Thread(task, "leaklens-scan");
         scanThread.setDaemon(true);
@@ -184,6 +201,13 @@ class NewScanController implements Screen {
     @FXML
     private void openComparison() {
         navigator.openComparison(lastScan);
+    }
+
+    /** A scan can take minutes, so the user may be on another screen when it ends. */
+    private void notifyIfHidden(Notifications.Kind kind, String text, String action) {
+        if (!Views.isShown(folderField)) {
+            notifications.show(kind, text, action, navigator::openNewScan);
+        }
     }
 
     /** Not the same as isRunning, which is still false for a moment after the scan was started. */

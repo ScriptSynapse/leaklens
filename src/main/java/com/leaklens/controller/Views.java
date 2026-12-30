@@ -35,6 +35,16 @@ final class Views {
         });
     }
 
+    /** Whether the user can see a node, which is not the case if its screen is not open. */
+    static boolean isShown(Node node) {
+        for (Node current = node; current != null; current = current.getParent()) {
+            if (!current.isVisible()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Makes a node take up no space while it is hidden. */
     static void collapseWhenHidden(Node node) {
         node.managedProperty().bind(node.visibleProperty());

@@ -172,6 +172,8 @@ In VS Code, open the project folder, install the recommended Java extensions and
 | Reports | Save a scan as a PDF or CSV file |
 | Settings | Change what is scanned and where reports are saved |
 
+You can keep working on another screen during a scan. A message in the corner tells you when it has finished. Messages disappear after a few seconds, but errors stay until you close them.
+
 ## Sample projects
 
 The repository contains two invented projects, so you can try LEAKLENS without a project of your own.
@@ -271,7 +273,7 @@ You can change the file types, skipped folders, largest file size and suggested 
 - **Read only:** scanned files are never run or changed.
 - **No stored secrets:** each value is replaced by an HMAC-SHA256 fingerprint, made with a random key. The same secret can be recognised later without knowing its value.
 - **Masked previews:** LEAKLENS stores a preview that shows only the public start of a known format, such as `ghp_••••••••`. Passwords are only dots, and the number of dots never shows the length.
-- **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs.
+- **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs. The details of an unexpected error name only the kind of error and the place in the code. They are never sent anywhere.
 - **Checked notes:** a note is refused if it contains the finding's own secret or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
 - **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula, and patterns are limited so that hostile files cannot block a scan.
 
@@ -365,7 +367,7 @@ The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql)
 | Interfaces | `FileRule`, `ReportWriter` and `ScanListener` |
 | Encapsulation | Only the status and note of a `Finding` can change |
 | Collections | `ArrayList`, `HashMap`, `HashSet` and `TreeMap` |
-| Exception handling | Every expected failure extends `LeakLensException` and suggests what to do |
+| Exception handling | Every expected failure extends `LeakLensException` and suggests what to do. Unexpected errors are reported without closing the window |
 | JDBC | DAO classes, prepared statements and transactions |
 
 The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) links each concept to its code and explains why it is used.
@@ -376,7 +378,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 348 tests in one to two minutes. No windows open.
+This runs 358 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|

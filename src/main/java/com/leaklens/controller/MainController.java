@@ -14,7 +14,9 @@ import com.leaklens.model.SystemCheck;
 import com.leaklens.service.ApplicationServices;
 import com.leaklens.service.DataFolder;
 import com.leaklens.service.SystemCheckService;
+import com.leaklens.util.ErrorDetails;
 
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
@@ -25,11 +27,12 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /** Controls the window: it starts the services and switches between screens. */
-public class MainController implements Navigator {
+public final class MainController implements Navigator {
 
     private final DataFolder dataFolder;
     private final DataFolder earlierFolder;
-    private final Background background = new Background();
+    private final Background background = new Background(this::reportUnexpected);
+    private final Questions questions;
 
     private DashboardController dashboard;
     private NewScanController newScan;
@@ -72,6 +75,8 @@ public class MainController implements Navigator {
     private Label startupMessage;
     @FXML
     private VBox startupActions;
+    @FXML
+    private Notifications notifications;
 
     /**
      * @param dataFolder    folder that holds the database and the fingerprint key
@@ -80,6 +85,15 @@ public class MainController implements Navigator {
     public MainController(DataFolder dataFolder, DataFolder earlierFolder) {
         this.dataFolder = dataFolder;
         this.earlierFolder = earlierFolder;
+        this.questions = (question, explanation, action, cancel) -> Dialogs.confirm(
+                content.getScene().getWindow(), question, explanation, action, cancel);
+    }
+
+    /** Lets tests answer the questions. */
+    MainController(DataFolder dataFolder, DataFolder earlierFolder, Questions questions) {
+        this.dataFolder = dataFolder;
+        this.earlierFolder = earlierFolder;
+        this.questions = questions;
     }
 
     @FXML
@@ -105,12 +119,14 @@ public class MainController implements Navigator {
 
     private void createScreens(ApplicationServices services) {
         dashboard = new DashboardController(services.history(), background, this);
-        newScan = new NewScanController(services, this);
-        findings = new FindingsController(services.history(), background);
-        history = new HistoryController(services.history(), background, this);
-        remediation = new RemediationController(services.history(), background);
+        newScan = new NewScanController(services, this, notifications,
+                this::reportUnexpected);
+        findings = new FindingsController(services.history(), background, notifications);
+        history = new HistoryController(services.history(), background, this, questions,
+                notifications);
+        remediation = new RemediationController(services.history(), background, notifications);
         comparison = new ComparisonController(services.history(), background, this);
-        reports = new ReportsController(services, background);
+        reports = new ReportsController(services, background, notifications);
         settings = new SettingsController(services, background,
                 theme -> Appearance.apply(content.getScene(), theme));
         addScreen("dashboard", dashboard, dashboardButton);
@@ -126,6 +142,8 @@ public class MainController implements Navigator {
         content.getChildren().remove(startupPanel);
         navigation.setDisable(false);
         dashboardButton.fire();
+        services.settings().problem().ifPresent(problem -> notifications.show(
+                Notifications.Kind.ERROR, problem, "Open settings", settingsButton::fire));
     }
 
     /** Screens stay loaded, so a running scan or an unsaved note survives switching away. */
@@ -190,8 +208,8 @@ public class MainController implements Navigator {
     /** Asks before closing if something would be lost. Returns true if the window may close. */
     public boolean confirmClose() {
         List<String> losses = findLosses();
-        return losses.isEmpty() || Dialogs.confirm(content.getScene().getWindow(),
-                "Close LEAKLENS?", String.join("\n", losses), "Close anyway", "Keep open");
+        return losses.isEmpty() || questions.confirm("Close LEAKLENS?",
+                String.join("\n", losses), "Close anyway", "Keep open");
     }
 
     /** Explains what closing now would lose. */
@@ -210,6 +228,35 @@ public class MainController implements Navigator {
             losses.add("You have changed the settings without saving them.");
         }
         return losses;
+    }
+
+    /**
+     * Tells the user about a defect in LEAKLENS. Can be called from any thread.
+     *
+     * <p>The window stays open, because an error on one screen rarely affects the others, and
+     * closing would lose unsaved text.
+     */
+    public void reportUnexpected(Throwable error) {
+        String details = ErrorDetails.describe(error);
+        System.err.println(details);
+        Platform.runLater(() -> {
+            try {
+                notifications.show(Notifications.Kind.ERROR, "Something unexpected went wrong. "
+                        + "If it happens again, restart LEAKLENS.", "Details",
+                        () -> showDetails(details));
+            } catch (RuntimeException e) {
+                // Reporting this as well could go on forever.
+                System.err.println(ErrorDetails.describe(e));
+            }
+        });
+    }
+
+    private void showDetails(String details) {
+        Dialogs.createDetails(content.getScene().getWindow(), "Something unexpected went wrong",
+                "These details help to find the cause. They contain no file contents, detected "
+                        + "values or messages, and are not sent anywhere.",
+                "LEAKLENS " + AppInfo.version() + ", Java " + System.getProperty("java.version")
+                        + ", " + System.getProperty("os.name") + "\n\n" + details).showAndWait();
     }
 
     /** Stops a running scan and waits briefly for unfinished saving. */

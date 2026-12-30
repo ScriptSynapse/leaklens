@@ -1,6 +1,5 @@
 package com.leaklens.controller;
 
-import java.awt.Desktop;
 import java.io.File;
 import java.nio.file.Path;
 import java.time.ZoneId;
@@ -29,6 +28,7 @@ class ReportsController implements Screen {
 
     private final ApplicationServices services;
     private final Background background;
+    private final Notifications notifications;
     private Long selectedScanId;
     private Path savedReport;
 
@@ -49,9 +49,11 @@ class ReportsController implements Screen {
     @FXML
     private Label savedLabel;
 
-    ReportsController(ApplicationServices services, Background background) {
+    ReportsController(ApplicationServices services, Background background,
+            Notifications notifications) {
         this.services = services;
         this.background = background;
+        this.notifications = notifications;
     }
 
     @FXML
@@ -115,9 +117,17 @@ class ReportsController implements Screen {
             savedReport = saved;
             savedLabel.setText("Saved to " + saved);
             savedPanel.setVisible(true);
+            if (!Views.isShown(saveButton)) {
+                notifications.show(Notifications.Kind.SUCCESS, "Report saved to " + saved,
+                        "Open report", () -> openAndNotify(saved));
+            }
         }, failure -> {
             saveButton.setDisable(false);
             showError(failure);
+            if (!Views.isShown(saveButton)) {
+                notifications.show(Notifications.Kind.ERROR, "The report was not saved. "
+                        + ErrorText.describe(failure));
+            }
         });
     }
 
@@ -133,11 +143,18 @@ class ReportsController implements Screen {
 
     /** Opens a file with the program Windows uses for it. */
     private void open(Path path) {
-        background.run(() -> {
-            Desktop.getDesktop().open(path.toFile());
-            return path;
-        }, opened -> message.setText(""), failure -> message.setText(
-                "Windows could not open " + path + ". Open it from File Explorer instead."));
+        background.run(() -> ExternalFiles.open(path), opened -> message.setText(""),
+                failure -> message.setText(describeNotOpened(path)));
+    }
+
+    /** Used while another screen is open, where a message on this one would not be seen. */
+    private void openAndNotify(Path path) {
+        background.run(() -> ExternalFiles.open(path), opened -> { }, failure ->
+                notifications.show(Notifications.Kind.ERROR, describeNotOpened(path)));
+    }
+
+    private static String describeNotOpened(Path path) {
+        return "Windows could not open " + path + ". Open it from File Explorer instead.";
     }
 
     static String suggestName(ScanSummary scan, ReportFormat format) {

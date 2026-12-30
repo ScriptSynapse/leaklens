@@ -1,11 +1,18 @@
 package com.leaklens.controller;
 
 import com.leaklens.exception.LeakLensException;
+import com.leaklens.exception.ScanFailedException;
 
 /** Explains a failure in words that are safe and useful to show. */
 final class ErrorText {
 
     private ErrorText() {
+    }
+
+    /** Whether a failure is a defect in LEAKLENS, and not something the user can correct. */
+    static boolean isUnexpected(Throwable failure) {
+        return failure instanceof RuntimeException || failure instanceof Error
+                || failure instanceof ScanFailedException && isUnexpected(failure.getCause());
     }
 
     static String describe(Throwable failure) {

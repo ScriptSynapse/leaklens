@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import com.leaklens.model.AuditEntry;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.ResolutionStats;
+import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.TrackedFinding;
 import com.leaklens.service.HistoryService;
 import com.leaklens.util.Formats;
@@ -45,6 +46,8 @@ class RemediationController implements Screen {
     private final HistoryService history;
     private final Background background;
     private final FindingDetailsController details;
+    /** A decision that was saved, until the list has been loaded again. */
+    private ScannedFinding lastSaved;
     private final ObservableList<TrackedFinding> findings = FXCollections.observableArrayList();
     private final FilteredList<TrackedFinding> filtered = new FilteredList<>(findings);
 
@@ -77,10 +80,15 @@ class RemediationController implements Screen {
     @FXML
     private TableView<AuditEntry> activityTable;
 
-    RemediationController(HistoryService history, Background background) {
+    RemediationController(HistoryService history, Background background,
+            Notifications notifications) {
         this.history = history;
         this.background = background;
-        this.details = new FindingDetailsController(history, background, saved -> refresh());
+        this.details = new FindingDetailsController(history, background, notifications,
+                saved -> {
+            lastSaved = saved;
+            refresh();
+        });
     }
 
     @FXML
@@ -174,6 +182,12 @@ class RemediationController implements Screen {
                     .filter(item -> item.latest().sharesDecisionWith(previous.latest()))
                     .findFirst()
                     .ifPresent(item -> table.getSelectionModel().select(item));
+        }
+        ScannedFinding saved = lastSaved;
+        lastSaved = null;
+        if (saved != null && table.getItems().stream()
+                .noneMatch(item -> item.latest().sharesDecisionWith(saved))) {
+            details.notifyHidden(saved);
         }
     }
 

@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -15,6 +19,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -26,6 +31,7 @@ import com.leaklens.LeakLensApp;
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.config.Theme;
 import com.leaklens.exception.ScanCancelledException;
+import com.leaklens.exception.ScanFailedException;
 import com.leaklens.model.AuditEntry;
 import com.leaklens.model.CredentialType;
 import com.leaklens.model.Finding;
@@ -77,6 +83,9 @@ class MainViewTest {
     private Path project;
     private MainController controller;
     private Scene scene;
+    /** The question LEAKLENS asked last, and what the user answers. */
+    private String question;
+    private boolean answer;
 
     @BeforeAll
     static void startJavaFx() throws Exception {
@@ -364,12 +373,13 @@ class MainViewTest {
         });
 
         click(HISTORY, "#deleteButton");
-        assertTrue(onFx(() -> find(HISTORY, "#confirmPanel").isVisible()));
-        assertEquals(1, onFx(() -> scans().getItems().size()));
-        click(HISTORY, "#confirmDeleteButton");
+        assertEquals("Delete this scan?", question);
+        assertEquals(1, ApplicationServices.open(dataFolder()).history().findRecentScans(9).size());
+        answer = true;
+        click(HISTORY, "#deleteButton");
 
         waitUntil("the scan is gone", () -> scans().getItems().isEmpty());
-        assertFalse(onFx(() -> find(HISTORY, "#confirmPanel").isVisible()));
+        assertTrue(onFx(this::notificationText).contains("deleted"));
         assertTrue(Files.exists(project.resolve("App.java")));
     }
 
@@ -686,6 +696,80 @@ class MainViewTest {
     }
 
     @Test
+    void tellsTheUserAboutAScanThatEndedOnAnotherScreen() throws Exception {
+        openWindow();
+        scan(project.toString());
+        assertEquals("", onFx(this::notificationText), "the screen itself shows the result");
+        onFx(() -> {
+            ((ButtonBase) find(NEW_SCAN, "#startButton")).fire();
+            ((ButtonBase) scene.lookup("#settingsButton")).fire();
+            return null;
+        });
+        waitUntil("the user is told",
+                () -> notificationText().contains("shop finished: 2 potential"));
+
+        onFx(() -> {
+            ((ButtonBase) scene.lookup("#notifications").lookup(".button")).fire();
+            return null;
+        });
+        assertTrue(onFx(() -> screen(NEW_SCAN).isVisible()));
+        assertEquals("", onFx(this::notificationText));
+    }
+
+    @Test
+    void confirmsADecisionThatLeavesTheList() throws Exception {
+        openWindow();
+        scan(project.toString());
+        navigate("#remediationButton");
+        waitUntil("the exposures are listed", () -> table(REMEDIATION).getItems().size() == 2);
+        onFx(() -> {
+            table(REMEDIATION).getSelectionModel().select(0);
+            comboBox(REMEDIATION, "#statusChoice").getSelectionModel().select(2);
+            return null;
+        });
+        click(REMEDIATION, "#saveButton");
+
+        waitUntil("the user is told", () -> notificationText().endsWith("set to Resolved"));
+    }
+
+    @Test
+    void reportsAnUnexpectedErrorWithoutItsMessage() throws Exception {
+        openWindow();
+        PrintStream console = System.err;
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        try {
+            for (int i = 0; i < 5; i++) {
+                controller.reportUnexpected(new IllegalStateException(SyntheticSecrets.PASSWORD));
+            }
+        } finally {
+            System.setErr(console);
+        }
+
+        assertTrue(onFx(this::notificationText).startsWith("Something unexpected went wrong."));
+        assertTrue(printed.toString(StandardCharsets.UTF_8).contains("IllegalStateException"));
+        assertFalse(printed.toString(StandardCharsets.UTF_8).contains(SyntheticSecrets.PASSWORD));
+        assertFalse(onFx(() -> scene.lookup("#navigation").isDisabled()), "the window still works");
+    }
+
+    @Test
+    void tellsDefectsFromProblemsTheUserCanSolve() {
+        assertTrue(ErrorText.isUnexpected(new IllegalStateException()));
+        assertTrue(ErrorText.isUnexpected(new ScanFailedException("x", new StackOverflowError())));
+        assertFalse(ErrorText.isUnexpected(new ScanFailedException("x", new IOException())));
+        assertFalse(ErrorText.isUnexpected(new ScanCancelledException()));
+    }
+
+    @Test
+    void explainsDamagedSettingsWhenTheApplicationStarts() throws Exception {
+        Files.createDirectory(dataFolder());
+        Files.writeString(dataFolder().resolve("settings.properties"), "scan.maxFileSizeMb=many");
+        openWindow();
+
+        assertTrue(onFx(this::notificationText).contains("default settings are in use"));
+    }
+
+    @Test
     void pressingEnterInAConfirmationLosesNothing() throws Exception {
         openWindow();
         onFx(() -> {
@@ -707,13 +791,23 @@ class MainViewTest {
         return (ComboBox<Choice<Theme>>) find(SETTINGS, "#themeChoice");
     }
 
+    /** The text of all notifications, or empty text if there are none. */
+    private String notificationText() {
+        return ((Pane) scene.lookup("#notifications")).getChildren().stream()
+                .map(message -> ((Label) message.lookup(".label")).getText())
+                .collect(Collectors.joining("\n"));
+    }
+
     private Path dataFolder() {
         return folder.resolve("data");
     }
 
     private void openWindowWithoutWaiting() throws Exception {
         controller = new MainController(new DataFolder(dataFolder()),
-                new DataFolder(folder.resolve("earlier")));
+                new DataFolder(folder.resolve("earlier")), (asked, explanation, action, cancel) -> {
+            question = asked;
+            return answer;
+        });
         scene = onFx(() -> LeakLensApp.createMainScene(controller));
         layout();
     }

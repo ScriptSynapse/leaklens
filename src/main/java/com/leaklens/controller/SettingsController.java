@@ -1,6 +1,5 @@
 package com.leaklens.controller;
 
-import java.awt.Desktop;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
@@ -141,10 +140,8 @@ class SettingsController implements Screen {
     @FXML
     private void openDataFolder() {
         Path folder = services.dataFolder();
-        background.run(() -> {
-            Desktop.getDesktop().open(folder.toFile());
-            return folder;
-        }, opened -> { }, failure -> message.setText("Windows could not open " + folder + "."));
+        background.run(() -> ExternalFiles.open(folder), opened -> { },
+                failure -> message.setText("Windows could not open " + folder + "."));
     }
 
     private void fill(Settings settings) {

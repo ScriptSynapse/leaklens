@@ -44,6 +44,7 @@ class FindingDetailsController {
 
     private final HistoryService history;
     private final Background background;
+    private final Notifications notifications;
     private final Consumer<ScannedFinding> onSaved;
     private final RemediationAdvisor advisor = new RemediationAdvisor();
     /** Keeps unsaved changes when the user looks at another finding and then returns. */
@@ -88,7 +89,8 @@ class FindingDetailsController {
 
     /** @param onSaved called on the JavaFX thread after a decision is saved */
     FindingDetailsController(HistoryService history, Background background,
-            Consumer<ScannedFinding> onSaved) {
+            Notifications notifications, Consumer<ScannedFinding> onSaved) {
+        this.notifications = notifications;
         this.history = history;
         this.background = background;
         this.onSaved = onSaved;
@@ -172,8 +174,22 @@ class FindingDetailsController {
             }
         }, failure -> {
             updateSaveButton();
-            saveMessage.setText(ErrorText.describe(failure));
+            if (shown == item) {
+                saveMessage.setText(ErrorText.describe(failure));
+            } else {
+                // The message must not appear below a different finding.
+                notifications.show(Notifications.Kind.ERROR, "Your decision about "
+                        + TableColumns.location(item.finding()) + " was not saved. "
+                        + ErrorText.describe(failure));
+            }
         });
+    }
+
+    /** Confirms a decision that made its finding disappear from the list. */
+    void notifyHidden(ScannedFinding saved) {
+        notifications.show(Notifications.Kind.SUCCESS, saved.finding().getType().displayName()
+                + " in " + saved.finding().getRelativePath() + " set to "
+                + saved.finding().getStatus().displayName());
     }
 
     /** Whether any finding, not only the one shown, has changes that are not saved. */
