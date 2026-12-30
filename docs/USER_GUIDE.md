@@ -168,6 +168,8 @@ Choose the folder and select **Check**. After a change, select **Check again**.
 | Suppressed | Accepted in `.leaklens.yml` |
 | Not checked | In the baseline, but its file or rule is left out now. It may still be there |
 
+If the same credential is in other places, the details list them. Replace it in all of them.
+
 The line below the numbers says what was examined. If it says **Incomplete**, credentials could be in the files that it names.
 
 Select a finding to see the reason, the steps and these actions:

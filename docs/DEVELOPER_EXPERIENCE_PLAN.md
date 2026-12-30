@@ -181,6 +181,15 @@ Incremental results are never stored with a secret. A cached result is only used
 - LEAKLENS prepares a suppression but does not write it to `.leaklens.yml`. It only writes the baseline, after a question.
 - Opening a file in an editor was only tested up to the command that is started. It has to be tried once on a Windows computer.
 
+### Result of phase 7
+
+- Half of the time of a scan was one pattern that was tried at every character. It is now only tried in lines that can match. On 31,000 files of Python, Ruby, JavaScript and Go and on 1.2 million random texts, old and new code found exactly the same. Real projects need about half of the time, and an invented one with 50,000 files needs 4 to 8 seconds instead of 15.
+- `--incremental` only remembers files in which nothing was found at all, as keyed hashes. Anything with a finding is searched again, so nothing about a credential is stored. The command line keeps this in the user's cache folder, and Developer Mode only in memory.
+- One file of 5 MB with 180,000 passwords gave a report of 282 MB. There is now a limit, and a scan that reaches it is incomplete.
+- The screen New Scan said "No potential credentials found" although files could not be read. That is corrected. The history does not store the reason why a file was skipped, so PDF reports now say that nothing was found "in the files that were scanned".
+- Reports name the other places of the same credential.
+- The time limit for a whole scan was left out. A build system has its own, and every single file is limited already.
+
 ## 4. What this will not do
 
 - It will not rewrite history, change files, install hooks by itself, contact a provider or open a network connection.

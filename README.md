@@ -201,7 +201,7 @@ The repository contains two invented projects, so you can try LEAKLENS without a
 
 - **Included types:** `.java`, `.py`, `.js`, `.ts`, `.json`, `.xml`, `.yaml`, `.yml`, `.properties`, `.env`, `.config` and `.txt`. Variants such as `.env.local` count as `.env`.
 - **Skipped folders:** `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
-- **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
+- **Skipped files:** other file types, files over 5 MB, binary files and unreadable files. If a file was too large, could not be read or has more than 2,000 findings, the result is called incomplete.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
 ### 2. Detect candidates
@@ -323,7 +323,7 @@ The screen also shows where the database is, the version and facts about LEAKLEN
 - **Checked notes:** a note is refused if it contains any secret that was found in the project, or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
 - **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula. Patterns, memory and time are limited, so that hostile files and repositories cannot block the computer.
 
-LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside scanned projects.
+LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and never changes your source code. In a scanned project, it only writes the baseline, and only if you ask for it.
 
 | File | Contents |
 |---|---|
@@ -438,7 +438,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 774 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 790 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -462,7 +462,7 @@ All credentials in the tests are invented and have never worked anywhere. The te
 
 ## Performance
 
-Detection was measured on the source code of Java itself: 8,616 files, 137 MB, using one processor core. It took about 9 seconds. A scan uses up to four cores, but also has to find and read the files.
+Detection was measured on the source code of Java itself: 8,616 files, 137 MB, using one processor core. It took about 9 seconds. A scan uses up to four cores, but also has to find and read the files. Version 2.2.0 is about twice as fast on real projects.
 
 An invented Git history with 100,000 commits and 5,000 files took 73 seconds and at most 321 MB of memory, on a laptop that was busy with other programs.
 

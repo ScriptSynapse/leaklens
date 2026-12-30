@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import com.leaklens.config.Settings;
 import com.leaklens.exception.SettingsException;
+import com.leaklens.model.Coverage;
 import com.leaklens.model.ScanChange;
 import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanResult;
@@ -164,8 +165,10 @@ class NewScanController implements Screen {
         task.setOnSucceeded(event -> {
             showRunning(false);
             showResult(task.getValue());
-            notifyIfHidden(Notifications.Kind.SUCCESS, "Scan of " + lastScan.projectName()
-                    + " finished: " + Formats.count(lastScan.totalFindings(),
+            boolean complete = isComplete(task.getValue().result());
+            notifyIfHidden(complete ? Notifications.Kind.SUCCESS : Notifications.Kind.ERROR,
+                    "Scan of " + lastScan.projectName()
+                    + (complete ? " finished: " : " is incomplete: ") + Formats.count(lastScan.totalFindings(),
                     "potential credential") + " found", "View results");
         });
         task.setOnCancelled(event -> {
@@ -277,9 +280,13 @@ class NewScanController implements Screen {
         int files = lastScan.filesScanned();
         int total = lastScan.totalFindings();
 
-        resultTitle.setText(files == 0 ? "No supported files found"
-                : total == 0 ? "No potential credentials found"
-                : Formats.count(total, "potential credential") + " found");
+        boolean complete = isComplete(result);
+        resultTitle.setText(total > 0 ? Formats.count(total, "potential credential") + " found"
+                + (complete ? "" : ", but the scan is incomplete")
+                : complete ? "No potential credentials found"
+                : files > 0 ? "Incomplete: nothing found in the files that were scanned"
+                : result.discovery().skipped().stream().anyMatch(path -> path.reason().leavesGap())
+                        ? "Incomplete: no file could be scanned" : "No supported files found");
         resultSummary.setText(lastScan.projectName() + ": " + Formats.count(files, "file")
                 + " scanned in " + Formats.duration(lastScan.duration()));
 
@@ -299,6 +306,11 @@ class NewScanController implements Screen {
         compareButton.setDisable(outcome.changes().isEmpty());
         viewFindingsButton.setDisable(total == 0);
         resultPanel.setVisible(true);
+    }
+
+    /** Whether nothing that should have been scanned is missing. */
+    private static boolean isComplete(ScanResult result) {
+        return Coverage.of(result.discovery()).isComplete();
     }
 
     private static String describeTypes(Map<String, Integer> counts) {

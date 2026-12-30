@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import com.leaklens.model.CredentialType;
 import com.leaklens.scanner.SourceText;
@@ -44,6 +45,11 @@ public class DetectionEngine {
         rules.add(new NamedValueRule(catalog.createSensitiveNames()));
         rules.add(new HighEntropyRule());
         return new DetectionEngine(rules, customRules);
+    }
+
+    /** Returns a text that is only the same for engines whose own rules are the same. */
+    public String identity() {
+        return customRules.stream().map(CustomRule::definition).collect(Collectors.joining("\n"));
     }
 
     /** Returns what each rule finds, by the identifier of the rule. */

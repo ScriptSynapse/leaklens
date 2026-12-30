@@ -17,6 +17,7 @@ import com.leaklens.scanner.PathExclusions;
  *
  * @param folder     folder to scan
  * @param staged     whether to check only what is staged for the next Git commit
+ * @param incremental whether to leave out files that an earlier scan found to be clean
  * @param format     form of the report
  * @param failOn     least severe finding that makes the command fail, if it was chosen
  * @param maximumMb  largest file to examine, if it was chosen
@@ -24,12 +25,14 @@ import com.leaklens.scanner.PathExclusions;
  * @param exclusions files and folders to leave out
  * @param output     file for the report, or empty to print it
  */
-record ScanCommand(String folder, boolean staged, OutputFormat format,
-        Optional<Severity> failOn, Optional<Integer> maximumMb, boolean useConfig, PathExclusions exclusions, Optional<String> output) {
+record ScanCommand(String folder, boolean staged, boolean incremental, OutputFormat format,
+        Optional<Severity> failOn, Optional<Integer> maximumMb, boolean useConfig,
+        PathExclusions exclusions, Optional<String> output) {
 
     static ScanCommand parse(List<String> arguments) throws UsageException {
         String folder = null;
         boolean staged = false;
+        boolean incremental = false;
         OutputFormat format = OutputFormat.TEXT;
         Severity failOn = null;
         Integer maximumMb = null;
@@ -51,21 +54,21 @@ record ScanCommand(String folder, boolean staged, OutputFormat format,
             // Both "--format json" and "--format=json" are usual.
             int equals = argument.indexOf('=');
             String name = equals < 0 ? argument : argument.substring(0, equals);
-            if (!Set.of("--staged", "--no-config", "--format", "--fail-on", "--exclude", "--max-file-size",
-                    "--output").contains(name)) {
+            if (!Set.of("--staged", "--incremental", "--no-config", "--format", "--fail-on",
+                    "--exclude", "--max-file-size", "--output").contains(name)) {
                 throw new UsageException("Unknown option: " + name);
             }
             if (!used.add(name) && !name.equals("--exclude")) {
                 throw new UsageException("This option can only be used once: " + name);
             }
-            if (name.equals("--staged") || name.equals("--no-config")) {
+            if (Set.of("--staged", "--incremental", "--no-config").contains(name)) {
                 if (equals >= 0) {
                     throw new UsageException("This option has no value: " + name);
                 }
-                if (name.equals("--staged")) {
-                    staged = true;
-                } else {
-                    useConfig = false;
+                switch (name) {
+                    case "--staged" -> staged = true;
+                    case "--incremental" -> incremental = true;
+                    default -> useConfig = false;
                 }
                 continue;
             }
@@ -82,7 +85,10 @@ record ScanCommand(String folder, boolean staged, OutputFormat format,
                 default -> patterns.add(value);
             }
         }
-        return new ScanCommand(folder == null ? "." : folder, staged, format,
+        if (staged && incremental) {
+            throw new UsageException("Use either --staged or --incremental.");
+        }
+        return new ScanCommand(folder == null ? "." : folder, staged, incremental, format,
                 Optional.ofNullable(failOn), Optional.ofNullable(maximumMb), useConfig,
                 parseExclusions(patterns), Optional.ofNullable(output));
     }

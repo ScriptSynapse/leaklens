@@ -75,6 +75,8 @@ class DeveloperViewTest {
         assertTrue(onFx(() -> find("#emptyPanel").isVisible()));
         check();
         assertEquals(List.of("2", "0", "0", "0", "-"), counts());
+        select(0);
+        assertTrue(facts().contains("In no other place"));
 
         answer = false;
         click("#baselineButton");
@@ -92,6 +94,12 @@ class DeveloperViewTest {
         write("c.yml", "password: " + SyntheticSecrets.PASSWORD + "\n");
         check();
         assertEquals(List.of("1", "1", "1", "0", "-"), counts());
+        write("d.yml", "password: " + SyntheticSecrets.PASSWORD + "\n");
+        check();
+        select(0);
+        assertTrue(facts().contains("Also in d.yml:1"), facts());
+        Files.delete(project.resolve("d.yml"));
+        check();
         assertEquals(List.of("New c.yml:1", "Existing docs/b.yml:1", "Resolved a.yml"), rows());
         assertTrue(text("#noticeLabel").contains("1 finding in the baseline no longer exists"));
 
@@ -278,6 +286,10 @@ class DeveloperViewTest {
     private List<String> counts() throws Exception {
         return Stream.of("#newCount", "#existingCount", "#resolvedCount", "#suppressedCount",
                 "#historyCount").map(this::text).toList();
+    }
+
+    private String facts() throws Exception {
+        return String.join("\n", onFx(() -> texts((Node) find("#facts"))));
     }
 
     private List<String> rows() throws Exception {

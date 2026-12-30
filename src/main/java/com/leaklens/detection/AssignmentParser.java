@@ -20,13 +20,13 @@ class AssignmentParser {
     private static final String VALUE = "{1,2000}+";
 
     /** Matches name = "value", "name": "value" and name: Type = "value". */
-    private static final Pattern QUOTED = Pattern.compile("(?<![\\w.$-])[\"']?" + NAME
+    static final Pattern QUOTED = Pattern.compile("(?<![\\w.$-])[\"']?" + NAME
             + "(?:[\"'][ \\t]{0,10}(?:=>|:=|[=:])"
             + "|[ \\t]{0,10}(?::[ \\t]{0,3}\\w{1,20}[ \\t]{0,3})?(?:=>|:=|[=:]))[ \\t]{0,10}"
             + "(?:\"([^\"\\r\\n]" + VALUE + ")\"|'([^'\\r\\n]" + VALUE + ")'|`([^`\\r\\n]" + VALUE + ")`)");
 
     /** Matches ("name", "value") and {"name", "value"}, but not neighbours in a longer list. */
-    private static final Pattern PAIR = Pattern.compile("[({\\[][ \\t]{0,10}[\"']" + NAME
+    static final Pattern PAIR = Pattern.compile("[({\\[][ \\t]{0,10}[\"']" + NAME
             + "[\"'][ \\t]{0,10},[ \\t]{0,10}[\"']([^\"'\\r\\n]" + VALUE + ")[\"']");
 
     /** Matches name=value and name: value where each entry is on its own line. */
@@ -85,12 +85,15 @@ class AssignmentParser {
     private static final Set<String> SCRIPT_TYPES =
             Set.of("sh", "bash", "ps1", "psm1", "php", "dockerfile", "groovy", "gradle", "kt", "kts");
 
+    /** The most blanks that the patterns allow in front of a quote. */
+    private static final int MOST_BLANKS = 10;
+
     List<Assignment> parse(SourceText source) {
         String content = source.content();
         String extension = source.file().extension();
         List<Assignment> assignments = new ArrayList<>(
                 parseQuoted(content, SCRIPT_TYPES.contains(extension)));
-        assignments.addAll(parseSimple(PAIR, content));
+        assignments.addAll(parsePairs(content));
         if (UNQUOTED_TYPES.contains(extension)) {
             assignments.addAll(parseUnquoted(content));
         }
@@ -122,19 +125,72 @@ class AssignmentParser {
     /** @param variables whether text in double quotes can contain variables */
     private static List<Assignment> parseQuoted(String content, boolean variables) {
         List<Assignment> assignments = new ArrayList<>();
-        Matcher matcher = QUOTED.matcher(content);
-        int position = 0;
-        while (matcher.find(position)) {
-            int group = matcher.group(2) != null ? 2 : matcher.group(3) != null ? 3 : 4;
-            String value = matcher.group(group);
-            if (!variables || !isFilledIn(group, value)) {
-                assignments.add(new Assignment(matcher.group(1), value, matcher.start(group)));
+        Matcher matcher = QUOTED.matcher(content).useTransparentBounds(true);
+        visitLines(content, "=:>", (start, end) -> {
+            int position = start;
+            while (matcher.region(position, end).find()) {
+                int group = matcher.group(2) != null ? 2 : matcher.group(3) != null ? 3 : 4;
+                String value = matcher.group(group);
+                if (!variables || !isFilledIn(group, value)) {
+                    assignments.add(new Assignment(matcher.group(1), value, matcher.start(group)));
+                }
+                // Continue at the value's opening quote, because a value can also be the next
+                // name, as in kind: "password": "x".
+                position = matcher.start(group) - 1;
             }
-            // Continue at the value's opening quote, because a value can also be the next name,
-            // as in kind: "password": "x".
-            position = matcher.start(group) - 1;
-        }
+        });
         return assignments;
+    }
+
+    private static List<Assignment> parsePairs(String content) {
+        List<Assignment> assignments = new ArrayList<>();
+        Matcher matcher = PAIR.matcher(content);
+        visitLines(content, "({[", (start, end) -> {
+            matcher.region(start, end);
+            while (matcher.find()) {
+                assignments.add(new Assignment(matcher.group(1), matcher.group(2),
+                        matcher.start(2)));
+            }
+        });
+        return assignments;
+    }
+
+    @FunctionalInterface
+    private interface LineVisitor {
+        void visit(int start, int end);
+    }
+
+    /**
+     * Visits each line with a quote right after one of the characters, apart from blanks. A match
+     * of QUOTED or PAIR needs that and never leaves its line. Most lines do not have it, and
+     * trying the patterns there took more than half of the time of a scan.
+     */
+    private static void visitLines(String content, String before, LineVisitor visitor) {
+        int lineStart = 0;
+        for (int i = 0; i < content.length(); i++) {
+            char character = content.charAt(i);
+            if (character == '\n' || character == '\r') {
+                lineStart = i + 1;
+            } else if ((character == '"' || character == '\'' || character == '`')
+                    && follows(content, lineStart, i, before)) {
+                int end = i;
+                while (end < content.length() && content.charAt(end) != '\n'
+                        && content.charAt(end) != '\r') {
+                    end++;
+                }
+                visitor.visit(lineStart, end);
+                i = end - 1; // The next character ends the line.
+            }
+        }
+    }
+
+    private static boolean follows(String content, int lineStart, int quote, String before) {
+        int i = quote - 1;
+        while (i >= lineStart && quote - i <= MOST_BLANKS
+                && (content.charAt(i) == ' ' || content.charAt(i) == '\t')) {
+            i--;
+        }
+        return i >= lineStart && before.indexOf(content.charAt(i)) >= 0;
     }
 
     /** Whether a script replaces the text. Backquotes run a command, and single quotes do nothing. */

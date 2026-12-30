@@ -34,6 +34,24 @@ class FileDiscoveryEngineTest {
     @TempDir
     private Path workspace;
 
+    /** File systems list a folder in different orders, but reports should not differ. */
+    @Test
+    void listsEverythingInTheOrderOfItsName(@TempDir Path folder) throws Exception {
+        for (int i = 0; i < 60; i++) {
+            Files.writeString(folder.resolve("n" + i * 7919 % 1000 + ".yml"), "a: b");
+            Files.writeString(folder.resolve("n" + i * 7919 % 1000 + ".unknown"), "a: b");
+        }
+        DiscoveryResult result = new FileDiscoveryEngine(ScanOptions.defaults())
+                .discover(folder, (number, path) -> { });
+
+        List<String> files = result.files().stream().map(SourceFile::relativePath).toList();
+        List<String> skipped = result.skipped().stream().map(SkippedPath::relativePath).toList();
+        assertEquals(60, files.size());
+        assertEquals(files.stream().sorted().toList(), files);
+        assertEquals(60, skipped.size());
+        assertEquals(skipped.stream().sorted().toList(), skipped);
+    }
+
     @Test
     void findsSupportedFilesInNestedFolders() throws Exception {
         write("App.java", "class App {}");

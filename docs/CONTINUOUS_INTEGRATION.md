@@ -22,6 +22,8 @@ Let the exit code decide, and do not hide it with `|| true`:
 
 Codes 0, 1 and 4 come with a report, unless the scan was cancelled. A report never contains a credential, but it says where one is. Treat it as confidential if the project is.
 
+Use a full scan in a build. `--incremental` only helps if a file from an earlier build is kept, and a pull request must not be able to change that file.
+
 ## GitHub Actions
 
 Copy [github-actions.yml](examples/github-actions.yml) to `.github/workflows/leaklens.yml` in your repository. It scans every pull request and every push to `main`.

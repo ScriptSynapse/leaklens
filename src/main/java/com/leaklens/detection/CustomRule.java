@@ -74,6 +74,11 @@ public final class CustomRule extends DetectionRule {
         return pattern;
     }
 
+    /** Returns everything that decides what this rule finds. */
+    String definition() {
+        return id() + "\n" + type + "\n" + pattern.pattern().length() + "\n" + pattern.pattern();
+    }
+
     @Override
     public String description() {
         return description;

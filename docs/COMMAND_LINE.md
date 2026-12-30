@@ -29,6 +29,7 @@ The [project configuration](CONFIGURATION.md) describes `.leaklens.yml`, suppres
 | Option of `scan` | Meaning |
 |---|---|
 | `--staged` | Checks only what the next Git commit would add, see [Git](#git) |
+| `--incremental` | Does not search unchanged files again if nothing was found in them, see [Large projects](#large-projects) |
 | `--format text\|json\|sarif` | Form of the report. The default is `text` |
 | `--fail-on SEVERITY` | Least severe finding that gives exit code 1: `critical`, `high`, `medium`, `low` or `informational`. The default is `medium`, or the value in `.leaklens.yml` |
 | `--exclude PATTERN` | Leaves out files or folders. Can be used several times |
@@ -55,7 +56,7 @@ Use `--output` for JSON and SARIF. Windows PowerShell 5 changes the encoding of 
 | 3 | The scan or its report failed |
 | 4 | The scan is incomplete or was cancelled, even if there are findings |
 
-- A scan is incomplete if a file or folder could not be read, if a file is larger than the limit, or if there was nothing to examine.
+- A scan is incomplete if a file or folder could not be read, if a file is larger than the limit, if it has more than 2,000 findings, or if there was nothing to examine. A scan lists at most 100,000 findings.
 - With `--staged`, a file with a merge conflict makes it incomplete too. Nothing to examine is normal there and gives 0.
 - Excluded folders, unsupported types, binary files and links do not make it incomplete. Every report counts them.
 - If a scan is cancelled or fails, no report is written. A report from an earlier run is not deleted, so check the exit code before you use the file.
@@ -120,6 +121,27 @@ Upper and lower case are different, also in Windows. Put patterns in quotes, bec
 
 These folders are always left out: `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
 
+## Large projects
+
+A terminal shows how far a scan is. Without one, for example in a build, there is no progress.
+
+`leaklens scan --incremental` remembers which files had nothing to report, and does not search them again while they are unchanged. The report is always the same as that of a full scan.
+
+- Every file is still read and compared by its contents, not by its date. Files with a finding are always searched again.
+- A new version of LEAKLENS or a change of the rules in `.leaklens.yml` searches everything again.
+- It keeps one file for each project in `%LOCALAPPDATA%\leaklens-cli`, or in `~/.cache/leaklens-cli` on other systems. The file has a random key and keyed hashes of whole files, but no names, findings or credentials. You can delete it at any time. LEAKLENS deletes it if it was not renewed for 90 days.
+- It cannot be used with `--staged`, or if that folder is inside the scanned one.
+- Do not take the file from a source you do not trust, such as the build cache of a pull request. It decides what is not searched.
+
+Measured with 4 processors in Linux, for an invented project of 20,000 Java files and 133 MB:
+
+| Scan | Time |
+|---|---|
+| Full | 1.4 seconds |
+| Incremental, nothing changed | 0.5 seconds |
+
+To measure on your computer, run `mvn test -Dtest=ScanBenchmark` in the source code.
+
 ## Reports
 
 - **Text** is for people and can change in any version.
@@ -129,6 +151,8 @@ These folders are always left out: `.git`, `.svn`, `.hg`, `node_modules`, `targe
 The same files always give the same report. It contains no time, no computer name and no path outside the scanned folder.
 
 Each finding has an `id` such as `LL-3A9C21F04B7D`. It is made from the rule, file, name and position, and never from the credential. It stays the same if the credential or the line changes, but not if the file or name does.
+
+If a credential is in several places, the text report names the others below `Same:`, and the JSON report gives them the same `credential` number.
 
 No report contains a credential or its length. If the name of a file contains a credential in a known format, that part is hidden, and the path then does not lead to the file.
 

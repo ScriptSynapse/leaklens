@@ -149,6 +149,30 @@ class MainViewTest {
     }
 
     @Test
+    void neverShowsAnIncompleteScanAsClean() throws Exception {
+        Path folder = Files.createDirectory(project.resolve("part"));
+        Files.writeString(folder.resolve("large.json"), "x".repeat(6_000_000));
+        openWindow();
+        scan(folder.toString());
+        assertEquals("Incomplete: no file could be scanned", text(NEW_SCAN, "#resultTitle"));
+
+        Files.writeString(folder.resolve("a.yml"), "a: b");
+        scan(folder.toString());
+        assertEquals("Incomplete: nothing found in the files that were scanned",
+                text(NEW_SCAN, "#resultTitle"));
+
+        Files.writeString(folder.resolve("a.yml"), "password: " + SyntheticSecrets.PASSWORD);
+        scan(folder.toString());
+        assertEquals("1 potential credential found, but the scan is incomplete",
+                text(NEW_SCAN, "#resultTitle"));
+
+        Files.delete(folder.resolve("large.json"));
+        Files.writeString(folder.resolve("a.yml"), "a: b");
+        scan(folder.toString());
+        assertEquals("No potential credentials found", text(NEW_SCAN, "#resultTitle"));
+    }
+
+    @Test
     void savesNothingWhenAScanIsCancelled() throws Exception {
         openWindow();
         onFx(() -> {

@@ -101,6 +101,8 @@ sequenceDiagram
 - **Included types:** `.java`, `.py`, `.js`, `.ts`, `.json`, `.xml`, `.yaml`, `.yml`, `.properties`, `.env`, `.config` and `.txt`. Variants such as `.env.local` count as `.env`.
 - **Skipped folders:** `.git`, `.svn`, `.hg`, `node_modules`, `target`, `build`, `dist`, `.gradle`, `.venv`, `venv` and `__pycache__`.
 - **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
+- **Order:** files are sorted by their names, because each file system lists a folder differently.
+- **Limits:** a scan lists 2,000 findings for each file and 100,000 in total. A file with more is listed as skipped, so the scan is incomplete.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
 `ScanOptions.forDevelopers()` is a longer list with other languages, scripts and key files. Only `ProjectCheck` uses it, so new scans of the desktop application can still be compared with earlier ones.
@@ -114,6 +116,8 @@ Every skipped file or folder is recorded with a reason. The types, folders and s
 Each finding of a new scan has a `FindingPlace` with the rule, the column and an identifier such as `LL-3A9C21F04B7D`. The identifier is made from the rule, file, name and position among equals, and never from the credential. The scan history does not keep it yet.
 
 `ConfigReader` turns `.leaklens.yml` into a `ProjectConfig`. `StrictYaml` only accepts the expected values, never creates objects and never quotes the file. `ProjectCheck` applies suppressions and the baseline after the scan, and a `ConfigEffect` in the report counts what they removed. `CustomRule` uses RE2/J with a time limit, and `DetectionEngine` makes sure that such a rule never hides a built-in match.
+
+`CleanFiles` makes a scan incremental. It recognises a file by an HMAC of its contents, its type, the rules of the project and the hash of the program itself, so nothing has to be reset after an update. It only contains files without any match, and all others are analysed again. That is why nothing about a finding has to be stored. `CleanFileStore` keeps it for the command line, outside the project.
 
 `StagedCheck` does the same for `--staged`. `StagedChanges` copies Git's list of staged files into the empty repository of `GitCommands` and compares it with the last commit there. Earlier versions are only read for files with a finding, and a finding is removed if the earlier version has the same fingerprint.
 
@@ -153,7 +157,7 @@ The patterns are in [`patterns.properties`](../src/main/resources/detection/patt
 
 **Entropy** is the average number of bits needed for each character: `H = -Σ p · log2(p)`, where `p` is the share of each character. The text `aaaa` scores 0. Mixed text must reach 3.8, contain digits and both upper and lower case letters, and switch often between kinds of character. That last check rejects long technical names made of words.
 
-**Speed:** regular expressions are slow when they are tried at every position. Each format therefore lists text that every match contains, and files without that text are skipped. Named values are found once for each file and shared by both rules that need them. Together, these changes reduced detection from 42 to 9 seconds for 137 MB of Java source code (8,616 files), measured on one processor core. A scan uses up to four cores, but also has to find and read the files.
+**Speed:** regular expressions are slow when they are tried at every position. `AssignmentParser` therefore only tries its most used patterns in lines where a quote follows `=`, `:`, `>` or an opening bracket. Each format therefore lists text that every match contains, and files without that text are skipped. Named values are found once for each file and shared by both rules that need them. Together, these changes reduced detection from 42 to 9 seconds for 137 MB of Java source code (8,616 files), measured on one processor core. A scan uses up to four cores, but also has to find and read the files.
 
 ## 5. Context and risk
 
@@ -412,7 +416,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 774 tests. Those for Git history need Git.
+`mvn test` runs 790 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
@@ -429,7 +433,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Interface tests | `MainViewTest` uses every screen |
 | Upgrades | `ReleaseDataTest` upgrades data that the released versions 1.0.0 and 2.0.0 really wrote. `UpgradeTest` covers every database version, and `DataFolderTest` copies earlier data |
 | Git history | `HistoryInvestigatorTest` compares timelines with what `git grep` finds in every commit. `GitSafetyTest` and `HostileRepositoryTest` use repositories that try to start programs, leave the project folder, or use up memory and time |
-| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
+| Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower. `LargeProjectTest` checks that full, repeated and incremental scans of 5,000 files give the same reports, and that cancelling works. `AssignmentParserTest` compares the fast search with the plain patterns. `ScanBenchmark` only measures, and has to be started by its name |
 
 To run one class:
 

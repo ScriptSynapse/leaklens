@@ -38,6 +38,7 @@ import com.leaklens.remediation.RemediationAdvisor;
 import com.leaklens.scanner.DirectoryValidator;
 import com.leaklens.scanner.PathExclusions;
 import com.leaklens.service.ApplicationServices;
+import com.leaklens.service.CleanFiles;
 import com.leaklens.util.Formats;
 
 import javafx.collections.FXCollections;
@@ -95,6 +96,8 @@ class DeveloperController implements Screen {
     private CheckTask<?> task;
     private Thread thread;
     private Result result;
+    /** Only in memory. It makes "Check again" faster. */
+    private Optional<CleanFiles> cleanFiles = CleanFiles.empty();
 
     @FXML
     private TextField folderField;
@@ -285,13 +288,16 @@ class DeveloperController implements Screen {
         Fingerprinter fingerprinter = services.fingerprinter();
         // Old results could be mistaken for the new ones, above all if this check fails.
         clear();
+        Optional<CleanFiles> known = cleanFiles;
         start(new CheckTask<>(listener -> {
             Path folder = new DirectoryValidator().validate(text);
             ProjectConfig config = ConfigReader.read(folder);
             CheckReport report = new ProjectCheck(config.scanOptions(Optional.empty()),
-                    PathExclusions.NONE, config, today(), fingerprinter).run(folder, listener);
+                    PathExclusions.NONE, config, today(), fingerprinter)
+                    .run(folder, listener, known);
             return new Result(folder, config, report, findExposures(folder));
         }, this::showProgress), checked -> {
+            cleanFiles = known.map(CleanFiles::forNextScan);
             show(checked);
             int found = checked.report().findings().size();
             notifyIfHidden(checked.report().coverage().isComplete()
@@ -497,6 +503,7 @@ class DeveloperController implements Screen {
                     + found.getRiskScore() + " of 100");
             values.put("Value", found.getMaskedPreview());
             values.put("Confidence", found.getConfidence() + "%");
+            values.put("Same credential", describeOthers(found));
             values.put("Git history", row.history().map(DeveloperController::describe)
                     .orElse("Unknown"));
         });
@@ -523,6 +530,17 @@ class DeveloperController implements Screen {
         Label label = new Label(text);
         label.setWrapText(true);
         return label;
+    }
+
+    private String describeOthers(Finding finding) {
+        List<String> others = result.report().byCredential().get(finding.getFingerprint()).stream()
+                .filter(other -> other != finding)
+                .map(other -> GitText.clean(other.getRelativePath()) + ":" + other.getLineNumber())
+                .toList();
+        return others.isEmpty() ? "In no other place"
+                : "Also in " + others.stream().limit(SHOWN_GAPS).collect(Collectors.joining(", "))
+                        + (others.size() > SHOWN_GAPS ? " and " + Formats.count(
+                                others.size() - SHOWN_GAPS, "other place") : "");
     }
 
     private static String describe(DeveloperRow row) {

@@ -24,11 +24,12 @@ import com.leaklens.output.BaselineUpdate;
 import com.leaklens.output.OutputFormat;
 import com.leaklens.project.Baseline;
 import com.leaklens.project.CheckReport;
+import com.leaklens.project.CleanFileStore;
 import com.leaklens.project.ConfigReader;
 import com.leaklens.project.ProjectCheck;
 import com.leaklens.project.ProjectConfig;
 import com.leaklens.scanner.DirectoryValidator;
-import com.leaklens.service.ScanListener;
+import com.leaklens.service.CleanFiles;
 import com.leaklens.util.ErrorDetails;
 import com.leaklens.util.Formats;
 import com.leaklens.util.TextFiles;
@@ -55,6 +56,8 @@ final class CommandLine {
             Options of scan:
               --staged                   Check only what the next Git commit would add. The
                                          folder must be the top folder of the repository
+              --incremental              Do not search files again whose contents had nothing
+                                         to report in the last scan. The report is the same
               --format text|json|sarif   Form of the report (default: text)
               --fail-on SEVERITY         Least severe finding that gives exit code 1: critical,
                                          high, medium, low or informational (default: medium)
@@ -78,12 +81,21 @@ final class CommandLine {
     private final OutputStream results;
     private final Charset charset;
     private final PrintStream messages;
+    private final TerminalProgress progress;
+    private final Optional<CleanFileStore> store;
 
-    /** @param charset how text for people is written to the results. Other formats use UTF-8 */
-    CommandLine(OutputStream results, Charset charset, PrintStream messages) {
+    /**
+     * @param charset  how text for people is written to the results. Other formats use UTF-8
+     * @param terminal whether somebody sees the messages while the command is running
+     * @param store    where incremental scans keep what they need, if there is such a place
+     */
+    CommandLine(OutputStream results, Charset charset, PrintStream messages, boolean terminal,
+            Optional<CleanFileStore> store) {
         this.results = results;
         this.charset = charset;
         this.messages = messages;
+        this.progress = new TerminalProgress(messages, terminal);
+        this.store = store;
     }
 
     /** Interrupting the current thread cancels the command. */
@@ -184,7 +196,8 @@ final class CommandLine {
     private ExitCode createBaseline(Path folder) throws LeakLensException, IOException {
         ProjectConfig config = ConfigReader.read(folder);
         Optional<BaselineUpdate> result =
-                BaselineUpdate.run(folder, config, today(), new NoProgress());
+                BaselineUpdate.run(folder, config, today(), progress);
+        progress.clear();
         if (result.isEmpty()) {
             message("The scan is incomplete, so no baseline was written.",
                     "Run \"leaklens scan\" to see what is missing.");
@@ -219,7 +232,9 @@ final class CommandLine {
         ProjectCheck check = new ProjectCheck(config.scanOptions(command.maximumMb()),
                 command.exclusions(), config, today());
         CheckReport report = command.staged() ? check.runStaged(folder, System.getenv())
-                : check.run(folder, new NoProgress());
+                : command.incremental() ? runIncremental(check, folder)
+                : check.run(folder, progress);
+        progress.clear();
         String text = command.format().write(report, failOn);
         if (Thread.currentThread().isInterrupted()) {
             throw new ScanCancelledException();
@@ -230,6 +245,25 @@ final class CommandLine {
             TextFiles.replace(output, text);
         }
         return ExitCode.of(report, failOn);
+    }
+
+    /** Problems with the saved file only cost time, so they never change the result. */
+    private CheckReport runIncremental(ProjectCheck check, Path folder) throws LeakLensException {
+        Optional<CleanFiles> cleanFiles = store.flatMap(files -> files.read(folder));
+        CheckReport report = check.run(folder, progress, cleanFiles);
+        progress.clear();
+        if (cleanFiles.isEmpty()) {
+            message("Nothing could be saved for the next scan, so all files were searched.");
+            return report;
+        }
+        message(Formats.count(cleanFiles.get().reused(), "file")
+                + " did not have to be searched again.");
+        try {
+            store.get().save(folder, cleanFiles.get());
+        } catch (IOException e) {
+            message("Nothing could be saved for the next scan.");
+        }
+        return report;
     }
 
     private static Path outputFile(String name) throws UsageException {
@@ -251,22 +285,10 @@ final class CommandLine {
 
     /** File names and arguments can contain codes that control a terminal. */
     private void message(String... lines) {
+        progress.clear();
         messages.println("leaklens: " + GitText.clean(lines[0]));
         for (int i = 1; i < lines.length; i++) {
             messages.println(lines[i]);
-        }
-    }
-
-    private static final class NoProgress implements ScanListener {
-
-        @Override
-        public void onDiscovery(int filesExamined) {
-            // Nothing is shown, because the output is often read by another program.
-        }
-
-        @Override
-        public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
-            // The same.
         }
     }
 }

@@ -122,7 +122,7 @@ class Scanner implements vscode.Disposable {
         const message = summary(report, staged);
         this.log.appendLine(`${clean(folder.uri.fsPath)}\n${message}`);
         report.notExamined.forEach(item =>
-            this.log.appendLine(`Not examined: ${clean(item.path)} (${item.reason})`));
+            this.log.appendLine(`Not fully examined: ${clean(item.path)} (${item.reason})`));
         hidden.forEach(finding => this.log.appendLine(
             `Not in the Problems panel, because the name of the file contains a credential: `
             + `${clean(finding.path)}, line ${finding.line}. ${problemText(finding)}`));

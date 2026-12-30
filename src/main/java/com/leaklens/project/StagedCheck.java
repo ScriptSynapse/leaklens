@@ -13,6 +13,7 @@ import java.util.Set;
 
 import com.leaklens.analysis.Exposure;
 import com.leaklens.analysis.FindingBuilder;
+import com.leaklens.analysis.FindingLimit;
 import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.exception.GitHistoryException;
 import com.leaklens.exception.ScanCancelledException;
@@ -116,6 +117,16 @@ final class StagedCheck {
         private Result check() throws IOException, GitHistoryException, ScanCancelledException {
             readStaged(chooseFiles());
             removeKnown();
+            FindingLimit limit = new FindingLimit();
+            for (Map.Entry<StagedFile, List<Exposure>> entry : found.entrySet()) {
+                int all = entry.getValue().size();
+                entry.setValue(limit.apply(entry.getValue()));
+                if (entry.getValue().size() < all) {
+                    examined--;
+                    skipped.add(new SkippedPath(GitText.decodeFully(entry.getKey().path()),
+                            SkipReason.TOO_MANY_FINDINGS));
+                }
+            }
             List<Finding> findings = new FindingBuilder().build(
                     found.values().stream().flatMap(List::stream).toList(), true);
             return new Result(findings, Coverage.ofStaged(examined, skipped));

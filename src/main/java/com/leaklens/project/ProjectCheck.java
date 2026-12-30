@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -28,6 +29,7 @@ import com.leaklens.model.SkippedPath;
 import com.leaklens.scanner.DirectoryValidator;
 import com.leaklens.scanner.PathExclusions;
 import com.leaklens.scanner.ScanOptions;
+import com.leaklens.service.CleanFiles;
 import com.leaklens.service.ScanListener;
 import com.leaklens.service.ScanService;
 import com.leaklens.util.Formats;
@@ -90,9 +92,16 @@ public class ProjectCheck {
     public CheckReport run(Path folder, ScanListener listener)
             throws InvalidDirectoryException, ScanCancelledException, ScanFailedException,
             ConfigException {
+        return run(folder, listener, Optional.empty());
+    }
+
+    /** @param cleanFiles files that need no new search. They never change the report */
+    public CheckReport run(Path folder, ScanListener listener, Optional<CleanFiles> cleanFiles)
+            throws InvalidDirectoryException, ScanCancelledException, ScanFailedException,
+            ConfigException {
         List<Baseline.Entry> old = readBaseline(folder); // First, so that a mistake is found at once.
         try {
-            ScanResult result = scans.scan(folder, listener);
+            ScanResult result = scans.scan(folder, listener, cleanFiles);
             return report(result.findings(), Coverage.of(result.discovery()), old,
                     result.discovery().skipped());
         } catch (ScanFailedException e) {

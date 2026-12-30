@@ -62,7 +62,7 @@ final class SarifOutput {
 
     private static Map<String, Object> notification(SkippedPath path) {
         return object("level", "error",
-                "message", object("text", "Not examined: "
+                "message", object("text", "Not fully examined: "
                         + path.reason().displayName().toLowerCase(Locale.ROOT)),
                 "locations", List.of(object("physicalLocation", object("artifactLocation",
                         object("uri", toUri(path.relativePath()))))));

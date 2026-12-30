@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import com.leaklens.model.CredentialType;
 import com.leaklens.scanner.SourceText;
@@ -13,8 +11,8 @@ import com.leaklens.scanner.SourceText;
 /** Recognises random-looking values that no other rule can identify. */
 public class HighEntropyRule extends AssignmentRule {
 
-    private static final Pattern QUOTED_TOKEN =
-            Pattern.compile("[\"'`]([A-Za-z0-9+/_=-]{20,200}+)[\"'`]");
+    private static final int SHORTEST = 20;
+    private static final int LONGEST = 200;
 
     public HighEntropyRule() {
         super("high-entropy", 30);
@@ -35,13 +33,38 @@ public class HighEntropyRule extends AssignmentRule {
         }
         // Then values without a name, such as the argument in connect("..."). Hexadecimal is
         // left out here, because without a name it cannot be told apart from a checksum.
-        Matcher matcher = QUOTED_TOKEN.matcher(source.content());
-        while (matcher.find()) {
-            if (examined.add(matcher.start(1)) && !Entropy.isHex(matcher.group(1))) {
-                addIfRandom(candidates, new Assignment("", matcher.group(1), matcher.start(1)));
+        String content = source.content();
+        int position = 0;
+        while (position < content.length()) {
+            if (!isQuote(content.charAt(position))) {
+                position++;
+                continue;
+            }
+            int start = position + 1;
+            int end = start;
+            while (end < content.length() && isTokenCharacter(content.charAt(end))) {
+                end++;
+            }
+            position = end; // This can be the opening quote of the next value.
+            if (end - start >= SHORTEST && end - start <= LONGEST && end < content.length()
+                    && isQuote(content.charAt(end))) {
+                position++;
+                String value = content.substring(start, end);
+                if (examined.add(start) && !Entropy.isHex(value)) {
+                    addIfRandom(candidates, new Assignment("", value, start));
+                }
             }
         }
         return candidates;
+    }
+
+    private static boolean isQuote(char character) {
+        return character == '"' || character == '\'' || character == '`';
+    }
+
+    private static boolean isTokenCharacter(char character) {
+        return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z'
+                || character >= '0' && character <= '9' || "+/_=-".indexOf(character) >= 0;
     }
 
     private void addIfRandom(List<Candidate> candidates, Assignment assignment) {

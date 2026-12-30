@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import com.leaklens.project.CleanFileStore;
+
 /** Starts the command line. */
 public final class LeakLensCli {
 
@@ -22,7 +24,8 @@ public final class LeakLensCli {
         try {
             // Without PrintStream, which would hide that a report could not be written.
             code = new CommandLine(new FileOutputStream(FileDescriptor.out), System.out.charset(),
-                    System.err).run(List.of(arguments));
+                    System.err, System.console() != null, CleanFileStore.usual(System.getenv()))
+                    .run(List.of(arguments));
         } finally {
             finished.countDown();
         }

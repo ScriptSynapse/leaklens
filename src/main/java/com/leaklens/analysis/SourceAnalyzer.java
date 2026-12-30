@@ -47,6 +47,11 @@ public class SourceAnalyzer {
         this.fingerprinter = fingerprinter;
     }
 
+    /** Identifies the rules of the project that are used. */
+    public String rules() {
+        return engine.identity();
+    }
+
     /** Can be called by several threads at once. */
     public Analysis analyze(SourceText source) {
         List<Exposure> exposures = new ArrayList<>();

@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.leaklens.SyntheticSecrets;
+import com.leaklens.analysis.FindingLimit;
 import com.leaklens.exception.GitHistoryException;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.model.Finding;
@@ -66,6 +67,21 @@ class StagedCheckTest {
 
         git(project, "add", "a.yml");
         assertTrue(check().isClean());
+    }
+
+    @Test
+    void isIncompleteIfAFileHasTooManyFindings() throws Exception {
+        write("many.yml", SECRET.repeat(FindingLimit.PER_FILE + 1));
+        write("other.yml", SECRET);
+        git(project, "add", ".");
+
+        CheckReport report = check();
+
+        assertEquals(FindingLimit.PER_FILE + 1, report.findings().size());
+        assertFalse(report.coverage().isComplete());
+        assertEquals(SkipReason.TOO_MANY_FINDINGS,
+                report.coverage().notExamined().getFirst().reason());
+        assertEquals(1, report.coverage().filesExamined());
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.leaklens.output;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.leaklens.git.GitText;
@@ -17,14 +19,17 @@ import com.leaklens.util.Formats;
 final class TextOutput {
 
     private static final int MAXIMUM_PATHS = 20;
+    private static final int MAXIMUM_SAME = 3;
 
     private final CheckReport report;
     private final Severity failOn;
+    private final Map<String, List<Finding>> credentials;
     private final StringBuilder text = new StringBuilder();
 
     TextOutput(CheckReport report, Severity failOn) {
         this.report = report;
         this.failOn = failOn;
+        this.credentials = report.byCredential();
     }
 
     String write() {
@@ -49,6 +54,15 @@ final class TextOutput {
                 + report.rules().get(finding.getPlace().ruleId()) + ")");
         line("  Why:  " + Names.reason(finding));
         line("  ID:   " + finding.getPlace().id());
+        List<Finding> others = credentials.get(finding.getFingerprint()).stream()
+                .filter(other -> other != finding).toList();
+        if (!others.isEmpty()) {
+            line("  Same: " + others.stream().limit(MAXIMUM_SAME)
+                    .map(other -> GitText.clean(other.getRelativePath()) + ":"
+                            + other.getLineNumber()).collect(Collectors.joining(", "))
+                    + (others.size() > MAXIMUM_SAME ? " and " + Formats.count(
+                            others.size() - MAXIMUM_SAME, "other place") : ""));
+        }
         line("");
     }
 
@@ -58,7 +72,7 @@ final class TextOutput {
         if (report.coverage().staged() && report.coverage().filesExamined() == 0
                 && report.coverage().isComplete()) {
             line("No staged file has to be searched.");
-        } else if (report.coverage().filesExamined() == 0) {
+        } else if (total == 0 && report.coverage().filesExamined() == 0) {
             line("NOTHING EXAMINED: there was no file that LEAKLENS can search.");
         } else if (total == 0 && (report.config().inBaseline() > 0
                 || !report.config().suppressed().isEmpty())) {
@@ -73,6 +87,11 @@ final class TextOutput {
                     + Formats.number(report.findingsFrom(failOn).size())
                     + " of severity " + failOn.displayName().toLowerCase(Locale.ROOT)
                     + " or higher.");
+            long different = report.findings().stream().map(Finding::getFingerprint).distinct()
+                    .count();
+            if (different < total) {
+                line("Different credentials: " + Formats.number((int) different) + ".");
+            }
         }
     }
 
@@ -89,7 +108,7 @@ final class TextOutput {
         line("");
         line("INCOMPLETE: this result does not cover "
                 + (coverage.staged() ? "all staged changes" : "the whole project")
-                + ". Not examined:");
+                + ". Not fully examined:");
         coverage.notExamined().stream().limit(MAXIMUM_PATHS).forEach(this::writeNotExamined);
         int more = coverage.notExamined().size() - MAXIMUM_PATHS;
         if (more > 0) {

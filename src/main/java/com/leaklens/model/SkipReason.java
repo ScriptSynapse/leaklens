@@ -11,7 +11,8 @@ public enum SkipReason {
     LINK("Link to another location", false),
     NOT_REGULAR_FILE("Not a regular file", false),
     UNREADABLE("Could not be read", true),
-    CONFLICT("Has a merge conflict", true);
+    CONFLICT("Has a merge conflict", true),
+    TOO_MANY_FINDINGS("Too many findings to list all", true);
 
     private final String displayName;
     private final boolean leavesGap;

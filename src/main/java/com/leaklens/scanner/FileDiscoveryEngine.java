@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -76,6 +77,10 @@ public class FileDiscoveryEngine {
         if (visitor.cancelled) {
             throw new ScanCancelledException();
         }
+        // Each file system lists a folder in its own order, but the same project should always
+        // give the same report.
+        visitor.files.sort(Comparator.comparing(SourceFile::relativePath));
+        visitor.skipped.sort(Comparator.comparing(SkippedPath::relativePath));
         return new DiscoveryResult(root, visitor.files, visitor.skipped);
     }
 

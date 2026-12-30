@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,12 +23,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.leaklens.SyntheticRepository;
 import com.leaklens.SyntheticSecrets;
+import com.leaklens.analysis.FindingLimit;
 import com.leaklens.config.AppInfo;
+import com.leaklens.project.CleanFileStore;
 
 class CommandLineTest {
 
     @TempDir
     private Path project;
+    @TempDir
+    private Path store;
+    private boolean terminal;
     private final ByteArrayOutputStream results = new ByteArrayOutputStream();
     private final ByteArrayOutputStream messages = new ByteArrayOutputStream();
 
@@ -77,9 +83,151 @@ class CommandLineTest {
         assertEquals(ExitCode.INCOMPLETE, scan("--exclude", "*.yml"), "nothing is left");
     }
 
+    @Test
+    void anIncrementalScanGivesTheSameReportAsAFullOne() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            write("clean/" + i + ".yml", "number: " + i);
+        }
+        write("a.yml", "password: sunflower");
+        write("placeholder.yml", "password: changeme"); // A dismissed match is searched again too.
+        assertEquals(ExitCode.FINDINGS, scan("--incremental", "--format", "json"));
+        assertTrue(messages().contains("0 files did not have to be searched again."));
+        String first = results();
+
+        assertEquals(ExitCode.FINDINGS, scan("--incremental", "--format", "json"));
+        assertTrue(messages().contains("20 files did not have"), messages());
+        assertEquals(first, results());
+
+        write("clean/7.yml", "password: moonflower");
+        write("moved.yml", "number: 8");
+        Files.delete(project.resolve("clean/8.yml"));
+        assertEquals(ExitCode.FINDINGS, scan("--incremental", "--format", "json"));
+        assertTrue(messages().contains("19 files did not have"), messages());
+        String changed = results();
+        assertTrue(changed.contains("clean/7.yml"));
+        scan("--format", "json");
+        assertEquals(changed, results());
+    }
+
+    @Test
+    void aNewRuleSearchesEverythingAgain() throws Exception {
+        write("a.yml", "text: ACME-12345678");
+        assertEquals(ExitCode.PASSED, scan("--incremental"));
+        assertEquals(ExitCode.PASSED, scan("--incremental"));
+        assertTrue(messages().contains("1 file did not have"));
+
+        write(".leaklens.yml", """
+                version: 1
+                rules:
+                  - id: custom.acme
+                    description: Acme key
+                    type: api-key
+                    pattern: '(?P<secret>ACME-[0-9]{8})'
+                """);
+        assertEquals(ExitCode.FINDINGS, scan("--incremental"), messages());
+        assertEquals(ExitCode.PASSED, scan("--incremental", "--no-config"));
+    }
+
+    @Test
+    void whatIsSavedForTheNextScanRevealsNothing() throws Exception {
+        write("secret-name.yml", "password: sunflower\nlabel: moonflower");
+        write("clean.yml", "label: moonflower");
+        scan("--incremental");
+
+        List<Path> files = filesIn(store);
+        assertEquals(1, files.size());
+        String saved = new String(Files.readAllBytes(files.getFirst()), StandardCharsets.ISO_8859_1);
+        for (String text : List.of("sunflower", "moonflower", "clean", "secret-name",
+                project.getFileName().toString())) {
+            assertFalse(saved.substring(saved.indexOf('\n')).contains(text));
+        }
+        assertEquals("LEAKLENS clean files 1\n".length() + 2 * 32, saved.length(),
+                "a key and the hash of the only clean file");
+        assertEquals(2, filesIn(project).size());
+    }
+
+    @Test
+    void aDamagedOrImpossibleStoreOnlyCostsTime() throws Exception {
+        write("a.yml", "a: b");
+        scan("--incremental");
+        Path file = filesIn(store).getFirst();
+        for (String damaged : List.of("", "LEAKLENS clean files 1\n", "x".repeat(200))) {
+            Files.writeString(file, damaged);
+            assertEquals(ExitCode.PASSED, scan("--incremental"));
+            assertTrue(messages().contains("0 files did not have"), messages());
+        }
+        store = project.resolve("inside"); // A scan must not change the project.
+        assertEquals(ExitCode.PASSED, scan("--incremental"));
+        assertTrue(messages().contains("Nothing could be saved"));
+        assertEquals(1, filesIn(project).size());
+        store = project.resolve("a.yml");
+        assertEquals(ExitCode.PASSED, scan("--incremental"));
+    }
+
+    @Test
+    void anIncompleteIncrementalScanStaysIncomplete() throws Exception {
+        write("a.yml", "a: b");
+        write("large.json", "x".repeat(1_100_000));
+        for (int i = 0; i < 2; i++) {
+            assertEquals(ExitCode.INCOMPLETE, scan("--incremental", "--max-file-size", "1"));
+        }
+        assertEquals(ExitCode.PASSED, scan("--incremental"));
+        assertEquals(ExitCode.INCOMPLETE, scan("--incremental", "--max-file-size", "1"));
+    }
+
+    @Test
+    void limitsTheNumberOfFindingsAndSaysSo() throws Exception {
+        write("many.yml", "password: sunflower\n".repeat(FindingLimit.PER_FILE + 1));
+        write("b.yml", "password: moonflower");
+
+        assertEquals(ExitCode.INCOMPLETE, scan());
+        assertTrue(results().contains("many.yml (too many findings to list all)"));
+        assertTrue(results().contains("b.yml:1:11"), "other files are still listed");
+        assertTrue(results().contains(String.format("%,d potential", FindingLimit.PER_FILE + 1)));
+
+        Files.delete(project.resolve("b.yml"));
+        assertEquals(ExitCode.INCOMPLETE, scan());
+        assertFalse(results().contains("NOTHING EXAMINED"), "its findings are listed");
+
+        write("many.yml", "password: sunflower\n".repeat(FindingLimit.PER_FILE));
+        assertEquals(ExitCode.FINDINGS, scan());
+    }
+
+    @Test
+    void showsWhereTheSameCredentialIsAlsoUsed() throws Exception {
+        for (String name : List.of("a", "b", "c", "d", "e")) {
+            write(name + ".yml", "password: sunflower");
+        }
+        write("other.yml", "password: moonflower");
+
+        scan();
+
+        assertTrue(results().contains("  Same: b.yml:1, c.yml:1, d.yml:1 and 1 other place"));
+        assertTrue(results().contains("Different credentials: 2."));
+        assertEquals(5, results().split("  Same: ", -1).length - 1);
+    }
+
+    @Test
+    void showsProgressOnlyInATerminal() throws Exception {
+        write("a.yml", "a: b");
+        TerminalProgress hidden = new TerminalProgress(new PrintStream(messages), false);
+        TerminalProgress shown = new TerminalProgress(new PrintStream(messages), true);
+        shown.onAnalysis(1, 2_000, 0);
+        assertEquals("", messages(), "a short scan shows nothing");
+        Thread.sleep(600);
+        hidden.onAnalysis(1, 2_000, 0);
+        assertEquals("", messages());
+        shown.onAnalysis(1, 2_000, 0);
+        shown.clear();
+        assertEquals("\rFiles searched: 1 of 2,000\r" + " ".repeat(26) + "\r", messages());
+        terminal = true;
+        scan();
+        assertEquals("", messages());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "unknown", "scan --unknown", "scan --staged=x",
-        "scan --staged --staged", "scan --no-config=x", "config", "config show", "config validate a b",
+        "scan --staged --staged", "scan --staged --incremental", "scan --incremental=x", "scan --no-config=x", "config", "config show", "config validate a b",
         "config validate", "baseline a b", "baseline --force", "baseline does-not-exist", "scan --format", "scan --format xml",
         "scan --format --output", "scan --fail-on none", "scan --format json --format sarif",
         "scan --exclude **", "scan --exclude ../x", "scan --max-file-size 0", "scan --max-file-size 21",
@@ -134,7 +282,7 @@ class CommandLineTest {
         };
 
         assertEquals(ExitCode.FAILED, new CommandLine(closed, StandardCharsets.UTF_8,
-                new PrintStream(messages)).run(List.of("scan", project.toString())));
+                new PrintStream(messages), false, Optional.empty()).run(List.of("scan", project.toString())));
         assertTrue(messages().contains("could not be written"));
     }
 
@@ -280,7 +428,14 @@ class CommandLineTest {
         results.reset();
         messages.reset();
         return new CommandLine(results, StandardCharsets.UTF_8,
-                new PrintStream(messages, true, StandardCharsets.UTF_8)).run(arguments);
+                new PrintStream(messages, true, StandardCharsets.UTF_8), terminal,
+                Optional.of(new CleanFileStore(store))).run(arguments);
+    }
+
+    private static List<Path> filesIn(Path folder) throws IOException {
+        try (var files = Files.walk(folder)) {
+            return files.filter(Files::isRegularFile).toList();
+        }
     }
 
     private String results() {

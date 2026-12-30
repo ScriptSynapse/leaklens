@@ -56,6 +56,9 @@ jobs:
           if ((Get-Content report.json -Raw | ConvertFrom-Json).findings[0].path -ne 'docs/b.yml') { throw 'Wrong path' }
           Expect 0 @('scan', '--exclude', 'docs\*.yml')
           Expect 2 @('scan', '--unknown')
+          Expect 0 @('scan', '--incremental', '--exclude', 'docs')
+          $again = (& $leaklens scan --incremental --exclude docs 2>&1) -join ' '
+          if ($LASTEXITCODE -ne 0 -or $again -notmatch '[1-9][0-9]* files? did not have to be searched again') { throw "Nothing was remembered: $again" }
           # A baseline and a configuration, written as Windows PowerShell does it.
           Expect 0 @('baseline')
           powershell -NoProfile -Command "'version: 1', 'baseline: .leaklens-baseline.json' > .leaklens.yml"
