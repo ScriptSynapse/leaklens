@@ -34,6 +34,18 @@ import com.leaklens.model.HistoryGap;
 /** Treats the repository as an attacker would prepare it. */
 class GitSafetyTest {
 
+    private static final FileChoice EVERYTHING = new FileChoice() {
+        @Override
+        public boolean includesFolder(String name) {
+            return true;
+        }
+
+        @Override
+        public boolean includesFile(String name) {
+            return true;
+        }
+    };
+
     @TempDir
     private Path folder;
     private Path project;
@@ -211,7 +223,7 @@ class GitSafetyTest {
     private CommitHistory read(GitRepository repository) throws Exception {
         try (GitHistoryReader reader = GitHistoryReader.open(GitProgram.find(project).orElseThrow(),
                 repository, HistoryLimits.defaults())) {
-            return reader.readCommits(path -> true);
+            return reader.readCommits(EVERYTHING);
         }
     }
 

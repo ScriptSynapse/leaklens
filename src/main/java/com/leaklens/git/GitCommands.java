@@ -1,6 +1,7 @@
 package com.leaklens.git;
 
 import java.io.BufferedInputStream;
+import java.io.BufferedWriter;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -41,6 +42,7 @@ final class GitCommands implements AutoCloseable {
 
     private static final long CHECK_EVERY_MILLIS = 50;
     private static final long STOP_SECONDS = 5;
+    private static final String LARGEST_OBJECT = "256m";
 
     private final Path program;
     private final Path folder;
@@ -68,7 +70,7 @@ final class GitCommands implements AutoCloseable {
                     ? "[core]\n\trepositoryformatversion = 1\n\tbare = true\n"
                             + "[extensions]\n\tobjectformat = sha256\n"
                     : "[core]\n\trepositoryformatversion = 0\n\tbare = true\n");
-            commands.startHistoryAt(repository.shallow());
+            commands.setShallow(repository.shallow());
             return commands;
         } catch (IOException e) {
             commands.close();
@@ -77,7 +79,7 @@ final class GitCommands implements AutoCloseable {
     }
 
     /** Makes Git treat these commits as if they have no parents. */
-    void startHistoryAt(Collection<String> commits) throws IOException {
+    private void setShallow(Collection<String> commits) throws IOException {
         if (!commits.isEmpty()) {
             Files.write(folder.resolve("shallow"), commits.stream().sorted().toList());
         }
@@ -92,7 +94,12 @@ final class GitCommands implements AutoCloseable {
      */
     Result run(Iterable<String> lines, Output output, String... arguments)
             throws IOException, GitHistoryException, ScanCancelledException {
-        Files.write(input, lines);
+        try (BufferedWriter writer = Files.newBufferedWriter(input)) {
+            for (String line : lines) {
+                writer.write(line);
+                writer.write('\n'); // Git does not accept the line ends of Windows everywhere.
+            }
+        }
         ProcessBuilder builder = new ProcessBuilder(commandLine(arguments));
         builder.directory(folder.toFile());
         builder.redirectInput(input.toFile());
@@ -194,6 +201,8 @@ final class GitCommands implements AutoCloseable {
         environment.put("GIT_NO_LAZY_FETCH", "1"); // Missing objects are never downloaded.
         environment.put("GIT_NO_REPLACE_OBJECTS", "1");
         environment.put("LC_ALL", "C");
+        // A commit or folder that unpacks to an enormous size makes Git stop, and not Windows.
+        environment.put("GIT_ALLOC_LIMIT", LARGEST_OBJECT);
     }
 
     /** The temporary folder, for tests. */

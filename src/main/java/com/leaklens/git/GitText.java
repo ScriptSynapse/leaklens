@@ -12,8 +12,12 @@ public final class GitText {
 
     /** Turns the bytes of a name into readable text. */
     public static String decode(String bytes) {
-        return clean(new String(bytes.getBytes(StandardCharsets.ISO_8859_1),
-                StandardCharsets.UTF_8));
+        return clean(decodeFully(bytes));
+    }
+
+    /** For decisions, which need the whole name. It is not safe to show. */
+    public static String decodeFully(String bytes) {
+        return new String(bytes.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
     }
 
     /**
@@ -29,6 +33,9 @@ public final class GitText {
                     || type == Character.PARAGRAPH_SEPARATOR || type == Character.UNASSIGNED;
             result.appendCodePoint(hidden ? 0xFFFD : character);
         });
+        if (text.codePointCount(0, text.length()) > MAXIMUM_LENGTH) {
+            result.append("..."); // Shows that something is missing.
+        }
         return result.toString();
     }
 }

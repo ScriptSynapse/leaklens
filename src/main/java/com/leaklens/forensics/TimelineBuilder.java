@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +41,8 @@ class TimelineBuilder {
     /** Copying is what costs time and memory. Only a hostile history needs this much. */
     private static final long MAXIMUM_WORK = 50_000_000;
     private static final int MAXIMUM_EVENTS = 500_000;
+    /** Credentials in branches and tags, counted for each of them. */
+    private static final int MAXIMUM_REF_ENTRIES = 1_000_000;
 
     /** Where a credential is in one version of a file. */
     private record Spot(int line, int occurrences, boolean byValue) {
@@ -63,15 +64,17 @@ class TimelineBuilder {
     /**
      * What one commit contains, and what it or any earlier commit contained. Commits that change
      * nothing share these collections with their parent, so they are never modified.
+     *
+     * @param contained credentials in the files that could be read
      */
-    private record CommitState(Map<String, FileState> files, Set<Place> seenPlaces,
-            Set<String> seen) {
+    private record CommitState(Map<String, FileState> files, Set<String> contained,
+            Set<Place> seenPlaces, Set<String> seen) {
 
-        private static final CommitState EMPTY = new CommitState(Map.of(), Set.of(), Set.of());
+        private static final CommitState EMPTY =
+                new CommitState(Map.of(), Set.of(), Set.of(), Set.of());
 
         boolean contains(String fingerprint) {
-            return files.values().stream()
-                    .anyMatch(file -> file.checked() && file.credentials().containsKey(fingerprint));
+            return contained.contains(fingerprint);
         }
 
         boolean contains(Place place) {
@@ -106,8 +109,10 @@ class TimelineBuilder {
     private final UnaryOperator<String> cleaner;
     private final Map<String, Draft> drafts = new TreeMap<>();
     private final Map<String, CommitState> states = new HashMap<>();
-    /** The credentials in each different set of files, which many commits can share. */
-    private final Map<Map<String, FileState>, Set<String>> contents = new IdentityHashMap<>();
+    /** How many commits still need the state of a commit, because they follow it. */
+    private final Map<String, Integer> followers = new HashMap<>();
+    /** The newest commit of each branch and tag, without its files. */
+    private final Map<String, CommitState> tips = new HashMap<>();
     private final Map<String, GitCommit> cleanCommits = new HashMap<>();
     private final Map<String, String> readablePaths = new HashMap<>();
     private long work;
@@ -124,13 +129,7 @@ class TimelineBuilder {
     /** @param current credentials in the files on disk. Their paths are not clean yet */
     List<ExposureTimeline> build(List<CurrentSighting> current)
             throws GitHistoryException, ScanCancelledException {
-        for (CommitChanges commit : history.commits()) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new ScanCancelledException();
-            }
-            states.put(commit.commit().hash(), visit(commit));
-        }
-        countCommits();
+        visitCommits();
         findRefs();
         for (CurrentSighting item : current) {
             Sighting sighting = item.sighting();
@@ -150,9 +149,58 @@ class TimelineBuilder {
         return timelines;
     }
 
+    /** The state of a commit is only kept until all commits that follow it have been visited. */
+    private void visitCommits() throws GitHistoryException, ScanCancelledException {
+        List<CommitChanges> commits = history.commits();
+        commits.forEach(commit -> parentsOf(commit).forEach(
+                parent -> followers.merge(parent, 1, Integer::sum)));
+        Set<String> tipHashes = new HashSet<>();
+        history.refs().forEach(ref -> tipHashes.add(ref.commit()));
+        Set<String> contained = Set.of();
+        int first = 0;
+        for (int i = 0; i < commits.size(); i++) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new ScanCancelledException();
+            }
+            String hash = commits.get(i).commit().hash();
+            CommitState state = visit(commits.get(i));
+            // Most commits have the same credentials as the one before, so they count together.
+            if (state.contained() != contained) {
+                countCommits(contained, first, i);
+                contained = state.contained();
+                first = i;
+            }
+            if (tipHashes.contains(hash)) {
+                tips.put(hash, new CommitState(Map.of(), contained, Set.of(), state.seen()));
+            }
+            if (followers.containsKey(hash)) {
+                states.put(hash, state);
+            }
+            for (String parent : parentsOf(commits.get(i))) {
+                if (followers.merge(parent, -1, Integer::sum) == 0) {
+                    states.remove(parent);
+                }
+            }
+        }
+        countCommits(contained, first, commits.size());
+    }
+
+    private static List<String> parentsOf(CommitChanges commit) {
+        return commit.boundary() ? List.of() : commit.commit().parents();
+    }
+
+    /** Counts commits next to each other that contain the same credentials. */
+    private void countCommits(Set<String> contained, int from, int to) throws GitHistoryException {
+        spend(contained.size());
+        for (String fingerprint : contained) {
+            Draft draft = drafts.get(fingerprint);
+            draft.commits += to - from;
+            draft.lastCommit = Math.max(draft.lastCommit, to - 1);
+        }
+    }
+
     private CommitState visit(CommitChanges commit) throws GitHistoryException {
-        List<CommitState> parents = commit.boundary() ? List.of()
-                : commit.commit().parents().stream().map(states::get).toList();
+        List<CommitState> parents = parentsOf(commit).stream().map(states::get).toList();
         CommitState before = parents.isEmpty() ? CommitState.EMPTY : parents.getFirst();
         CommitState inherited = combine(before, parents);
 
@@ -171,8 +219,8 @@ class TimelineBuilder {
         }
 
         Map<String, Deque<String>> lost = findLost(before, after);
-        Set<Place> seenPlaces = copy(inherited.seenPlaces());
-        Set<String> seen = copy(inherited.seen());
+        Set<Place> newPlaces = new HashSet<>();
+        Set<String> newlySeen = new HashSet<>();
         for (FileChange change : changes.values()) {
             FileState old = before.files().get(change.path());
             FileState next = after.get(change.path());
@@ -195,8 +243,8 @@ class TimelineBuilder {
                     }
                 }
                 add(kind, commit.commit(), fingerprint, change, from, entry.getValue());
-                seenPlaces.add(new Place(fingerprint, change.path()));
-                seen.add(fingerprint);
+                newPlaces.add(new Place(fingerprint, change.path()));
+                newlySeen.add(fingerprint);
             }
         }
         for (Map.Entry<String, Deque<String>> entry : lost.entrySet()) {
@@ -214,7 +262,30 @@ class TimelineBuilder {
                 files.put(path, state);
             }
         });
-        return new CommitState(files, seenPlaces, seen);
+        return new CommitState(files, contained(before, after, files),
+                join(inherited.seenPlaces(), newPlaces), join(inherited.seen(), newlySeen));
+    }
+
+    /** Lists the credentials in all files, unless the changed files have the same as before. */
+    private Set<String> contained(CommitState before, Map<String, FileState> changed,
+            Map<String, FileState> files) throws GitHistoryException {
+        boolean same = changed.entrySet().stream().allMatch(entry -> {
+            FileState old = before.files().get(entry.getKey());
+            FileState next = entry.getValue();
+            return old != null && old.checked() == next.checked()
+                    && old.credentials().keySet().equals(next.credentials().keySet());
+        });
+        if (same) {
+            return before.contained();
+        }
+        Set<String> contained = new HashSet<>();
+        for (FileState file : files.values()) {
+            spend(1 + file.credentials().size());
+            if (file.checked()) {
+                contained.addAll(file.credentials().keySet());
+            }
+        }
+        return contained;
     }
 
     /** Adds what the other sides of a merge contained to what the main side contained. */
@@ -227,14 +298,10 @@ class TimelineBuilder {
                 continue;
             }
             spend(parent.seenPlaces().size());
-            if (!places.containsAll(parent.seenPlaces())) {
-                places = copy(places);
-                places.addAll(parent.seenPlaces());
-                seen = copy(seen);
-                seen.addAll(parent.seen());
-            }
+            places = join(places, parent.seenPlaces());
+            seen = join(seen, parent.seen());
         }
-        return new CommitState(main.files(), places, seen);
+        return new CommitState(main.files(), main.contained(), places, seen);
     }
 
     /** Finds what a new version of a file contains. */
@@ -277,13 +344,9 @@ class TimelineBuilder {
     }
 
     private ExposureEventKind arrival(CommitChanges commit, String fingerprint, String path,
-            CommitState inherited, List<CommitState> parents, Map<String, Deque<String>> lost)
-            throws GitHistoryException {
+            CommitState inherited, List<CommitState> parents, Map<String, Deque<String>> lost) {
         if (commit.boundary()) {
             return ExposureEventKind.ALREADY_PRESENT;
-        }
-        for (CommitState parent : parents) {
-            spend(parent.files().size());
         }
         if (parents.stream().skip(1).anyMatch(parent -> parent.contains(fingerprint))) {
             return ExposureEventKind.MERGED;
@@ -318,45 +381,23 @@ class TimelineBuilder {
                 spot.occurrences(), spot.byValue(), change.blob()));
     }
 
-    /** Commits with the same files share them, so each different set is counted only once. */
-    private void countCommits() throws GitHistoryException {
-        Map<Map<String, FileState>, int[]> groups = new IdentityHashMap<>();
-        for (int i = 0; i < history.commits().size(); i++) {
-            int[] group = groups.computeIfAbsent(
-                    states.get(history.commits().get(i).commit().hash()).files(), key -> new int[2]);
-            group[0]++;
-            group[1] = i;
-        }
-        for (Map.Entry<Map<String, FileState>, int[]> group : groups.entrySet()) {
-            Set<String> contained = new HashSet<>();
-            for (FileState file : group.getKey().values()) {
-                spend(file.credentials().size());
-                if (file.checked()) {
-                    contained.addAll(file.credentials().keySet());
-                }
-            }
-            contents.put(group.getKey(), contained);
-            for (String fingerprint : contained) {
-                Draft draft = drafts.get(fingerprint);
-                draft.commits += group.getValue()[0];
-                draft.lastCommit = Math.max(draft.lastCommit, group.getValue()[1]);
-            }
-        }
-    }
-
     private void findRefs() throws GitHistoryException {
+        long entries = 0;
         for (GitRef ref : history.refs()) {
-            CommitState state = states.get(ref.commit());
+            CommitState state = tips.get(ref.commit());
             if (state == null) {
                 continue; // Beyond the limit for commits, which is reported as a gap.
             }
             GitRef readable = new GitRef(cleaner.apply(GitText.clean(ref.name())), ref.kind(),
                     ref.commit());
-            Set<String> atTip = contents.get(state.files());
-            spend(state.seen().size());
+            entries += state.seen().size();
+            if (entries > MAXIMUM_REF_ENTRIES) {
+                throw new GitHistoryException("This history has more branches and credentials "
+                        + "than LEAKLENS can trace.", "Use a clone with fewer branches.");
+            }
             for (String fingerprint : state.seen()) {
                 drafts.get(fingerprint).refs.add(
-                        new RefExposure(readable, atTip.contains(fingerprint)));
+                        new RefExposure(readable, state.contains(fingerprint)));
             }
         }
     }
@@ -371,9 +412,15 @@ class TimelineBuilder {
         return readablePaths.computeIfAbsent(path, key -> cleaner.apply(GitText.decode(key)));
     }
 
-    private <T> Set<T> copy(Set<T> original) throws GitHistoryException {
-        spend(original.size());
-        return new HashSet<>(original);
+    /** Returns the first set itself if it already has everything, which is the usual case. */
+    private <T> Set<T> join(Set<T> first, Set<T> second) throws GitHistoryException {
+        if (first.containsAll(second)) {
+            return first;
+        }
+        spend(first.size() + second.size());
+        Set<T> joined = new HashSet<>(first);
+        joined.addAll(second);
+        return joined;
     }
 
     private void spend(long amount) throws GitHistoryException {
@@ -383,7 +430,7 @@ class TimelineBuilder {
         }
     }
 
-    private static GitHistoryException tooLarge() {
+    static GitHistoryException tooLarge() {
         return new GitHistoryException("This history has more credentials and changes than "
                 + "LEAKLENS can trace.", "Exclude folders or file types in the settings, then try "
                 + "again.");

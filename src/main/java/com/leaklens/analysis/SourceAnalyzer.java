@@ -49,8 +49,10 @@ public class SourceAnalyzer {
     public Analysis analyze(SourceText source) {
         List<Exposure> exposures = new ArrayList<>();
         int ignored = 0;
+        ConnectionWords connections = new ConnectionWords(source.content());
         for (Candidate candidate : engine.detect(source)) {
-            Optional<ContextAssessment> context = contextAnalyzer.analyze(candidate, source);
+            Optional<ContextAssessment> context = contextAnalyzer.analyze(candidate, source,
+                    connections);
             if (context.isPresent()) {
                 exposures.add(new Exposure(candidate.type(), source.file().relativePath(),
                         source.lineNumberAt(candidate.start()), context.get(),

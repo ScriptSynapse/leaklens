@@ -381,7 +381,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 422 tests. Those for Git history need Git.
+`mvn test` runs 433 tests. Those for Git history need Git.
 
 | Tests | Check |
 |---|---|
@@ -390,8 +390,8 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Interface tests | `MainViewTest` uses every screen |
-| Upgrades | `UpgradeTest` opens databases from versions 1 and 2, and `DataFolderTest` copies earlier data |
-| Git history | `HistoryInvestigatorTest` compares timelines with what `git grep` finds in every commit. `GitSafetyTest` uses hostile repositories |
+| Upgrades | `ReleaseDataTest` upgrades data that the released versions 1.0.0 and 2.0.0 really wrote. `UpgradeTest` covers every database version, and `DataFolderTest` copies earlier data |
+| Git history | `HistoryInvestigatorTest` compares timelines with what `git grep` finds in every commit. `GitSafetyTest` and `HostileRepositoryTest` use repositories that try to start programs, leave the project folder, or use up memory and time |
 | Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
 
 To run one class:
@@ -471,6 +471,19 @@ A repository can contain settings that start programs or open files on another c
 - **No other places.** LEAKLENS reads the lists of branches and tags itself. It refuses links, linked worktrees and history borrowed from another folder. Missing objects are never downloaded.
 - **Checked contents.** The hash of every file version is calculated again, so contents that were swapped do not count as evidence.
 - **Limits.** Commits, changes, data and time are limited. Cancelling stops Git too.
+- **One folder at a time.** Git normally collects all changes of a commit before it prints them. In a repository of 80 KB, whose folders contain the same folder again and again, that list needs gigabytes. [`ChangeReader`](../src/main/java/com/leaklens/git/ChangeReader.java) therefore lets Git compare single folders, each pair once, and joins the results itself. Its limits apply before the memory is used.
+
+| Limit | Value | When it is reached |
+|---|---|---|
+| Commits | 200,000 | The oldest are left out, and the result says so |
+| File changes | 2,000,000 | The investigation stops with an explanation |
+| Folders inside each other | 100 | The investigation stops |
+| Contents of old versions | 4 GB | The rest is listed as not examined |
+| Credentials in all versions | 1,000,000 | The investigation stops |
+| Credentials, counted for each branch and tag | 1,000,000 | The investigation stops |
+| Branches and tags | 10,000 | The investigation stops |
+| Memory for one Git object | 256 MB | Git stops, and the history counts as damaged |
+| Reading with Git | 30 minutes | The rest is listed as not examined, or the investigation stops |
 
 ### Building a timeline
 
@@ -478,7 +491,7 @@ A repository can contain settings that start programs or open files on another c
 2. Compare each commit with its first parent to see which files changed.
 3. Analyse each different file version once, with the same rules and file choices as a scan.
 4. Read the versions and current files again, and compare the fingerprint of every named value with the known ones. This finds a credential whose variable got a harmless name. Values shorter than six characters are left out, because they are often equal by chance.
-5. Visit the commits from old to new and record what each one did to each credential.
+5. Visit the commits from old to new and record what each one did to each credential. What a commit contained is only kept until the commits that follow it have been visited, so a long history needs little memory.
 
 | Event | Meaning |
 |---|---|

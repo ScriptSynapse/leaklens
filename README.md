@@ -318,7 +318,7 @@ The screen also shows where the database is, the version and facts about LEAKLEN
 - **Masked previews:** LEAKLENS stores a preview that shows only the public start of a known format, such as `ghp_••••••••`. Passwords are only dots, and the number of dots never shows the length.
 - **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs. The details of an unexpected error name only the kind of error and the place in the code. They are never sent anywhere.
 - **Checked notes:** a note is refused if it contains the finding's own secret or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
-- **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula, and patterns are limited so that hostile files cannot block a scan.
+- **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula. Patterns, memory and time are limited, so that hostile files and repositories cannot block the computer.
 
 LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside scanned projects.
 
@@ -434,7 +434,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 422 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
+This runs 433 tests in a few minutes. No windows open. The tests for Git history need [Git](https://git-scm.com).
 
 | Tests | Check |
 |---|---|
@@ -443,6 +443,7 @@ This runs 422 tests in a few minutes. No windows open. The tests for Git history
 | Sample projects | Exactly the expected findings, and no false alarms |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Git history | Timelines of invented repositories are compared with what Git itself finds. Hostile, damaged and incomplete repositories are included |
+| Upgrades | Data written by the released versions 1.0.0 and 2.0.0 is upgraded, and nothing is lost |
 | Cases | Credentials are followed from detection until they are closed, and the reports are searched for secrets |
 | Interface tests | Every screen works, and text fits in the smallest window |
 | Performance | Large scans and long histories stay fast |
@@ -458,6 +459,8 @@ All credentials in the tests are invented and have never worked anywhere. The te
 ## Performance
 
 Detection was measured on the source code of Java itself: 8,616 files, 137 MB, using one processor core. It took about 9 seconds. A scan uses up to four cores, but also has to find and read the files.
+
+An invented Git history with 100,000 commits and 5,000 files took 73 seconds and at most 321 MB of memory, on a laptop that was busy with other programs.
 
 ## Limits
 

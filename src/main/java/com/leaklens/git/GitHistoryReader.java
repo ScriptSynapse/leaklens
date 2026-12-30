@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 
 import com.leaklens.exception.GitHistoryException;
 import com.leaklens.exception.ScanCancelledException;
@@ -34,16 +33,16 @@ public final class GitHistoryReader implements AutoCloseable {
     /** Receives old file versions, one at a time. */
     public interface FileVersions {
 
-        void onFile(String blob, byte[] content) throws InterruptedException;
+        void onFile(String blob, byte[] content) throws InterruptedException, GitHistoryException;
 
         void onUnread(String blob, HistoryGap reason);
     }
 
-    private static final int MAXIMUM_LINE = 1024 * 1024;
+    static final int MAXIMUM_LINE = 1024 * 1024;
     private static final int MAXIMUM_NAME = 200;
     /** Separated by zero bytes, which cannot occur in any of these fields. */
-    private static final String FIELDS = "%H%x00%P%x00%an%x00%ae%x00%at%x00%ct";
-    private static final int FIELD_COUNT = 6;
+    private static final String FIELDS = "%H%x00%P%x00%an%x00%ae%x00%at%x00%ct%x00%T";
+    private static final int FIELD_COUNT = 7;
     /** Milliseconds of the year 9999. A later time can only be nonsense. */
     private static final long LATEST_SECOND = 253_402_300_799L;
     /** How often reading continues after a damaged object, which makes Git stop. */
@@ -68,15 +67,17 @@ public final class GitHistoryReader implements AutoCloseable {
     /**
      * Reads all reachable commits.
      *
-     * @param relevant decides by its readable path whether a file matters
+     * @param choice decides which files matter
      */
-    public CommitHistory readCommits(Predicate<String> relevant)
+    public CommitHistory readCommits(FileChoice choice)
             throws IOException, GitHistoryException, ScanCancelledException {
         Map<HistoryGap, Integer> gaps = new EnumMap<>(HistoryGap.class);
         List<GitRef> refs = resolveRefs(gaps);
-        List<GitCommit> commits = listCommits(refs);
+        Map<String, String> folders = new HashMap<>();
+        List<GitCommit> commits = listCommits(refs, folders);
         Set<String> boundaries = findBoundaries(commits, gaps);
-        Map<String, List<FileChange>> changes = listChanges(commits, boundaries, relevant);
+        Map<String, List<FileChange>> changes = listChanges(commits, folders, boundaries,
+                choice);
         List<CommitChanges> history = new ArrayList<>();
         for (GitCommit commit : commits) {
             history.add(new CommitChanges(commit, boundaries.contains(commit.hash()),
@@ -108,7 +109,8 @@ public final class GitHistoryReader implements AutoCloseable {
         return resolved;
     }
 
-    private List<GitCommit> listCommits(List<GitRef> refs)
+    /** @param folders receives the top folder of each commit */
+    private List<GitCommit> listCommits(List<GitRef> refs, Map<String, String> folders)
             throws IOException, GitHistoryException, ScanCancelledException {
         List<GitCommit> commits = new ArrayList<>();
         if (refs.isEmpty()) {
@@ -118,7 +120,9 @@ public final class GitHistoryReader implements AutoCloseable {
                 output -> {
                     String line;
                     while ((line = GitCommands.readUntil(output, '\n', MAXIMUM_LINE)) != null) {
-                        commits.add(toCommit(line.split("\0", -1)));
+                        String[] fields = line.split("\0", -1);
+                        commits.add(toCommit(fields));
+                        folders.put(fields[0], fields[FIELD_COUNT - 1]);
                     }
                 }, "rev-list", "--topo-order", "--no-commit-header", "--format=" + FIELDS,
                 "--max-count=" + limits.commits(), "--stdin"));
@@ -127,7 +131,8 @@ public final class GitHistoryReader implements AutoCloseable {
     }
 
     private static GitCommit toCommit(String[] fields) throws GitHistoryException {
-        if (fields.length != FIELD_COUNT || !GitRepository.isHash(fields[0])) {
+        if (fields.length != FIELD_COUNT || !GitRepository.isHash(fields[0])
+                || !GitRepository.isHash(fields[FIELD_COUNT - 1])) {
             throw GitRepository.damaged(null);
         }
         List<String> parents = fields[1].isEmpty() ? List.of() : List.of(fields[1].split(" "));
@@ -151,9 +156,8 @@ public final class GitHistoryReader implements AutoCloseable {
         }
     }
 
-    /** Finds the commits whose parents are not available, and tells Git to start there. */
-    private Set<String> findBoundaries(List<GitCommit> commits, Map<HistoryGap, Integer> gaps)
-            throws IOException {
+    /** Finds the commits whose parents are not available. */
+    private Set<String> findBoundaries(List<GitCommit> commits, Map<HistoryGap, Integer> gaps) {
         Set<String> known = new HashSet<>();
         commits.forEach(commit -> known.add(commit.hash()));
         Set<String> boundaries = new HashSet<>();
@@ -166,57 +170,27 @@ public final class GitHistoryReader implements AutoCloseable {
                 gaps.merge(HistoryGap.TOO_MANY_COMMITS, 1, Integer::sum);
             }
         }
-        commands.startHistoryAt(boundaries);
         return boundaries;
     }
 
     /** Compares every commit with its first parent, which is the line it was added to. */
     private Map<String, List<FileChange>> listChanges(List<GitCommit> commits,
-            Set<String> boundaries, Predicate<String> relevant)
+            Map<String, String> folders, Set<String> boundaries, FileChoice choice)
             throws IOException, GitHistoryException, ScanCancelledException {
+        Map<String, ChangeReader.Folders> pairs = new LinkedHashMap<>();
+        for (GitCommit commit : commits) {
+            String after = folders.get(commit.hash());
+            String before = commit.parents().isEmpty() || boundaries.contains(commit.hash())
+                    ? ChangeReader.emptyFolder(after) : folders.get(commit.parents().getFirst());
+            pairs.put(commit.hash(), new ChangeReader.Folders(before, after));
+        }
+        ChangeReader reader = new ChangeReader(commands, choice, limits.changes());
+        reader.compare(pairs.values());
         Map<String, List<FileChange>> changes = new HashMap<>();
-        if (commits.isEmpty()) {
-            return changes;
+        for (Map.Entry<String, ChangeReader.Folders> pair : pairs.entrySet()) {
+            changes.put(pair.getKey(), reader.changes(pair.getValue()));
         }
-        List<String> pairs = commits.stream().map(commit ->
-                commit.parents().isEmpty() || boundaries.contains(commit.hash())
-                        ? commit.hash() : commit.hash() + " " + commit.parents().getFirst()).toList();
-        requireSuccess(commands.run(pairs,
-                output -> readChanges(output, relevant, changes),
-                "diff-tree", "--stdin", "-r", "--root", "--raw", "--no-abbrev", "--no-renames", "-z"));
         return changes;
-    }
-
-    private void readChanges(InputStream output, Predicate<String> relevant,
-            Map<String, List<FileChange>> changes) throws IOException, GitHistoryException {
-        List<FileChange> current = null;
-        int total = 0;
-        String text;
-        while ((text = GitCommands.readUntil(output, 0, MAXIMUM_LINE)) != null) {
-            if (!text.startsWith(":")) {
-                if (!GitRepository.isHash(text)) {
-                    throw GitRepository.damaged(null);
-                }
-                current = changes.computeIfAbsent(text, hash -> new ArrayList<>());
-                continue;
-            }
-            // For example ":100644 100755 <old hash> <new hash> M", and then the path.
-            String[] fields = text.split(" ");
-            String path = GitCommands.readUntil(output, 0, MAXIMUM_LINE);
-            if (current == null || fields.length != 5 || path == null) {
-                throw GitRepository.damaged(null);
-            }
-            if (relevant.test(GitText.decode(path))) {
-                if (++total > limits.changes()) {
-                    throw new GitHistoryException("This history has more file changes than "
-                            + "LEAKLENS can examine.", "Exclude folders or file types in the "
-                            + "settings, or use a smaller clone.");
-                }
-                // Links and submodules also have a mode and hash, but no contents of their own.
-                boolean file = fields[1].startsWith("100");
-                current.add(new FileChange(path, file ? fields[3] : ""));
-            }
-        }
     }
 
     /**
@@ -341,7 +315,7 @@ public final class GitHistoryReader implements AutoCloseable {
         return line;
     }
 
-    private static void requireSuccess(GitCommands.Result result) throws GitHistoryException {
+    static void requireSuccess(GitCommands.Result result) throws GitHistoryException {
         if (result == GitCommands.Result.OUT_OF_TIME) {
             throw new GitHistoryException("Reading the Git history took too long.",
                     "Try again when the computer is less busy, or use a smaller clone.");

@@ -62,7 +62,7 @@ public class HistoryInvestigator {
                 "Install Git for Windows from git-scm.com, then start LEAKLENS again."));
         HistoryScanner scanner = new HistoryScanner(analyzer, options);
         try (GitHistoryReader reader = GitHistoryReader.open(program, repository, limits)) {
-            CommitHistory history = reader.readCommits(scanner::includes);
+            CommitHistory history = reader.readCommits(scanner);
             Map<HistoryGap, Integer> gaps = new EnumMap<>(HistoryGap.class);
             gaps.putAll(history.gaps());
             VersionResults versions = scanner.scan(reader, history,
