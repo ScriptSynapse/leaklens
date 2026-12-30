@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import com.leaklens.model.CredentialType;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.RiskFactor;
 import com.leaklens.model.ScanChange;
@@ -53,6 +54,7 @@ class PdfReportWriter implements ReportWriter {
         canvas.heading("Scan");
         canvas.field("Project", report.project().name());
         canvas.field("Folder", report.project().rootDirectory().toString());
+        canvas.field("Scan ID", String.valueOf(scan.id()));
         canvas.field("Scan date", Formats.dateTime(scan.finishedAt()));
         canvas.field("Files scanned", Formats.number(scan.filesScanned()));
         canvas.field("Files and folders skipped", Formats.number(scan.filesSkipped()));
@@ -112,7 +114,12 @@ class PdfReportWriter implements ReportWriter {
             canvas.strong(finding.getSeverity().displayName() + " " + finding.getRiskScore() + ": "
                     + finding.getType().displayName(), INDENT);
             canvas.text(finding.getRelativePath() + ", line " + finding.getLineNumber(), INDENT);
-            canvas.text("Status: " + finding.getStatus().displayName(), INDENT);
+            canvas.text("Status: " + finding.getStatus().displayName() + ". Confidence: "
+                    + finding.getConfidence() + "%. ID: " + FindingKey.of(finding).reference(),
+                    INDENT);
+            if (!finding.getMaskedPreview().isEmpty()) {
+                canvas.text("Value: " + finding.getMaskedPreview(), INDENT);
+            }
             canvas.muted(finding.getRisk().factors().stream()
                     .map(PdfReportWriter::describe).collect(Collectors.joining(". ")), INDENT);
             if (report.includeNotes() && !finding.getRemediationNote().isEmpty()) {

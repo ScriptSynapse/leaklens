@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The current state of all projects, based on the latest scan of each one. Older scans are left
@@ -33,6 +34,15 @@ public record Overview(int projects, int filesScanned, int totalFindings, int re
         return new Overview(latestScans.size(),
                 latestScans.stream().mapToInt(ScanSummary::filesScanned).sum(),
                 findings.size(), resolved, Collections.unmodifiableMap(needsAction));
+    }
+
+    /** The most serious severity that still needs action, or nothing if all is dealt with. */
+    public Optional<Severity> worstOpenSeverity() {
+        // The map lists the severities from critical downwards.
+        return needsAction.entrySet().stream()
+                .filter(entry -> entry.getValue() > 0)
+                .map(Map.Entry::getKey)
+                .findFirst();
     }
 
     public int totalNeedingAction() {

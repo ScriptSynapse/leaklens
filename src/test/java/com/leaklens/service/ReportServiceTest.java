@@ -26,6 +26,7 @@ import com.leaklens.model.AuditAction;
 import com.leaklens.model.CredentialType;
 import com.leaklens.model.DiscoveryResult;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.Project;
 import com.leaklens.model.RiskAssessment;
@@ -57,6 +58,7 @@ class ReportServiceTest {
 
             for (String expected : List.of("shop", "Scan date", "Files scanned", "Total findings",
                     "Critical", "config/app.yml", "85", "Revoke this key with its provider",
+                    "Confidence", Finding.MASK, FindingKey.of(first).reference(),
                     "Resolved", "50%", "No longer detected", "why it matters")) {
                 assertTrue(report.contains(expected), format + " report without: " + expected);
             }
@@ -86,7 +88,7 @@ class ReportServiceTest {
             }
 
             @Override
-            public void onAnalysis(int filesAnalysed, int totalFiles) {
+            public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
                 // Progress is not needed here.
             }
         }));
@@ -170,7 +172,8 @@ class ReportServiceTest {
     }
 
     private static Finding finding(String path, int score) {
-        return new Finding(CredentialType.API_KEY, path, 7, new RiskAssessment(List.of(
+        return new Finding(CredentialType.API_KEY, path, 7, 80, Finding.MASK,
+                new RiskAssessment(List.of(
                 new RiskFactor("Factor", score, 100, "why it matters"))), "a".repeat(64));
     }
 }

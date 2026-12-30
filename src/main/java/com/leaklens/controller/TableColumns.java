@@ -1,10 +1,13 @@
 package com.leaklens.controller;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
+import com.leaklens.model.ScanStatus;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Severity;
@@ -83,17 +86,29 @@ final class TableColumns {
         TableColumn<R, String> type =
                 text("Type", 150, row -> finding.apply(row).getType().displayName());
         type.setMinWidth(70);
-        TableColumn<R, String> location = create("Location", 210, row -> location(finding.apply(row)),
-                (cell, text) -> {
+        table.getColumns().add(type);
+        table.getColumns().add(location(finding));
+        return score;
+    }
+
+    static <R> TableColumn<R, String> location(Function<R, Finding> finding) {
+        TableColumn<R, String> column = create("Location", 210,
+                row -> location(finding.apply(row)), (cell, text) -> {
                     cell.setText(text);
                     cell.setTooltip(new Tooltip(text));
                     // The file name at the end of a long path matters most.
                     cell.setTextOverrun(OverrunStyle.LEADING_ELLIPSIS);
                 });
-        location.setMinWidth(110);
-        table.getColumns().add(type);
-        table.getColumns().add(location);
-        return score;
+        column.setMinWidth(110);
+        return column;
+    }
+
+    static <R> TableColumn<R, Integer> confidence(Function<R, Finding> finding) {
+        TableColumn<R, Integer> column = create("Confidence", 92,
+                row -> finding.apply(row).getConfidence(),
+                (cell, confidence) -> cell.setText(confidence + "%"));
+        column.getStyleClass().add("number-column");
+        return fixWidth(column);
     }
 
     static <R> TableColumn<R, String> status(Function<R, Finding> finding) {
@@ -113,24 +128,32 @@ final class TableColumns {
 
     /** Checks a finding against search text that is already in lower case. */
     static boolean matches(ScannedFinding item, String search) {
-        return (location(item.finding()) + " " + item.finding().getType().displayName() + " "
+        return (location(item.finding()) + " " + FindingKey.of(item.finding()).reference() + " "
+                 + item.finding().getType().displayName() + " "
                 + item.scan().projectName()).toLowerCase(Locale.ROOT).contains(search);
     }
 
-    /** Sets up a table of scans. Double-clicking a row, or pressing Enter, opens it. */
-    static void setUpScanTable(TableView<ScanSummary> table, Runnable openSelected) {
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        table.getColumns().add(text("Project", 170, ScanSummary::projectName));
-        table.getColumns().add(create("Finished", 150, ScanSummary::finishedAt,
+    static TableColumn<ScanSummary, String> project() {
+        TableColumn<ScanSummary, String> column = text("Project", 150, ScanSummary::projectName);
+        column.setMinWidth(90);
+        return column;
+    }
+
+    static <R> TableColumn<R, Instant> time(String title, Function<R, Instant> value) {
+        return fixWidth(create(title, 140, value,
                 (cell, time) -> cell.setText(Formats.dateTime(time))));
-        table.getColumns().add(create("Duration", 90, ScanSummary::duration,
-                (cell, duration) -> cell.setText(Formats.duration(duration))));
-        table.getColumns().add(number("Files", 80, ScanSummary::filesScanned));
-        table.getColumns().add(number("Findings", 90, ScanSummary::totalFindings));
-        table.getColumns().add(number("Critical", 80,
-                scan -> scan.findingsBySeverity().get(Severity.CRITICAL)));
-        table.getColumns().add(number("High", 80,
-                scan -> scan.findingsBySeverity().get(Severity.HIGH)));
+    }
+
+    /** Stays empty for a scan that did not complete, because its findings are not known. */
+    static TableColumn<ScanSummary, Integer> findings(String title, double width,
+            Function<ScanSummary, Integer> count) {
+        return fixWidth(number(title, width,
+                scan -> scan.status() == ScanStatus.COMPLETED ? count.apply(scan) : null));
+    }
+
+    /** Runs the action when a row is double-clicked, or when Enter is pressed. */
+    static void setOnOpen(TableView<?> table, Runnable openSelected) {
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
                 openSelected.run();

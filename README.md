@@ -4,7 +4,7 @@
 
 > Find the secrets. Understand the exposure. Prioritise the risk. Prevent the next leak.
 
-LEAKLENS is a Java desktop application that finds passwords, API keys and other credentials left in source code. It explains how risky each one is, recommends how to fix it, and checks in later scans whether it is really gone.
+LEAKLENS is a Windows desktop application, written in Java, that finds passwords, API keys and other credentials left in source code. It explains how risky each one is, recommends how to fix it, and checks in later scans whether it is really gone.
 
 Everything happens on your computer. Files are never uploaded, and detected secrets are never stored.
 
@@ -17,7 +17,7 @@ Everything happens on your computer. Files are never uploaded, and detected secr
 - [Screenshots](#screenshots)
 - [Technology](#technology)
 - [Installation](#installation)
-- [Running LEAKLENS](#running-leaklens)
+- [Running from the source code](#running-from-the-source-code)
 - [Using LEAKLENS](#using-leaklens)
 - [Sample projects](#sample-projects)
 - [How detection works](#how-detection-works)
@@ -54,8 +54,8 @@ Searching for secrets is not a new idea. LEAKLENS combines it with context analy
 | History | Saves every scan and shows what is new, recurring, unchanged or no longer detected |
 | Remediation | Recommends steps for each type of credential, and keeps your status and notes |
 | Reports | Saves a scan as PDF or CSV, without the secrets |
-| Dashboard | Shows totals, open risks, the trend of the last scanned project and recent scans |
-| Settings | Lets you choose file types, skipped folders, the largest file size and the report folder |
+| Dashboard | Shows what needs action, totals, risks, recent exposures, recent scans and the trend of the last scanned project |
+| Settings | Lets you choose a dark or light theme, file types, skipped folders, the largest file size and the report folder |
 
 ## Screenshots
 
@@ -108,10 +108,19 @@ The screenshots show an invented project.
 | Apache PDFBox | 3.0 | PDF reports |
 | Maven | 3.9 or later | Build management |
 | JUnit | 5.14 | Testing |
+| jpackage and WiX | JDK 21, WiX 3.14 | Windows installer |
 
 ## Installation
 
-LEAKLENS was built and tested on Windows 11. You need:
+LEAKLENS runs on 64-bit Windows 11. Run `LEAKLENS-2.0.0.exe` and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+
+The installer is not part of this repository, but you can [build it](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
+
+The database needs no setup. LEAKLENS creates it the first time it starts.
+
+## Running from the source code
+
+You need:
 
 - [JDK 21](https://adoptium.net/temurin/releases/?version=21), with `JAVA_HOME` pointing to it
 - [Maven 3.9 or later](https://maven.apache.org/download.cgi), with its `bin` folder on `PATH`
@@ -135,23 +144,17 @@ LEAKLENS was built and tested on Windows 11. You need:
    cd leaklens
    ```
 
-The database needs no setup. LEAKLENS creates it the first time it starts.
+4. Start LEAKLENS:
 
-## Running LEAKLENS
-
-```powershell
-mvn javafx:run
-```
+   ```powershell
+   mvn javafx:run
+   ```
 
 The first start needs an internet connection, because Maven downloads the libraries. LEAKLENS itself never uses one.
 
 In VS Code, open the project folder, install the recommended Java extensions and start the **Run LEAKLENS** configuration with `F5`.
 
-| Problem | Solution |
-|---|---|
-| `mvn` is not recognised | Add Maven's `bin` folder to `PATH`, then open a new terminal |
-| "LEAKLENS is built with Java 21" | Set `JAVA_HOME` to the JDK 21 folder, then open a new terminal |
-| "Unsupported JavaFX configuration" | This warning can appear in VS Code and during tests. It is harmless |
+If something does not work, see [troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Using LEAKLENS
 
@@ -161,16 +164,22 @@ In VS Code, open the project folder, install the recommended Java extensions and
 4. Set the finding's status, add a note if you like, and select **Save**.
 5. Scan the folder again, then select **Compare with previous** to see what changed.
 
+The [user guide](docs/USER_GUIDE.md) explains each step.
+
 | Screen | Purpose |
 |---|---|
 | Dashboard | An overview of the latest scan of every project |
-| New Scan | Choose a folder, follow or cancel the scan, and see what was found and skipped |
-| Findings | Filter and search findings, see their explanation, and save a decision |
-| Remediation | Follow each exposure through all scans until it is dealt with |
-| Scan History | Open, compare, report or delete the latest 200 scans |
+| New Scan | Choose a folder, use other options for one scan if needed, follow or cancel it, and see what was found and skipped |
+| Findings | Filter by scan, type, severity and status, search, see the explanation and masked value, and save a decision |
+| Remediation | Follow each exposure through all scans until it is dealt with, and look back at your decisions under **Activity** |
+| Scan History | See the latest 200 scans, including cancelled and failed ones. Open, compare, report or delete them |
 | Compare Scans | See what changed between two scans of a project |
 | Reports | Save a scan as a PDF or CSV file |
 | Settings | Change what is scanned and where reports are saved |
+
+**Shortcuts:** `Ctrl+1` to `Ctrl+8` open the screens in the order of the sidebar, `Ctrl+N` opens New Scan, and `F5` loads the open screen again.
+
+You can keep working on another screen during a scan. A message in the corner tells you when it has finished. Messages disappear after a few seconds, but errors stay until you close them.
 
 ## Sample projects
 
@@ -257,30 +266,38 @@ PDF is best for reading and printing. CSV opens in Excel for sorting and filteri
 - project details, scan date and files scanned
 - findings by severity and resolution figures
 - changes since the previous scan
-- every finding with its score, and the recommended steps
+- every finding with its ID, score, confidence and masked value, and the recommended steps
 
 Reports contain the project's folder path, which can include your Windows user name. Your notes are left out unless you include them.
 
 ## Settings
 
-You can change the file types, skipped folders, largest file size and suggested report folder. Changes apply to new scans. If the settings file is damaged, LEAKLENS uses the default settings and says so.
+You can change the file types, skipped folders, largest file size and suggested report folder. Changes to scanning apply to new scans. A new theme is used and saved at once. If the settings file is damaged, LEAKLENS uses the default settings and says so. **Reset all settings** returns everything to its original value after you confirm it.
+
+The screen also shows where the database is, the version and facts about LEAKLENS.
 
 ## Security and privacy
 
 - **Local only:** the application opens no network connections.
 - **Read only:** scanned files are never run or changed.
 - **No stored secrets:** each value is replaced by an HMAC-SHA256 fingerprint, made with a random key. The same secret can be recognised later without knowing its value.
-- **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs.
+- **Masked previews:** LEAKLENS stores a preview that shows only the public start of a known format, such as `ghp_••••••••`. Passwords are only dots, and the number of dots never shows the length.
+- **No secrets in output:** screens, error messages and reports never contain detected values, and the application writes no logs. The details of an unexpected error name only the kind of error and the place in the code. They are never sent anywhere.
 - **Checked notes:** a note is refused if it contains the finding's own secret or a value in a known credential format. Other passwords cannot be recognised, so do not paste credentials into notes.
 - **Untrusted input:** scanned text cannot run as SQL or as a spreadsheet formula, and patterns are limited so that hostile files cannot block a scan.
 
-LEAKLENS keeps its data in the `.leaklens` folder of your user folder and writes nothing inside scanned projects.
+LEAKLENS keeps its data in `%LOCALAPPDATA%\LEAKLENS` and writes nothing inside scanned projects.
 
 | File | Contents |
 |---|---|
 | `leaklens.db` | Scan history, statuses and notes |
 | `fingerprint.key` | The key for fingerprints. If it is lost, old findings can no longer be matched |
 | `settings.properties` | Your settings |
+| `window.properties` | The size and position of the window |
+| `leaklens.lock` | Prevents two copies of LEAKLENS from running at once |
+| `leaklens-backup-v1.db` | Your history as it was before it was upgraded, if it came from version 1 |
+
+Version 1 used the `.leaklens` folder in your user folder. The first time a newer version starts, it copies that history, key and settings. The old folder is never changed, so version 1 still works, but new scans are only added to the new folder.
 
 ## Architecture
 
@@ -306,6 +323,7 @@ flowchart TD
 leaklens/
   pom.xml                      Maven configuration
   docs/                        Documentation and screenshots
+  packaging/                   Installer script, icon and third-party licenses
   reports/                     A place for your own reports (contents not committed)
   src/main/java/com/leaklens/
     Main.java                  Entry point
@@ -335,7 +353,7 @@ Up to four threads analyse files at the same time. Scans and database work never
 |---|---|
 | `projects` | Scanned folders, each stored once |
 | `scans` | When each scan ran and how much it covered |
-| `findings` | What each scan found: type, file, line, score and fingerprint |
+| `findings` | What each scan found: type, file, line, confidence, masked preview, score and fingerprint |
 | `risk_factors` | The factors that explain each score |
 | `remediations` | The user's status and note for a finding |
 | `audit_logs` | Saved scans, decisions, deletions and exported reports |
@@ -359,7 +377,7 @@ The tables are defined in [`schema.sql`](src/main/resources/database/schema.sql)
 | Interfaces | `FileRule`, `ReportWriter` and `ScanListener` |
 | Encapsulation | Only the status and note of a `Finding` can change |
 | Collections | `ArrayList`, `HashMap`, `HashSet` and `TreeMap` |
-| Exception handling | Every expected failure extends `LeakLensException` and suggests what to do |
+| Exception handling | Every expected failure extends `LeakLensException` and suggests what to do. Unexpected errors are reported without closing the window |
 | JDBC | DAO classes, prepared statements and transactions |
 
 The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) links each concept to its code and explains why it is used.
@@ -370,7 +388,7 @@ The [technical documentation](docs/TECHNICAL_DOCUMENTATION.md#12-java-concepts) 
 mvn test
 ```
 
-This runs 309 tests in one to two minutes. No windows open.
+This runs 361 tests in one to two minutes. No windows open.
 
 | Tests | Check |
 |---|---|
@@ -406,13 +424,17 @@ Detection was measured on the source code of Java itself: 8,616 files, 137 MB, u
 
 - Scanning the Git history
 - Detection rules defined by the user
-- An installer that does not need Maven
+- A digital signature for the installer
 
 ## More documentation
 
+- [Installation guide](docs/INSTALLATION.md): install, update, uninstall and build the installer
+- [User guide](docs/USER_GUIDE.md): from the first scan to a checked fix
+- [Troubleshooting](docs/TROUBLESHOOTING.md): problems and what to do
+- [Test report](docs/TEST_REPORT.md): what was tested in version 2.0.0, and what was not
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, detection, scoring, database, security and design decisions
 - [Demonstration script](docs/DEMO_SCRIPT.md): a 10-minute tour of LEAKLENS
 
 ## License
 
-LEAKLENS is available under the [MIT License](LICENSE).
+LEAKLENS is available under the [MIT License](LICENSE). The installer also contains Java, JavaFX and other libraries with [their own licenses](packaging/THIRD_PARTY_NOTICES.txt).

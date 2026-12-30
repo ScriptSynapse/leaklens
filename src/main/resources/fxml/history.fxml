@@ -11,21 +11,16 @@
     <HBox styleClass="screen-header">
         <VBox>
             <Label text="Scan history" styleClass="screen-title"/>
-            <Label text="The latest 200 scans, newest first" styleClass="muted"/>
+            <Label text="The latest 200 scans, newest first." styleClass="muted"/>
         </VBox>
         <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="deleteButton" text="Delete scan..." onAction="#askToDelete"/>
+        <Button fx:id="deleteButton" text="Delete scan..." onAction="#deleteScan"/>
         <Button fx:id="reportButton" text="Create report" onAction="#createReport"/>
         <Button fx:id="compareButton" text="Compare with previous" onAction="#compareWithPrevious"/>
         <Button fx:id="viewButton" text="View findings" onAction="#openSelectedScan" styleClass="primary"/>
     </HBox>
     <Label fx:id="message" styleClass="error-message" wrapText="true"/>
-    <HBox fx:id="confirmPanel" visible="false" spacing="8" alignment="CENTER_LEFT" styleClass="panel, confirm-panel">
-        <Label fx:id="confirmLabel" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-        <Button text="Keep" onAction="#closeConfirmation" cancelButton="true" minWidth="-Infinity"/>
-        <Button fx:id="confirmDeleteButton" text="Delete" onAction="#deleteScan" styleClass="danger" minWidth="-Infinity"/>
-    </HBox>
-    <TableView fx:id="table" VBox.vgrow="ALWAYS">
-        <placeholder><Label text="No scans yet"/></placeholder>
+    <TableView fx:id="table" accessibleText="Scans" VBox.vgrow="ALWAYS">
+        <placeholder><Label text="No scans yet. Scan a folder to start its history."/></placeholder>
     </TableView>
 </VBox>

@@ -5,25 +5,35 @@ import java.util.Objects;
 /**
  * One potential credential exposure.
  *
- * <p>There is deliberately no field for the detected value. Only its keyed fingerprint is
- * kept, so a finding can be stored, displayed or exported without exposing the credential.
+ * <p>There is deliberately no field for the detected value. Only its keyed fingerprint and a
+ * masked preview are kept, so a finding can be stored, displayed or exported without exposing
+ * the credential.
  *
  * <p>What was found never changes, so those fields are final. How the user handles it does
  * change, but only through methods that validate the new value.
  */
 public class Finding {
 
+    /** Stands for the hidden part of every credential, however long that part is. */
+    public static final String MASK = "\u2022".repeat(8);
+
     private final CredentialType type;
     private final String relativePath;
     private final int lineNumber;
+    private final int confidence;
+    private final String maskedPreview;
     private final RiskAssessment risk;
     private final String fingerprint;
 
     private FindingStatus status = FindingStatus.OPEN;
     private String remediationNote = "";
 
-    public Finding(CredentialType type, String relativePath, int lineNumber, RiskAssessment risk,
-            String fingerprint) {
+    /**
+     * @param confidence    how sure the detection is, from 0 to 100
+     * @param maskedPreview text that ends with {@link #MASK}, or empty if none was kept
+     */
+    public Finding(CredentialType type, String relativePath, int lineNumber, int confidence,
+            String maskedPreview, RiskAssessment risk, String fingerprint) {
         this.type = Objects.requireNonNull(type, "type");
         this.relativePath = requireText(relativePath, "relativePath");
         this.risk = Objects.requireNonNull(risk, "risk");
@@ -31,7 +41,16 @@ public class Finding {
         if (lineNumber < 1) {
             throw new IllegalArgumentException("Line numbers start at 1, but was " + lineNumber);
         }
+        if (confidence < 0 || confidence > 100) {
+            throw new IllegalArgumentException("Confidence is from 0 to 100, but was " + confidence);
+        }
+        if (!maskedPreview.isEmpty() && !maskedPreview.endsWith(MASK)) {
+            // The text itself is left out, because it could be a credential.
+            throw new IllegalArgumentException("The preview is not masked");
+        }
         this.lineNumber = lineNumber;
+        this.confidence = confidence;
+        this.maskedPreview = maskedPreview;
     }
 
     public CredentialType getType() {
@@ -44,6 +63,16 @@ public class Finding {
 
     public int getLineNumber() {
         return lineNumber;
+    }
+
+    /** How sure the detection is, from 0 to 100. */
+    public int getConfidence() {
+        return confidence;
+    }
+
+    /** Shows what kind of value was found, or is empty if version 1 saved the finding. */
+    public String getMaskedPreview() {
+        return maskedPreview;
     }
 
     /** The score together with the factors that explain it. */

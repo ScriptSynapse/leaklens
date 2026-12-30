@@ -1,6 +1,7 @@
 package com.leaklens.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -33,12 +34,22 @@ class FindingTest {
         assertThrows(IllegalArgumentException.class, () -> finding(0, 50));
         assertThrows(IllegalArgumentException.class, () -> finding(1, 101));
         assertThrows(IllegalArgumentException.class,
-                () -> new Finding(CredentialType.API_KEY, "App.java", 1, risk(50), " "));
+                () -> new Finding(CredentialType.API_KEY, "App.java", 1, 80,
+                        Finding.MASK, risk(50), " "));
         assertThrows(NullPointerException.class, () -> finding(1, 50).setStatus(null));
     }
 
+    @Test
+    void refusesAPreviewThatIsNotMaskedWithoutRepeatingIt() {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> new Finding(CredentialType.API_KEY, "App.java", 1, 80, "sunflower",
+                        risk(50), "fingerprint"));
+
+        assertFalse(error.getMessage().contains("sunflower"));
+    }
+
     private static Finding finding(int lineNumber, int riskScore) {
-        return new Finding(CredentialType.API_KEY, "src/App.java", lineNumber,
+        return new Finding(CredentialType.API_KEY, "src/App.java", lineNumber, 80, Finding.MASK,
                 risk(riskScore), "test-fingerprint");
     }
 

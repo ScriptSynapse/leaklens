@@ -17,8 +17,9 @@ import com.leaklens.scanner.ScanOptions;
  *
  * @param scanOptions  which files are scanned
  * @param reportFolder folder that is suggested when saving a report
+ * @param theme        colours of the interface
  */
-public record Settings(ScanOptions scanOptions, Path reportFolder) {
+public record Settings(ScanOptions scanOptions, Path reportFolder, Theme theme) {
 
     public static final int MAXIMUM_FILE_SIZE_MB = 20;
 
@@ -29,7 +30,8 @@ public record Settings(ScanOptions scanOptions, Path reportFolder) {
     public static Settings defaults() {
         Path home = Path.of(System.getProperty("user.home"));
         Path documents = home.resolve("Documents");
-        return new Settings(ScanOptions.defaults(), Files.isDirectory(documents) ? documents : home);
+        return new Settings(ScanOptions.defaults(), Files.isDirectory(documents) ? documents : home,
+                Theme.DARK);
     }
 
     /**
@@ -40,9 +42,17 @@ public record Settings(ScanOptions scanOptions, Path reportFolder) {
      *                     contain spaces
      * @param megabytes    largest file to scan
      * @param reportFolder full path of a folder
+     * @param theme        colours of the interface, which are chosen and not typed
      */
     public static Settings parse(String extensions, String folders, String megabytes,
-            String reportFolder) throws SettingsException {
+            String reportFolder, Theme theme) throws SettingsException {
+        return new Settings(parseScanOptions(extensions, folders, megabytes),
+                parseFolder(reportFolder), theme);
+    }
+
+    /** Creates only the part that decides which files are scanned. */
+    public static ScanOptions parseScanOptions(String extensions, String folders, String megabytes)
+            throws SettingsException {
         Set<String> types = split(extensions, "[\\s,;]+").stream()
                 .map(type -> type.replaceFirst("^\\*?\\.", ""))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -63,8 +73,11 @@ public record Settings(ScanOptions scanOptions, Path reportFolder) {
                         "Enter only a name such as build, not a path.");
             }
         }
-        return new Settings(new ScanOptions(types, skipped, parseSize(megabytes)),
-                parseFolder(reportFolder));
+        return new ScanOptions(types, skipped, parseSize(megabytes));
+    }
+
+    public Settings withTheme(Theme newTheme) {
+        return new Settings(scanOptions, reportFolder, newTheme);
     }
 
     public String extensionsText() {

@@ -46,5 +46,5 @@
         </VBox>
     </HBox>
     <Label fx:id="hint" styleClass="muted" wrapText="true" minHeight="-Infinity"/>
-    <TableView fx:id="table" VBox.vgrow="ALWAYS"/>
+    <TableView fx:id="table" accessibleText="Changes" VBox.vgrow="ALWAYS"/>
 </VBox>

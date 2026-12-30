@@ -1,0 +1,74 @@
+# Installation guide
+
+LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, so you do not have to install Java.
+
+- [Install](#install)
+- [Where things are](#where-things-are)
+- [Update](#update)
+- [Uninstall](#uninstall)
+- [Build the installer yourself](#build-the-installer-yourself)
+
+## Install
+
+1. Get `LEAKLENS-2.0.0.exe`. If you have the source code, you can [build it yourself](#build-the-installer-yourself).
+2. If you also have the file `LEAKLENS-2.0.0.exe.sha256`, check that the installer is unchanged. This command must show the same value as the file:
+
+   ```powershell
+   Get-FileHash .\LEAKLENS-2.0.0.exe -Algorithm SHA256
+   ```
+
+3. Open the installer. Windows may show **Windows protected your PC**, because the installer has no paid digital signature. If you built it yourself or its SHA-256 value matches, select **More info**, then **Run anyway**.
+4. Read and accept the license, then select **Install**. You do not need administrator rights.
+5. Open **LEAKLENS** from the desktop or the Start menu.
+
+The first start creates an empty scan history. If you used version 1, LEAKLENS copies its history instead and leaves the original as it is.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Program | `%LOCALAPPDATA%\Programs\LEAKLENS` |
+| Scan history, settings and key | `%LOCALAPPDATA%\LEAKLENS` |
+| Shortcuts | Desktop, and the folder **LEAKLENS** in the Start menu |
+
+Paste a path into the address bar of File Explorer to open it. LEAKLENS is installed only for your Windows account.
+
+To back up your history, close LEAKLENS and copy the folder `%LOCALAPPDATA%\LEAKLENS`. Always keep the database and `fingerprint.key` together.
+
+## Update
+
+Close LEAKLENS and run the newer installer. It replaces the program and keeps your history and settings. An older version cannot open a history that a newer one has upgraded.
+
+## Uninstall
+
+1. Close LEAKLENS.
+2. Open **Settings > Apps > Installed apps** in Windows.
+3. Find **LEAKLENS**, open its menu and select **Uninstall**.
+
+This removes the program and its shortcuts, but keeps your history, so it is there if you install LEAKLENS again. To delete your history too, delete the folder `%LOCALAPPDATA%\LEAKLENS`. This cannot be undone.
+
+If you still have the folder `.leaklens` from version 1 in your user folder, LEAKLENS copies that history again the next time it starts without its own.
+
+## Build the installer yourself
+
+You need Windows and:
+
+- [JDK 21](https://adoptium.net/temurin/releases/?version=21), with `JAVA_HOME` pointing to it
+- [Maven 3.9 or later](https://maven.apache.org/download.cgi), with its `bin` folder on `PATH`
+- [WiX 3.14](https://github.com/wixtoolset/wix3/releases), unpacked from `wix314-binaries.zip` into a folder of its own. Java 21 needs WiX 3, not a later version
+
+Run this in the project folder, with your own WiX folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 -WixFolder C:\tools\wix314
+```
+
+The script runs all tests, then builds the installer and its SHA-256 file in `target\installer`. `-ExecutionPolicy Bypass` lets this one script run without changing your Windows settings.
+
+| Option | Purpose |
+|---|---|
+| `-WixFolder` | The folder that contains `candle.exe` and `light.exe` |
+| `-Maven` | The full path of `mvn.cmd`, if Maven is not on `PATH` |
+| `-SkipTests` | Builds without running the tests |
+
+For a new version, change `<version>` in `pom.xml` first. It must be three numbers, such as `2.1.0`.

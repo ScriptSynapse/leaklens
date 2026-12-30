@@ -9,7 +9,7 @@ class SilentListener implements ScanListener {
     }
 
     @Override
-    public void onAnalysis(int filesAnalysed, int totalFiles) {
+    public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
         // Not needed.
     }
 }

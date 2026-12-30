@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.*?>
 
 <ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fitToWidth="true" hbarPolicy="NEVER">
     <VBox styleClass="screen">
         <VBox>
             <Label text="Settings" styleClass="screen-title"/>
-            <Label text="Changes apply to new scans. Saved scans stay as they are." styleClass="muted"/>
+            <Label text="Changes to scanning apply to new scans. Saved scans stay as they are." styleClass="muted"/>
+        </VBox>
+        <VBox styleClass="panel, form" maxWidth="820">
+            <Label text="Theme" labelFor="$themeChoice" styleClass="details-heading"/>
+            <ComboBox fx:id="themeChoice" prefWidth="160"/>
         </VBox>
         <VBox styleClass="panel, form" maxWidth="820">
             <Label text="File types to scan" labelFor="$extensionsField" styleClass="details-heading"/>
@@ -26,15 +32,38 @@
             <Label fx:id="message" styleClass="error-message" wrapText="true"/>
             <HBox spacing="8" alignment="CENTER_LEFT">
                 <Button fx:id="saveButton" text="Save settings" onAction="#save" styleClass="primary" minWidth="-Infinity"/>
-                <Button fx:id="defaultsButton" text="Fill in defaults" onAction="#restoreDefaults" minWidth="-Infinity"/>
                 <Label fx:id="status" styleClass="muted"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="resetButton" text="Reset all settings..." onAction="#reset" minWidth="-Infinity"/>
             </HBox>
         </VBox>
         <VBox styleClass="panel, form" maxWidth="820">
-            <Label text="Where your data is" styleClass="details-heading"/>
-            <Label fx:id="dataFolder" wrapText="true"/>
-            <Label text="This folder holds the scan history, these settings and the key that recognises secrets between scans. If the key is lost, old findings can no longer be matched." styleClass="muted" wrapText="true"/>
+            <Label text="Database" styleClass="details-heading"/>
+            <Label fx:id="databaseFile" wrapText="true"/>
+            <Label text="Your scan history is kept in this file. Its folder also holds these settings and the key that recognises secrets between scans. If the key is lost, old findings can no longer be matched." styleClass="muted" wrapText="true"/>
             <Button text="Open folder" onAction="#openDataFolder"/>
+        </VBox>
+        <VBox fx:id="aboutPanel" styleClass="panel, form" maxWidth="820">
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <ImageView fitWidth="40" fitHeight="40" smooth="true"><Image url="@/icons/leaklens.png" requestedWidth="80" requestedHeight="80" smooth="true"/></ImageView>
+                <Label text="About LEAKLENS" styleClass="section-title"/>
+            </HBox>
+            <Label text="LEAKLENS finds passwords, API keys and other credentials left in source code, explains how risky each one is, and follows it until it is fixed." wrapText="true"/>
+            <GridPane hgap="14" vgap="6">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="-Infinity"/>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="0"/>
+                </columnConstraints>
+                <Label text="Version" styleClass="muted"/>
+                <Label fx:id="version" GridPane.columnIndex="1"/>
+                <Label text="Runs on" styleClass="muted" GridPane.rowIndex="1"/>
+                <Label fx:id="runtime" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                <Label text="Built with" styleClass="muted" GridPane.rowIndex="2"/>
+                <Label text="SQLite, Apache PDFBox" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                <Label text="License" styleClass="muted" GridPane.rowIndex="3"/>
+                <Label text="MIT License" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+            </GridPane>
+            <Label text="Everything stays on this computer. LEAKLENS opens no network connections and never stores the credentials it finds." styleClass="muted" wrapText="true"/>
         </VBox>
     </VBox>
 </ScrollPane>

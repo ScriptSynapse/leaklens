@@ -57,8 +57,10 @@ public class ReportService {
             }
             Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            deleteQuietly(temporary);
             throw new ReportException("The report could not be saved.", e);
+        } finally {
+            // It only still exists if something went wrong, which may also be an unexpected error.
+            deleteQuietly(temporary);
         }
     }
 

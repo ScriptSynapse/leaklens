@@ -12,6 +12,7 @@ import java.util.Map;
  * @param id                 database key
  * @param projectId          database key of the scanned project
  * @param projectName        name of the scanned project
+ * @param status             how the scan ended. Only a completed scan can have findings
  * @param startedAt          when the scan began
  * @param finishedAt         when the scan ended
  * @param filesScanned       number of files analysed
@@ -20,8 +21,8 @@ import java.util.Map;
  * @param ignoredCandidates  matches dismissed as harmless
  * @param findingsBySeverity number of findings in every severity band
  */
-public record ScanSummary(long id, long projectId, String projectName, Instant startedAt,
-        Instant finishedAt, int filesScanned, int filesSkipped, long bytesScanned,
+public record ScanSummary(long id, long projectId, String projectName, ScanStatus status,
+        Instant startedAt, Instant finishedAt, int filesScanned, int filesSkipped, long bytesScanned,
         int ignoredCandidates, Map<Severity, Integer> findingsBySeverity) {
 
     public ScanSummary {

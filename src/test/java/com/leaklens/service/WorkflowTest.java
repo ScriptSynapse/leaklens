@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.leaklens.SyntheticProjects;
 import com.leaklens.config.Settings;
+import com.leaklens.config.Theme;
 import com.leaklens.model.CredentialType;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.ScanChange;
@@ -75,7 +76,7 @@ class WorkflowTest {
     void appliesSavedSettingsToTheNextScan() throws Exception {
         Path project = SyntheticProjects.copy("online-shop", folder);
         ApplicationServices services = open();
-        services.settings().save(Settings.parse("yml js", "", "1", folder.toString()));
+        services.settings().save(Settings.parse("yml js", "", "1", folder.toString(), Theme.DARK));
 
         ScanSummary scan = scan(open(), project);
 

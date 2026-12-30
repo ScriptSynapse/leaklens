@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import com.leaklens.exception.DatabaseException;
+import com.leaklens.model.CredentialType;
 import com.leaklens.model.Finding;
+import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
@@ -33,6 +35,7 @@ class FindingsController implements Screen {
     private static final int SCAN_CHOICES = 200;
     private static final Choice<ScanSummary> LATEST =
             new Choice<>("Latest scan of every project", null);
+    private static final Choice<CredentialType> ALL_TYPES = new Choice<>("All types", null);
     private static final Choice<Severity> ALL_SEVERITIES = new Choice<>("All severities", null);
     private static final Choice<Predicate<Finding>> ALL_STATUSES =
             new Choice<>("All statuses", finding -> true);
@@ -49,11 +52,15 @@ class FindingsController implements Screen {
 
     /** Scan to show, or null for the latest scan of every project. */
     private Long selectedScanId;
+    /** A finding to select once the scan it belongs to is loaded. */
+    private ScannedFinding findingToSelect;
     /** True while the list of scans is being replaced, which is not a choice by the user. */
     private boolean updatingScans;
 
     @FXML
     private ComboBox<Choice<ScanSummary>> scanChoice;
+    @FXML
+    private ComboBox<Choice<CredentialType>> typeChoice;
     @FXML
     private ComboBox<Choice<Severity>> severityChoice;
     @FXML
@@ -69,15 +76,23 @@ class FindingsController implements Screen {
     @FXML
     private TableView<ScannedFinding> table;
 
-    FindingsController(HistoryService history, Background background) {
+    FindingsController(HistoryService history, Background background,
+            Notifications notifications) {
         this.history = history;
         this.background = background;
-        this.details = new FindingDetailsController(history, background, this::showDecision);
+        this.details = new FindingDetailsController(history, background, notifications,
+                this::showDecision);
     }
 
     @FXML
     private void initialize() {
         Views.hideWhenEmpty(message);
+        typeChoice.getItems().add(ALL_TYPES);
+        for (CredentialType type : CredentialType.values()) {
+            typeChoice.getItems().add(new Choice<>(type.displayName(), type));
+        }
+        typeChoice.setValue(ALL_TYPES);
+        typeChoice.valueProperty().addListener(observable -> applyFilter());
         severityChoice.getItems().add(ALL_SEVERITIES);
         for (Severity severity : Severity.values()) {
             severityChoice.getItems().add(choiceOf(severity));
@@ -114,12 +129,22 @@ class FindingsController implements Screen {
         clearFilter();
     }
 
+    /** Shows a finding in its scan, whatever was filtered before. */
+    void selectFinding(ScannedFinding finding) {
+        selectScan(finding.scan());
+        findingToSelect = finding;
+    }
+
     /** Chooses what the next refresh will show. */
     void selectNeedingAction(Severity severity) {
         selectedScanId = null;
         clearFilter();
         severityChoice.setValue(choiceOf(severity));
         statusChoice.setValue(NEEDS_ACTION);
+    }
+
+    boolean hasUnsavedChanges() {
+        return details.hasUnsavedChanges();
     }
 
     @Override
@@ -129,6 +154,7 @@ class FindingsController implements Screen {
 
     @FXML
     private void clearFilter() {
+        typeChoice.setValue(ALL_TYPES);
         severityChoice.setValue(ALL_SEVERITIES);
         statusChoice.setValue(ALL_STATUSES);
         searchField.clear();
@@ -140,11 +166,19 @@ class FindingsController implements Screen {
                 TableColumns.addFindingColumns(table, ScannedFinding::finding);
         TableColumn<ScannedFinding, String> project =
                 TableColumns.text("Project", 95, item -> item.scan().projectName());
-        // In a narrow window the details panel still names the project.
+        // In a narrow window the details panel still shows the values that are left out here.
         project.setMinWidth(98);
-        project.visibleProperty().bind(table.widthProperty().greaterThan(650));
+        project.visibleProperty().bind(table.widthProperty().greaterThan(740));
+        TableColumn<ScannedFinding, Integer> confidence =
+                TableColumns.confidence(ScannedFinding::finding);
+        confidence.visibleProperty().bind(table.widthProperty().greaterThan(580));
+        table.getColumns().add(2, confidence);
         table.getColumns().add(project);
         table.getColumns().add(TableColumns.status(ScannedFinding::finding));
+        TableColumn<ScannedFinding, String> id = TableColumns.fixWidth(TableColumns.text("ID", 88,
+                item -> FindingKey.of(item.finding()).reference()));
+        id.visibleProperty().bind(table.widthProperty().greaterThan(840));
+        table.getColumns().add(0, id);
 
         SortedList<ScannedFinding> sorted = new SortedList<>(filtered);
         sorted.comparatorProperty().bind(table.comparatorProperty());
@@ -182,7 +216,9 @@ class FindingsController implements Screen {
 
     private void showFindings(List<ScannedFinding> loaded) {
         message.setText("");
-        ScannedFinding previous = table.getSelectionModel().getSelectedItem();
+        ScannedFinding previous = findingToSelect != null
+                ? findingToSelect : table.getSelectionModel().getSelectedItem();
+        findingToSelect = null;
         findings.setAll(loaded);
         applyFilter();
         // The loaded objects are new, so the earlier selection is found by its content.
@@ -192,7 +228,10 @@ class FindingsController implements Screen {
                     .filter(item -> item.sharesDecisionWith(previous)
                             && item.finding().getLineNumber() == previous.finding().getLineNumber())
                     .findFirst()
-                    .ifPresent(item -> table.getSelectionModel().select(item));
+                    .ifPresent(item -> {
+                        table.getSelectionModel().select(item);
+                        table.scrollTo(item);
+                    });
         }
     }
 
@@ -201,17 +240,21 @@ class FindingsController implements Screen {
     }
 
     private void applyFilter() {
+        CredentialType type = typeChoice.getValue().value();
         Severity severity = severityChoice.getValue().value();
         Predicate<Finding> status = statusChoice.getValue().value();
         String search = searchField.getText().strip().toLowerCase(Locale.ROOT);
-        filtered.setPredicate(item -> (severity == null || item.finding().getSeverity() == severity)
+        filtered.setPredicate(item -> (type == null || item.finding().getType() == type)
+                && (severity == null || item.finding().getSeverity() == severity)
                 && status.test(item.finding())
                 && TableColumns.matches(item, search));
         countLabel.setText(filtered.size() == findings.size()
                 ? Formats.count(findings.size(), "finding")
                 : Formats.number(filtered.size()) + " of " + Formats.count(findings.size(), "finding"));
-        table.setPlaceholder(new Label(findings.isEmpty()
-                ? "No findings in this scan" : "No findings match these filters"));
+        boolean noScans = scanChoice.getItems().size() <= 1; // Only "Latest scan" is there.
+        table.setPlaceholder(new Label(noScans ? "No scans yet. Scan a folder to see its findings."
+                : findings.isEmpty() ? "No findings in this scan"
+                : "No findings match these filters"));
     }
 
     /** Called after a decision is saved. One decision can cover several rows. */
@@ -224,6 +267,9 @@ class FindingsController implements Screen {
         }
         applyFilter();
         table.refresh();
+        if (table.getItems().stream().noneMatch(item -> item.sharesDecisionWith(saved))) {
+            details.notifyHidden(saved);
+        }
     }
 
     private static Choice<Severity> choiceOf(Severity severity) {

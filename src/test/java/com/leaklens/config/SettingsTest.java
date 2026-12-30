@@ -23,7 +23,7 @@ class SettingsTest {
     @Test
     void understandsDifferentWaysOfWritingLists() throws Exception {
         Settings settings = Settings.parse(" .java, *.PY;env\nenv ", "Build,\n my folder ,,", " 5 ",
-                folder.toString());
+                folder.toString(), Theme.DARK);
 
         assertEquals(Set.of("java", "py", "env"), settings.scanOptions().extensions());
         assertEquals(Set.of("build", "my folder"), settings.scanOptions().excludedDirectories());
@@ -35,7 +35,7 @@ class SettingsTest {
             "java, build, 21", "java, build, five", "java, build, ''"})
     void explainsInvalidValues(String extensions, String folders, String size) {
         SettingsException problem = assertThrows(SettingsException.class,
-                () -> Settings.parse(extensions, folders, size, folder.toString()));
+                () -> Settings.parse(extensions, folders, size, folder.toString(), Theme.DARK));
 
         assertTrue(problem.suggestion().startsWith("Enter"));
     }
@@ -43,14 +43,15 @@ class SettingsTest {
     @Test
     void rejectsAReportFolderWithoutAFullPath() {
         for (String path : new String[] {"", "reports", "bad\0path"}) {
-            assertThrows(SettingsException.class, () -> Settings.parse("java", "", "5", path));
+            assertThrows(SettingsException.class, () -> Settings.parse("java", "", "5", path, Theme.DARK));
         }
     }
 
     @Test
     void remembersSettingsAfterARestart() throws Exception {
         Path file = folder.resolve("settings.properties");
-        Settings settings = Settings.parse("java ü", "", "7", folder.resolve("Bücher").toString());
+        Settings settings = Settings.parse("java ü", "", "7", folder.resolve("Bücher").toString(),
+                Theme.LIGHT);
 
         new SettingsStore(file).save(settings);
 
@@ -68,6 +69,22 @@ class SettingsTest {
 
             assertEquals(Settings.defaults(), store.current());
             assertTrue(store.problem().isPresent());
+        }
+    }
+
+    @Test
+    void keepsSettingsFromBeforeThemesExisted() throws Exception {
+        Path file = folder.resolve("settings.properties");
+        new SettingsStore(file).save(Settings.parse("java", "", "7", folder.toString(), Theme.LIGHT));
+        String saved = Files.readString(file);
+
+        for (String theme : new String[] {"", "interface.theme=purple"}) {
+            Files.writeString(file, saved.replace("interface.theme=light", theme));
+            SettingsStore store = new SettingsStore(file);
+
+            assertTrue(store.problem().isEmpty());
+            assertEquals("7", store.current().megabytesText());
+            assertEquals(Theme.DARK, store.current().theme());
         }
     }
 }

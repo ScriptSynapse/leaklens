@@ -21,6 +21,7 @@ import com.leaklens.analysis.ExposureContext;
 import com.leaklens.analysis.Fingerprinter;
 import com.leaklens.analysis.RiskCalculator;
 import com.leaklens.detection.Candidate;
+import com.leaklens.detection.CredentialMask;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.InvalidDirectoryException;
 import com.leaklens.exception.ScanCancelledException;
@@ -85,13 +86,16 @@ public class ScanService {
             }
             // Results are collected in file order, so every scan reports them the same way.
             List<FileAnalysis> analyses = new ArrayList<>();
+            int findings = 0;
             for (Future<FileAnalysis> future : pending) {
                 // get() does not notice an interruption when its result is already available.
                 if (Thread.currentThread().isInterrupted()) {
                     throw new ScanCancelledException();
                 }
-                analyses.add(future.get());
-                listener.onAnalysis(analyses.size(), files.size());
+                FileAnalysis analysis = future.get();
+                analyses.add(analysis);
+                findings += analysis.exposures().size();
+                listener.onAnalysis(analyses.size(), files.size(), findings);
             }
             return analyses;
         } catch (InterruptedException e) {
@@ -119,6 +123,7 @@ public class ScanService {
             if (context.isPresent()) {
                 exposures.add(new Exposure(candidate.type(), file.relativePath(),
                         source.lineNumberAt(candidate.start()), context.get(),
+                        CredentialMask.preview(candidate),
                         fingerprinter.fingerprint(candidate.value())));
             } else {
                 ignored++;
@@ -138,7 +143,8 @@ public class ScanService {
         }
         return exposures.stream()
                 .map(exposure -> new Finding(exposure.type(), exposure.relativePath(),
-                        exposure.lineNumber(),
+                        exposure.lineNumber(), exposure.context().confidence(),
+                        exposure.maskedPreview(),
                         riskCalculator.assess(exposure.type(), exposure.context(),
                                 new ExposureContext(occurrences.get(exposure.fingerprint()),
                                         versionControlled)),
@@ -164,9 +170,9 @@ public class ScanService {
         return new DiscoveryResult(discovery.rootDirectory(), scanned, skipped);
     }
 
-    /** A likely credential, already reduced to its fingerprint. */
+    /** A likely credential, already reduced to its preview and fingerprint. */
     private record Exposure(CredentialType type, String relativePath, int lineNumber,
-            ContextAssessment context, String fingerprint) {
+            ContextAssessment context, String maskedPreview, String fingerprint) {
     }
 
     private record FileAnalysis(SourceFile file, boolean readable, List<Exposure> exposures,

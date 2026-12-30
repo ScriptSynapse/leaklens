@@ -19,9 +19,11 @@ import com.leaklens.model.AuditEntry;
 import com.leaklens.model.Finding;
 import com.leaklens.model.FindingKey;
 import com.leaklens.model.FindingStatus;
+import com.leaklens.model.Project;
 import com.leaklens.model.SavedProject;
 import com.leaklens.model.ScanComparison;
 import com.leaklens.model.ScanResult;
+import com.leaklens.model.ScanStatus;
 import com.leaklens.model.ScanSummary;
 import com.leaklens.model.ScannedFinding;
 import com.leaklens.model.Sightings;
@@ -58,6 +60,19 @@ public class HistoryService {
         });
     }
 
+    /** Records a scan that did not complete. It has no findings, as it did not see every file. */
+    public void saveUnfinished(Project project, Instant startedAt, int filesAnalysed,
+            ScanStatus status) throws DatabaseException {
+        database.inTransaction(daos -> {
+            Instant now = Instant.now();
+            long projectId = daos.projects().findOrCreate(project, now).id();
+            daos.scans().insertUnfinished(projectId, status, startedAt, now, filesAnalysed);
+            daos.auditLogs().insert(projectId, AuditAction.SCAN_STOPPED,
+                    project.name() + ": " + status.displayName(), now);
+            return null;
+        });
+    }
+
     public Optional<SavedProject> findProject(long projectId) throws DatabaseException {
         return database.inTransaction(daos -> daos.projects().findById(projectId));
     }
@@ -66,14 +81,24 @@ public class HistoryService {
         return database.inTransaction(daos -> daos.projects().findAll());
     }
 
-    /** Returns every scan of one project, newest first. */
+    /** Returns every completed scan of one project, newest first. */
     public List<ScanSummary> findScans(long projectId) throws DatabaseException {
         return database.inTransaction(daos -> daos.scans().findByProject(projectId));
     }
 
-    /** Returns the latest scans of all projects, newest first. */
+    /** Returns the latest completed scans of all projects, newest first. */
     public List<ScanSummary> findRecentScans(int limit) throws DatabaseException {
         return database.inTransaction(daos -> daos.scans().findRecent(limit));
+    }
+
+    /** Counts all completed scans that are saved. */
+    public int countScans() throws DatabaseException {
+        return database.inTransaction(daos -> daos.scans().countCompleted());
+    }
+
+    /** Returns the latest scans of all projects, including those that did not complete. */
+    public List<ScanSummary> findScanLog(int limit) throws DatabaseException {
+        return database.inTransaction(daos -> daos.scans().findRecentWithUnfinished(limit));
     }
 
     /** Returns a scan's findings, highest risk first, with the user's latest decisions. */
@@ -81,7 +106,7 @@ public class HistoryService {
         return database.inTransaction(daos -> daos.findings().findByScan(scanId));
     }
 
-    /** Returns the newest scan of each project. */
+    /** Returns the newest completed scan of each project. */
     public List<ScanSummary> findLatestScans() throws DatabaseException {
         return database.inTransaction(daos -> daos.scans().findLatestOfEachProject());
     }
@@ -216,6 +241,12 @@ public class HistoryService {
                     project.get().project().name(), Instant.now());
             return true;
         });
+    }
+
+    /** Returns the user's latest decisions about findings, newest first. */
+    public List<AuditEntry> findDecisions(int limit) throws DatabaseException {
+        return database.inTransaction(
+                daos -> daos.auditLogs().findRecent(AuditAction.FINDING_UPDATED, limit));
     }
 
     /** Returns the latest audit log entries, newest first. */

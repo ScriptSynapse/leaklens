@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ProgressBar?>
@@ -9,38 +12,60 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="screen">
-    <VBox>
-        <Label text="New scan" styleClass="screen-title"/>
-        <Label text="Files are only read on this computer. They are never uploaded, run or changed." styleClass="muted"/>
-    </VBox>
-    <VBox styleClass="panel" maxWidth="820">
-        <Label text="Project folder" labelFor="$folderField" styleClass="section-title"/>
-        <HBox spacing="8">
-            <TextField fx:id="folderField" promptText="Choose a folder or type its path" onAction="#startScan" HBox.hgrow="ALWAYS"/>
-            <Button fx:id="browseButton" text="Browse..." onAction="#chooseFolder" minWidth="-Infinity"/>
-            <Button fx:id="startButton" text="Start scan" onAction="#startScan" styleClass="primary" minWidth="-Infinity"/>
-        </HBox>
-        <Label fx:id="message" styleClass="error-message" wrapText="true"/>
-    </VBox>
-    <StackPane maxWidth="820" alignment="TOP_LEFT">
-        <VBox fx:id="progressPanel" visible="false" styleClass="panel" maxHeight="-Infinity">
-            <Label fx:id="progressLabel"/>
-            <ProgressBar fx:id="progressBar" maxWidth="Infinity"/>
-            <Button fx:id="cancelButton" text="Cancel scan" onAction="#cancelScan"/>
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fitToWidth="true" hbarPolicy="NEVER">
+    <VBox styleClass="screen">
+        <VBox>
+            <Label text="New scan" styleClass="screen-title"/>
+            <Label text="Files are only read on this computer. They are never uploaded, run or changed." styleClass="muted"/>
         </VBox>
-        <VBox fx:id="resultPanel" visible="false" styleClass="panel" maxHeight="-Infinity">
-            <Label fx:id="resultTitle" styleClass="section-title"/>
-            <Label fx:id="resultSummary"/>
-            <FlowPane fx:id="resultSeverities" hgap="28" vgap="8" styleClass="result-severities"/>
-            <Label fx:id="resultChanges" wrapText="true"/>
-            <Label fx:id="resultTypes" styleClass="muted" wrapText="true"/>
-            <Label fx:id="resultIgnored" styleClass="muted" wrapText="true"/>
-            <Label fx:id="resultSkipped" styleClass="muted" wrapText="true"/>
+        <VBox styleClass="panel" maxWidth="820">
+            <Label text="Project folder" labelFor="$folderField" styleClass="section-title"/>
             <HBox spacing="8">
-                <Button fx:id="viewFindingsButton" text="View findings" onAction="#openFindings" styleClass="primary"/>
-                <Button fx:id="compareButton" text="Compare with previous" onAction="#openComparison"/>
+                <TextField fx:id="folderField" promptText="Choose a folder or type its path" onAction="#startScan" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="browseButton" text="Browse..." onAction="#chooseFolder" minWidth="-Infinity"/>
+                <Button fx:id="startButton" text="Start scan" onAction="#startScan" styleClass="primary" minWidth="-Infinity"/>
             </HBox>
+            <CheckBox fx:id="optionsBox" text="Use different options for this scan"/>
+            <VBox fx:id="optionsPanel" styleClass="form">
+                <Label text="File types to scan" labelFor="$extensionsField" styleClass="details-heading"/>
+                <TextArea fx:id="extensionsField" wrapText="true" prefRowCount="1" minHeight="40"/>
+                <Label text="Folders to skip" labelFor="$foldersField" styleClass="details-heading"/>
+                <TextArea fx:id="foldersField" wrapText="true" prefRowCount="1" minHeight="40"/>
+                <Label text="Largest file to scan, in MB" labelFor="$sizeField" styleClass="details-heading"/>
+                <TextField fx:id="sizeField" maxWidth="100"/>
+                <Label text="Your saved settings stay as they are. If a scan skips more files, earlier findings can look as if they were gone." styleClass="muted" wrapText="true"/>
+            </VBox>
+            <Label fx:id="message" styleClass="error-message" wrapText="true"/>
         </VBox>
-    </StackPane>
-</VBox>
+        <StackPane maxWidth="820" alignment="TOP_LEFT">
+            <VBox fx:id="progressPanel" visible="false" styleClass="panel" maxHeight="-Infinity">
+                <Label fx:id="progressLabel" styleClass="section-title"/>
+                <HBox styleClass="stat-strip">
+                    <VBox styleClass="stat, stat-first" minWidth="220">
+                        <Label fx:id="filesCount" styleClass="stat-value"/>
+                        <Label fx:id="filesLabel" styleClass="muted"/>
+                    </VBox>
+                    <VBox styleClass="stat" minWidth="220">
+                        <Label fx:id="findingsCount" styleClass="stat-value"/>
+                        <Label text="Potential credentials so far" styleClass="muted"/>
+                    </VBox>
+                </HBox>
+                <ProgressBar fx:id="progressBar" maxWidth="Infinity"/>
+                <Button fx:id="cancelButton" text="Cancel scan" onAction="#cancelScan"/>
+            </VBox>
+            <VBox fx:id="resultPanel" visible="false" styleClass="panel" maxHeight="-Infinity">
+                <Label fx:id="resultTitle" styleClass="section-title"/>
+                <Label fx:id="resultSummary"/>
+                <FlowPane fx:id="resultSeverities" hgap="28" vgap="8" styleClass="result-severities"/>
+                <Label fx:id="resultChanges" wrapText="true"/>
+                <Label fx:id="resultTypes" styleClass="muted" wrapText="true"/>
+                <Label fx:id="resultIgnored" styleClass="muted" wrapText="true"/>
+                <Label fx:id="resultSkipped" styleClass="muted" wrapText="true"/>
+                <HBox spacing="8">
+                    <Button fx:id="viewFindingsButton" text="View findings" onAction="#openFindings" styleClass="primary"/>
+                    <Button fx:id="compareButton" text="Compare with previous" onAction="#openComparison"/>
+                </HBox>
+            </VBox>
+        </StackPane>
+    </VBox>
+</ScrollPane>

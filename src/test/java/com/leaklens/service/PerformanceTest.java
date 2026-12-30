@@ -84,7 +84,7 @@ class PerformanceTest {
     private ScanResult largeScan(int number) {
         List<Finding> findings = new ArrayList<>();
         for (int i = number; i < number + FINDINGS; i++) {
-            findings.add(new Finding(CredentialType.PASSWORD, "src/file" + i + ".yml", 1,
+            findings.add(new Finding(CredentialType.PASSWORD, "src/file" + i + ".yml", 1, 80, Finding.MASK,
                     new RiskAssessment(List.of(new RiskFactor("Test", 50, 100, "test"))),
                     String.format("%064x", i)));
         }

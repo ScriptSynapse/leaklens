@@ -7,7 +7,9 @@ import java.time.Instant;
  *
  * @param createdAt when the change was made
  * @param action    kind of change
+ * @param project   name of the project, or empty if it is no longer saved
  * @param detail    what was changed; never contains a detected value
  */
-public record AuditEntry(Instant createdAt, AuditAction action, String detail) {
+public record AuditEntry(Instant createdAt, AuditAction action, String project,
+        String detail) {
 }

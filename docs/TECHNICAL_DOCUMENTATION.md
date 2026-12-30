@@ -1,6 +1,6 @@
 # LEAKLENS technical documentation
 
-This document explains how LEAKLENS 1.0.0 is built and why. To install and use it, start with the [README](../README.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
+This document explains how LEAKLENS 2.0.0 is built and why. To install and use it, see the [installation guide](INSTALLATION.md) and the [user guide](USER_GUIDE.md). To present it, use the [demonstration script](DEMO_SCRIPT.md).
 
 1. [Overview](#1-overview)
 2. [Architecture](#2-architecture)
@@ -15,8 +15,9 @@ This document explains how LEAKLENS 1.0.0 is built and why. To install and use i
 11. [Security](#11-security)
 12. [Java concepts](#12-java-concepts)
 13. [Testing](#13-testing)
-14. [Design decisions](#14-design-decisions)
-15. [Limits](#15-limits)
+14. [Packaging](#14-packaging)
+15. [Design decisions](#15-design-decisions)
+16. [Limits](#16-limits)
 
 ## 1. Overview
 
@@ -47,14 +48,14 @@ flowchart TD
 | Package | Main classes |
 |---|---|
 | `controller` | `MainController`, one controller for each screen, `Background`, `ScanTask` |
-| `service` | `ApplicationServices`, `ScanService`, `HistoryService`, `ReportService`, `NoteGuard` |
+| `service` | `ApplicationServices`, `ScanRunner`, `ScanService`, `HistoryService`, `ReportService`, `NoteGuard`, `DataFolder` |
 | `scanner` | `FileDiscoveryEngine`, `FileRule`, `SourceReader`, `DirectoryValidator` |
-| `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy` |
+| `detection` | `DetectionEngine`, `DetectionRule` and its subclasses, `PatternCatalog`, `Entropy`, `CredentialMask` |
 | `analysis` | `ContextAnalyzer`, `RiskCalculator`, `Fingerprinter`, `ScanComparator` |
 | `database` | `Database`, `SchemaManager`, `AbstractDao` and five DAOs |
 | `reports` | `ReportWriter`, `PdfReportWriter`, `CsvReportWriter` |
 | `remediation` | `RemediationAdvisor` |
-| `config` | `Settings`, `SettingsStore` |
+| `config` | `Settings`, `SettingsStore`, `Theme`, `WindowStateStore`, `AppInfo` |
 
 [`ApplicationServices`](../src/main/java/com/leaklens/service/ApplicationServices.java) creates the services and connects them. The controllers receive it and never run SQL themselves.
 
@@ -64,24 +65,26 @@ flowchart TD
 sequenceDiagram
     participant U as New Scan screen
     participant T as ScanTask
+    participant X as ScanRunner
     participant S as ScanService
     participant W as Worker threads (up to 4)
     participant H as HistoryService
     U->>T: start with the chosen folder
-    T->>S: scan(folder)
+    T->>X: run(folder)
+    X->>S: scan(folder)
     S->>S: find files and record skipped ones
     S->>W: one job for each file
     W->>W: read, detect, check context
-    W-->>S: fingerprints, never raw values
+    W-->>S: fingerprints and masked previews, never raw values
     S->>S: count repeated secrets and score findings
-    S-->>T: ScanResult
-    T->>H: save in one transaction
-    H-->>U: saved scan and changes since the previous one
+    S-->>X: ScanResult
+    X->>H: save in one transaction
+    X-->>U: saved scan and changes since the previous one
 ```
 
 - **Repeatable:** results are collected in file order, so scanning the same files twice gives the same report.
-- **Cancellable:** cancelling interrupts the thread. Discovery and analysis both check for this, and a cancelled scan saves nothing.
-- **Short-lived secrets:** a worker replaces each raw value with its fingerprint before it returns its result.
+- **Cancellable:** cancelling interrupts the thread. Discovery and analysis both check for this, and a cancelled scan saves no findings. `ScanRunner` only records that it was cancelled, or that it failed.
+- **Short-lived secrets:** a worker replaces each raw value with its fingerprint and a masked preview before it returns its result.
 
 ### Which files are scanned
 
@@ -90,7 +93,7 @@ sequenceDiagram
 - **Skipped files:** other file types, files over 5 MB, binary files and unreadable files.
 - **Links:** symbolic links and Windows junctions are reported but never followed, so a scan cannot leave the selected folder.
 
-Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the `.leaklens` folder.
+Every skipped file or folder is recorded with a reason. The types, folders and size limit can be changed on the Settings screen. They are saved in `settings.properties` in the data folder.
 
 ## 4. Detection
 
@@ -172,7 +175,7 @@ Scores are estimates. LEAKLENS never tests whether a credential works.
 
 ## 6. Database
 
-SQLite stores everything in one file, `leaklens.db`, in the `.leaklens` folder of the user's home folder.
+SQLite stores everything in one file, `leaklens.db`, in the data folder `%LOCALAPPDATA%\LEAKLENS`.
 
 ```mermaid
 erDiagram
@@ -190,6 +193,7 @@ erDiagram
     scans {
         INTEGER id PK
         INTEGER project_id FK
+        TEXT status
         INTEGER started_at
         INTEGER finished_at
         INTEGER files_scanned
@@ -203,6 +207,8 @@ erDiagram
         TEXT credential_type
         TEXT relative_path
         INTEGER line_number
+        INTEGER confidence
+        TEXT masked_preview
         INTEGER risk_score
         TEXT fingerprint
     }
@@ -232,17 +238,23 @@ erDiagram
     }
 ```
 
-**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+**Creating the database.** No setup is needed. On the first start, [`SchemaManager`](../src/main/java/com/leaklens/database/SchemaManager.java) runs [`schema.sql`](../src/main/resources/database/schema.sql) in one transaction followed by [`upgrade-2.sql`](../src/main/resources/database/upgrade-2.sql), and saves the schema version inside the file. A database made by a newer version is refused and left unchanged.
+
+**Upgrading.** The saved version shows which scripts still have to run. An older database is first copied to `leaklens-backup-v1.db`. All missing scripts then run in one transaction, so a failed upgrade changes nothing. If the backup fails, there is no upgrade. New databases run the same scripts, so both always have the same tables.
+
+**Data from version 1.** Version 1 used `.leaklens` in the user folder. [`DataFolder`](../src/main/java/com/leaklens/service/DataFolder.java) copies the key, the settings and then the database, once. The old folder is opened for reading only. The database is copied last, so an interrupted copy starts again the next time.
+
+**Unfinished scans.** A cancelled or failed scan has a row in `scans` but no findings. It is left out of every list, comparison and count of completed scans, where it would look like a clean project. Only `HistoryService.findScanLog` includes it, for the Scan History screen. There it can be deleted, but not opened, compared or reported.
 
 **Access.** Each table has a DAO, except `risk_factors`, which `FindingDao` handles together with findings. Values are always passed as parameters of prepared statements. A plain `Statement` is only used for the fixed text that creates the tables.
 
 **Transactions.** `Database.inTransaction` saves all changes or none. If another program is writing, it waits up to five seconds.
 
-**Constraints.** Foreign keys delete a project's scans and findings with it. `CHECK` constraints limit scores to 0 to 100 and only accept fingerprints of 64 hexadecimal characters, so the database itself would refuse a raw secret there.
+**Constraints.** Foreign keys delete a project's scans and findings with it. `CHECK` constraints limit scores to 0 to 100 and only accept fingerprints of 64 hexadecimal characters, so the database itself would refuse a raw secret there. A masked preview must end in eight dots.
 
 `remediations` belongs to a project and not to a scan. A decision therefore still applies when a later scan finds the same secret in the same file.
 
-`audit_logs` records saved scans, decisions, deletions and exported reports. No screen shows it, but any SQLite viewer can open it.
+`audit_logs` records saved and stopped scans, decisions, deletions and exported reports. The Remediation screen lists the decisions under **Activity**. Any SQLite viewer can show the rest.
 
 ## 7. History and remediation
 
@@ -258,6 +270,10 @@ Two findings are the same if they have the same fingerprint and the same file. T
 "No longer detected" does not mean safe. The file may have been skipped, for example after a change in the settings, and an exposed credential still has to be replaced.
 
 The Remediation screen looks at all scans together. It points out secrets that were found again after they were marked as Resolved, and secrets that disappeared while their status was still open.
+
+**Finding ID.** The short ID, such as `20A8DAB9`, is the start of a SHA-256 hash of the keyed fingerprint and the file path. It is the same in every scan and report, and it does not reveal the secret. Two findings could share one by chance, so the program compares full fingerprints instead.
+
+**Options for one scan.** New Scan can use other file types, skipped folders and sizes without changing the saved settings. A scan that covers fewer files can make earlier findings look as if they were gone, and the screen says so.
 
 The dashboard counts a finding as "to fix" while its status is Open or Under Review.
 
@@ -280,6 +296,18 @@ Each screen has an FXML file for its layout and a controller for its behaviour. 
 
 The window therefore never freezes, and an old query result cannot replace a newer one.
 
+### The window
+
+| Behaviour | How it works |
+|---|---|
+| Themes | `leaklens.css` holds the shapes and the dark colours. `light.css` is added after it and only replaces colours |
+| Window position | `WindowMemory` saves the size and position when LEAKLENS closes. They are ignored if that place is no longer on a screen |
+| One copy at a time | `SingleInstance` locks a file in the data folder. Windows releases the lock even after a crash. A second copy creates a small request file, the first copy shows its window, and the second one ends. No network port is used |
+| Closing | `MainController.findLosses` lists a running scan and unsaved changes. If there are any, LEAKLENS asks first, and Enter chooses "Keep open" |
+| Notifications | `Notifications` shows up to three short messages in the corner, only if the open screen does not show the same thing. They wait while LEAKLENS is in the background. Errors stay until they are closed |
+| Confirmations | Closing with unsaved work, deleting a scan and resetting the settings ask first, in the same kind of dialog. Enter chooses the button that changes nothing. Controllers ask through the `Questions` interface, so tests can answer |
+| Failed start | `Main` shows a message with Swing, because JavaFX itself may be what failed |
+
 ## 10. Error handling
 
 Every expected failure extends [`LeakLensException`](../src/main/java/com/leaklens/exception/LeakLensException.java), which requires a message and a suggestion.
@@ -294,7 +322,9 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | The settings file is damaged | The default settings are used and the Settings screen says so |
 | Settings contain invalid values | `SettingsException`, and nothing is saved |
 | A note contains a secret | `SecretInNoteException`, and nothing is saved |
-| Something unexpected | A general message without details, because the details could contain text from a scanned file |
+| Something unexpected | `MainController.reportUnexpected` shows a notification, and the window stays open. **Details** shows the kinds of error and the places in the code, which the user can copy |
+
+`LeakLensApp` installs a handler for errors that no other code caught, on any thread. `ErrorDetails` leaves out exception messages, both on the screen and in the console, because they could quote text from a scanned file.
 
 ## 11. Security
 
@@ -302,9 +332,9 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 |---|---|---|
 | Work locally, upload nothing | No code opens a network connection | Code review |
 | Never run scanned files | Files are only read, as text | Code review |
-| Never store raw secrets | Only fingerprints are saved, and notes are checked | `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
+| Never store raw secrets | Only fingerprints and masked previews are saved, and notes are checked | `CredentialMaskTest`, `WorkflowTest`, `HistoryServiceTest`, `NoteGuardTest` |
 | No secrets in logs | The application writes no logs, and `Candidate` hides its value when printed | `DetectionEngineTest` |
-| No secrets in error messages | Messages never include file contents | `NoteGuardTest`, `ErrorText` |
+| No secrets in error messages | Messages never include file contents, and unexpected errors are shown without their message | `NoteGuardTest`, `ErrorDetailsTest`, `MainViewTest` |
 | No secrets in reports | Reports are made from stored data only | `ReportServiceTest`, `WorkflowTest` |
 | Prepared SQL statements | All values are parameters | `HistoryServiceTest` |
 | Links and large files | Links are never followed, and size is checked again while reading | `FileDiscoveryEngineTest`, `SourceReaderTest` |
@@ -343,7 +373,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 
 ## 13. Testing
 
-`mvn test` runs 309 tests.
+`mvn test` runs 361 tests.
 
 | Tests | Check |
 |---|---|
@@ -352,6 +382,7 @@ Every expected failure extends [`LeakLensException`](../src/main/java/com/leakle
 | Sample projects | `SyntheticProjectsTest` checks exactly what is found in two invented projects |
 | Error handling | Locked and deleted files, a damaged or busy database, a damaged key or settings file, and cancelled scans |
 | Interface tests | `MainViewTest` uses every screen |
+| Upgrades | `UpgradeTest` opens a version 1 database, and `DataFolderTest` copies earlier data |
 | Performance | `PerformanceTest` fails if a large scan or a long history becomes much slower |
 
 To run one class:
@@ -367,7 +398,30 @@ Some details are worth knowing:
 - **Hostile input**, such as a megabyte of repeated quotation marks, must be scanned within a time limit.
 - **Interface tests** use the real screens without opening a window, and check that no label or button is cut off in the smallest window.
 
-## 14. Design decisions
+## 14. Packaging
+
+[`build-installer.ps1`](../packaging/build-installer.ps1) builds the installer from the source code.
+
+```mermaid
+flowchart LR
+    M["Maven<br/>tests, .jar and libraries"] --> I["jpackage<br/>program folder with Java"]
+    I --> W["jpackage and WiX<br/>.msi inside an .exe"]
+    W --> H["SHA-256 file"]
+```
+
+| Decision | Reason |
+|---|---|
+| The program folder is built first, and the installer from that folder | What is tested is what is installed |
+| Only the needed parts of Java are included | The installer is about 51 MB, and users do not need Java |
+| Installed for one user, in `%LOCALAPPDATA%\Programs\LEAKLENS` | No administrator rights are needed |
+| Program and data are in separate folders | Updating or uninstalling cannot delete the scan history. jpackage would normally use `%LOCALAPPDATA%\LEAKLENS`, which holds the data |
+| The upgrade code never changes | Windows recognises a newer version and replaces the old one |
+| One rule is added to the template of jpackage | Without it, WiX refuses to build, because nothing removes the folder `Programs`. Windows only removes it if it is empty |
+| The installer is not signed | A certificate costs money. Windows therefore warns about it, and users can check the SHA-256 value |
+
+The version comes from `pom.xml` and appears in the application, the installer and Windows. [`IconMaker`](../packaging/IconMaker.java) draws the icon in every size, so the window, shortcuts and installer look the same.
+
+## 15. Design decisions
 
 | Decision | Reason |
 |---|---|
@@ -375,12 +429,13 @@ Some details are worth knowing:
 | SQLite | No database server to install, and the data is one file |
 | Patterns in a properties file | They can be changed without changing code |
 | Fingerprints instead of encrypted secrets | Encrypted secrets could be decrypted. LEAKLENS only needs to recognise them |
+| A preview shows only the public start of a known format | Even two real characters or the length would help someone guess a password |
 | Decisions belong to a project | The user does not have to repeat them after each scan |
 | At most 4 scanning threads | Faster, while the computer stays usable |
 | No dependency injection framework | One class connects the services, which is enough for this size |
 | PDFBox | Java cannot create PDF files itself |
 
-## 15. Limits
+## 16. Limits
 
 - Finding every secret cannot be guaranteed, and some findings will be false alarms.
 - Only the current files are scanned, not the Git history.
@@ -391,4 +446,4 @@ Some details are worth knowing:
 - Values built from several joined strings are not reassembled, except private keys.
 - Algorithm names that look random can still be reported, normally as Low.
 
-Possible next steps are scanning the Git history, rules defined by the user, and an installer that does not need Maven.
+Possible next steps are scanning the Git history, rules defined by the user, and a digital signature for the installer.

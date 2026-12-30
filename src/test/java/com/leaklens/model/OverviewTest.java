@@ -1,6 +1,7 @@
 package com.leaklens.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
@@ -10,7 +11,8 @@ import org.junit.jupiter.api.Test;
 
 class OverviewTest {
 
-    private static final ScanSummary SCAN = new ScanSummary(1, 1, "shop", Instant.EPOCH, Instant.EPOCH,
+    private static final ScanSummary SCAN = new ScanSummary(1, 1, "shop", ScanStatus.COMPLETED,
+            Instant.EPOCH, Instant.EPOCH,
             10, 0, 0, 0, Map.of());
 
     @Test
@@ -26,10 +28,12 @@ class OverviewTest {
         assertEquals(2, overview.totalNeedingAction());
         assertEquals(2, overview.needsAction().get(Severity.CRITICAL));
         assertEquals(0, overview.needsAction().get(Severity.HIGH));
+        assertEquals(Severity.CRITICAL, overview.worstOpenSeverity().orElseThrow());
+        assertTrue(Overview.of(List.of(SCAN), List.of()).worstOpenSeverity().isEmpty());
     }
 
     private static ScannedFinding finding(int score, FindingStatus status) {
-        Finding finding = new Finding(CredentialType.API_KEY, "a.yml", 1,
+        Finding finding = new Finding(CredentialType.API_KEY, "a.yml", 1, 80, Finding.MASK,
                 new RiskAssessment(List.of(new RiskFactor("Test", score, 100, "test"))), "fingerprint");
         finding.setStatus(status);
         return new ScannedFinding(SCAN, finding);

@@ -117,7 +117,7 @@ class ScanServiceTest {
             }
 
             @Override
-            public void onAnalysis(int filesAnalysed, int totalFiles) {
+            public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
                 Thread.currentThread().interrupt();
             }
         };
@@ -230,7 +230,7 @@ class ScanServiceTest {
         }
 
         @Override
-        public void onAnalysis(int filesAnalysed, int totalFiles) {
+        public void onAnalysis(int filesAnalysed, int totalFiles, int findings) {
             events.add("analysed " + filesAnalysed + "/" + totalFiles);
         }
     }

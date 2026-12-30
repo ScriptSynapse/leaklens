@@ -1,0 +1,34 @@
+/*
+ * The light theme. It is added after leaklens.css and only replaces colours, so both themes
+ * always share the same shapes and sizes.
+ *
+ * Severity colours are darker than in the dark theme to stand out on white. They were checked
+ * for colour-blind readers. Yellow stays pale, so it depends on the severity's name beside it.
+ */
+.root {
+    -ll-background: #f1f2f4;
+    -ll-surface: #ffffff;
+    -ll-raised: #eceef1;
+    -ll-field: #ffffff;
+    -ll-hover: #e0e3e8;
+    -ll-selected: #d3d9e2;
+    -ll-border: #dcdfe4;
+    -ll-control-border: #858c97;
+    -ll-text: #1d2025;
+    -ll-text-muted: #59606b;
+    -ll-focus: #2264ab;
+    -ll-primary-hover: #3a3f48;
+    -ll-tooltip: #ffffff;
+    -ll-scroll-thumb: #b3b9c3;
+
+    -ll-critical: #a3203f;
+    -ll-high: #cf6015;
+    -ll-medium: #d7b130;
+    -ll-low: #2f78c4;
+    -ll-informational: #7b828d;
+    -ll-resolved: #2b7a4b;
+    -ll-error-text: #ad2340;
+
+    -fx-base: #eceef1;
+    -fx-accent: #d3d9e2;
+}

@@ -6,6 +6,7 @@
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
@@ -15,14 +16,17 @@
         <Label fx:id="countLabel" styleClass="muted"/>
     </VBox>
     <HBox spacing="8" alignment="CENTER_LEFT">
-        <ComboBox fx:id="scanChoice" accessibleText="Scan" prefWidth="250"/>
-        <ComboBox fx:id="severityChoice" accessibleText="Severity" prefWidth="145"/>
-        <ComboBox fx:id="statusChoice" accessibleText="Status" prefWidth="140"/>
-        <TextField fx:id="searchField" promptText="Search file, type or project" minWidth="80" HBox.hgrow="ALWAYS"/>
+        <ComboBox fx:id="scanChoice" accessibleText="Scan" minWidth="110" prefWidth="230"/>
+        <ComboBox fx:id="typeChoice" accessibleText="Type" minWidth="120" prefWidth="140"/>
+        <ComboBox fx:id="severityChoice" accessibleText="Severity" minWidth="130" prefWidth="130"/>
+        <ComboBox fx:id="statusChoice" accessibleText="Status" minWidth="125" prefWidth="125"/>
+        <TextField fx:id="searchField" promptText="Search" accessibleText="Search file, type, project or ID" minWidth="80" prefWidth="80" HBox.hgrow="ALWAYS">
+            <tooltip><Tooltip text="Searches file, type, project and ID"/></tooltip>
+        </TextField>
         <Button text="Clear filters" onAction="#clearFilter" minWidth="-Infinity"/>
     </HBox>
     <Label fx:id="message" styleClass="error-message" wrapText="true"/>
     <SplitPane fx:id="splitPane" VBox.vgrow="ALWAYS">
-        <TableView fx:id="table" minWidth="480"/>
+        <TableView fx:id="table" accessibleText="Findings" minWidth="480"/>
     </SplitPane>
 </VBox>
