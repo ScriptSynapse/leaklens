@@ -1,0 +1,37 @@
+# Changelog
+
+## 2.1.1, not released yet
+
+### Corrected
+
+- **Wrong result after losing the key:** without `fingerprint.key`, version 2.1.0 silently created a new key. A credential that was still in a project could then be recorded as absent. LEAKLENS now refuses to use a history without its own key.
+- A damaged or emptied history is noticed at the start and explained correctly. A new history can be started from there, and the old files are kept.
+- A note is refused if it contains any credential that was found in the project, and not only the one it is about.
+
+### Security
+
+- The libraries of JavaFX and SQLite are loaded from the program's folder. They are no longer unpacked into folders where other programs could replace them.
+- Java's own crash reports are suppressed, because they can contain memory with scanned text.
+- Only the user can open a newly created key file.
+
+### Added
+
+- Privacy policy, security policy, guide for contributors and complete notices of other software
+- Automatic tests on GitHub for every change
+
+The first start upgrades the history and saves a backup. Version 2.1.0 cannot open an upgraded history.
+
+## 2.1.0, 30 December 2026
+
+- LEAKLENS FORENSICS: exposure overview, replay, lineage, blast radius, remediation closure and casebook, based on the Git history
+- Reports for single cases
+
+## 2.0.0, 30 December 2026
+
+- Windows installer that includes Java
+- Redesigned desktop application with a dashboard, themes, notifications and shortcuts
+- Options for a single scan, more filters, finding IDs and masked values
+
+## 1.0.0
+
+- Scanning, risk scores, history, comparison, remediation advice, and PDF and CSV reports. It was only available as source code
