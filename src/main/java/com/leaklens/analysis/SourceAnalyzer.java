@@ -3,7 +3,11 @@ package com.leaklens.analysis;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import com.leaklens.detection.Candidate;
 import com.leaklens.detection.CredentialMask;
@@ -28,6 +32,9 @@ public class SourceAnalyzer {
      */
     public record Analysis(List<Exposure> exposures, int ignored) {
     }
+
+    /** Shorter values, such as "test", are often equal by chance. */
+    private static final int SHORTEST_COMPARED = 6;
 
     private final DetectionEngine engine;
     private final Fingerprinter fingerprinter;
@@ -54,6 +61,28 @@ public class SourceAnalyzer {
             }
         }
         return new Analysis(exposures, ignored);
+    }
+
+    /**
+     * Finds known credentials by comparing fingerprints, whatever name they have. Detection
+     * relies on names, so it misses a password that is assigned to, for example, "label".
+     *
+     * @param known fingerprints to look for
+     * @return the lines of each one that was found
+     */
+    public Map<String, Set<Integer>> findKnown(SourceText source, Set<String> known) {
+        Map<String, Set<Integer>> lines = new TreeMap<>();
+        engine.visitValues(source, (value, position) -> {
+            if (value.length() < SHORTEST_COMPARED) {
+                return;
+            }
+            String fingerprint = fingerprinter.fingerprint(value);
+            if (known.contains(fingerprint)) {
+                lines.computeIfAbsent(fingerprint, key -> new TreeSet<>())
+                        .add(source.lineNumberAt(position));
+            }
+        });
+        return lines;
     }
 
     /**

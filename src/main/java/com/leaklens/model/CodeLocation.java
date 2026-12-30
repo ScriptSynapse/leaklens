@@ -5,6 +5,7 @@ package com.leaklens.model;
  *
  * @param relativePath the file
  * @param lineNumber   the line, starting at 1
+ * @param byValue      whether only its value gave it away, because its name looks harmless
  */
-public record CodeLocation(String relativePath, int lineNumber) {
+public record CodeLocation(String relativePath, int lineNumber, boolean byValue) {
 }

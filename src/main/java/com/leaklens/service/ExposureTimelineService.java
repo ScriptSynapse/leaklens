@@ -2,8 +2,10 @@ package com.leaklens.service;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
+import com.leaklens.analysis.KnownCredential;
 import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.database.Database;
 import com.leaklens.exception.DatabaseException;
@@ -16,6 +18,7 @@ import com.leaklens.git.HistoryLimits;
 import com.leaklens.model.AuditAction;
 import com.leaklens.model.Investigation;
 import com.leaklens.model.SavedInvestigation;
+import com.leaklens.model.SavedProject;
 import com.leaklens.model.ScanResult;
 import com.leaklens.scanner.DirectoryValidator;
 import com.leaklens.scanner.ScanOptions;
@@ -45,7 +48,12 @@ public class ExposureTimelineService {
         // Checked first, so the user does not wait for a scan before hearing about a problem.
         GitRepository.open(directory);
         ScanResult scan = scans.scan(directory, current);
-        Investigation investigation = investigator.investigate(scan, history);
+        Map<String, KnownCredential> known = database.inTransaction(daos -> {
+            Optional<SavedProject> project = daos.projects().findByRoot(directory);
+            return project.isPresent() ? daos.investigations().findKnown(project.get().id())
+                    : Map.of();
+        });
+        Investigation investigation = investigator.investigate(scan, known, history);
         if (Thread.currentThread().isInterrupted()) {
             throw new ScanCancelledException();
         }

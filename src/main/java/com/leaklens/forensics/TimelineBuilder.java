@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 
-import com.leaklens.analysis.Exposure;
 import com.leaklens.exception.GitHistoryException;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.git.CommitChanges;
@@ -26,7 +25,6 @@ import com.leaklens.model.CredentialType;
 import com.leaklens.model.ExposureEvent;
 import com.leaklens.model.ExposureEventKind;
 import com.leaklens.model.ExposureTimeline;
-import com.leaklens.model.Finding;
 import com.leaklens.model.GitCommit;
 import com.leaklens.model.GitRef;
 import com.leaklens.model.RefExposure;
@@ -46,7 +44,7 @@ class TimelineBuilder {
     private static final int MAXIMUM_EVENTS = 500_000;
 
     /** Where a credential is in one version of a file. */
-    private record Spot(int line, int occurrences) {
+    private record Spot(int line, int occurrences, boolean byValue) {
     }
 
     /**
@@ -122,8 +120,8 @@ class TimelineBuilder {
         this.cleaner = cleaner;
     }
 
-    /** @param current credentials in the files on disk */
-    List<ExposureTimeline> build(List<Finding> current)
+    /** @param current credentials in the files on disk. Their paths are not clean yet */
+    List<ExposureTimeline> build(List<CurrentSighting> current)
             throws GitHistoryException, ScanCancelledException {
         for (CommitChanges commit : history.commits()) {
             if (Thread.currentThread().isInterrupted()) {
@@ -133,12 +131,12 @@ class TimelineBuilder {
         }
         countCommits();
         findRefs();
-        for (Finding finding : current) {
-            Draft draft = drafts.computeIfAbsent(finding.getFingerprint(), key -> new Draft());
-            draft.describe(finding.getType(), finding.getMaskedPreview());
-            draft.current.add(new CodeLocation(
-                    cleaner.apply(GitText.clean(finding.getRelativePath())),
-                    finding.getLineNumber()));
+        for (CurrentSighting item : current) {
+            Sighting sighting = item.sighting();
+            Draft draft = drafts.computeIfAbsent(sighting.fingerprint(), key -> new Draft());
+            draft.describe(sighting.type(), sighting.maskedPreview());
+            draft.current.add(new CodeLocation(cleaner.apply(GitText.clean(item.path())),
+                    sighting.lineNumber(), sighting.byValue()));
         }
         List<ExposureTimeline> timelines = new ArrayList<>();
         drafts.forEach((fingerprint, draft) -> timelines.add(new ExposureTimeline(fingerprint,
@@ -201,7 +199,7 @@ class TimelineBuilder {
         for (Map.Entry<String, Deque<String>> entry : lost.entrySet()) {
             for (String path : entry.getValue()) {
                 add(removal(entry.getKey(), path, parents), commit.commit(), entry.getKey(),
-                        changes.get(path), "", new Spot(0, 0));
+                        changes.get(path), "", new Spot(0, 0, false));
             }
         }
         Map<String, FileState> files = new HashMap<>(before.files());
@@ -244,14 +242,16 @@ class TimelineBuilder {
         if (versions.unread().contains(change.blob())) {
             return new FileState(old == null ? Map.of() : old.credentials(), false);
         }
-        List<Exposure> exposures = versions.exposures().getOrDefault(
+        List<Sighting> sightings = versions.sightings().getOrDefault(
                 new FileVersion(change.blob(), HistoryScanner.extensionOf(change.path())), List.of());
         Map<String, Spot> credentials = new LinkedHashMap<>();
-        for (Exposure exposure : exposures) {
-            drafts.computeIfAbsent(exposure.fingerprint(), key -> new Draft())
-                    .describe(exposure.type(), exposure.maskedPreview());
-            credentials.merge(exposure.fingerprint(), new Spot(exposure.lineNumber(), 1),
-                    (first, next) -> new Spot(first.line(), first.occurrences() + 1));
+        for (Sighting sighting : sightings) {
+            drafts.computeIfAbsent(sighting.fingerprint(), key -> new Draft())
+                    .describe(sighting.type(), sighting.maskedPreview());
+            credentials.merge(sighting.fingerprint(),
+                    new Spot(sighting.lineNumber(), 1, sighting.byValue()),
+                    (first, next) -> new Spot(first.line(), first.occurrences() + 1,
+                            first.byValue() && next.byValue()));
         }
         return new FileState(credentials, true);
     }
@@ -312,7 +312,7 @@ class TimelineBuilder {
         }
         drafts.get(fingerprint).events.add(new ExposureEvent(kind, clean(commit),
                 readable(change.path()), from.isEmpty() ? "" : readable(from), spot.line(),
-                spot.occurrences(), change.blob()));
+                spot.occurrences(), spot.byValue(), change.blob()));
     }
 
     /** Commits with the same files share them, so each different set is counted only once. */

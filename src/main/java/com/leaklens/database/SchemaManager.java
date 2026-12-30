@@ -24,7 +24,8 @@ class SchemaManager {
 
     /** The script at position 0 leads to version 1, the next one to version 2, and so on. */
     private static final List<String> SCRIPTS = List.of("/database/schema.sql",
-            "/database/upgrade-2.sql", "/database/upgrade-3.sql");
+            "/database/upgrade-2.sql", "/database/upgrade-3.sql",
+            "/database/upgrade-4.sql");
 
     static final int CURRENT_VERSION = SCRIPTS.size();
 

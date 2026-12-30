@@ -1,7 +1,9 @@
 package com.leaklens.model;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Everything the examined commits and files say about one credential.
@@ -33,6 +35,19 @@ public record ExposureTimeline(String fingerprint, CredentialType type, String m
     /** Whether a commit that can still be reached contains it, even if no current file does. */
     public boolean inHistory() {
         return commits > 0;
+    }
+
+    /** Every file that contains or contained it, with the current ones first. */
+    public List<String> paths() {
+        Set<String> paths = new LinkedHashSet<>();
+        current.forEach(location -> paths.add(location.relativePath()));
+        events.forEach(event -> paths.add(event.relativePath()));
+        return List.copyOf(paths);
+    }
+
+    /** A short ID, which cannot be used to test guesses because the key is not known. */
+    public String reference() {
+        return fingerprint.substring(0, 8);
     }
 
     /** The first event, which is also the earliest known appearance. */

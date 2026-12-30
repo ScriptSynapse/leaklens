@@ -34,6 +34,11 @@ public class ProjectDao extends AbstractDao {
         return query(SELECT + "ORDER BY name COLLATE NOCASE, id", ProjectDao::map);
     }
 
+    public Optional<SavedProject> findByRoot(Path rootDirectory) throws SQLException {
+        return query(SELECT + "WHERE root_directory = ?", ProjectDao::map,
+                rootDirectory.toString()).stream().findFirst();
+    }
+
     public Optional<SavedProject> findById(long id) throws SQLException {
         return query(SELECT + "WHERE id = ?", ProjectDao::map, id).stream().findFirst();
     }

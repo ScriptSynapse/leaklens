@@ -64,7 +64,7 @@ class ExposureTimelineServiceTest {
         assertEquals("main", loaded.investigation().headBranch());
         assertEquals(2, loaded.investigation().commits());
         assertEquals(2, loaded.investigation().timelines().size());
-        assertEquals(List.of(2, 2), List.of(progress[0], progress[1]));
+        assertEquals(List.of(4, 4), List.of(progress[0], progress[1]));
     }
 
     @Test

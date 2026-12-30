@@ -27,15 +27,18 @@ import org.junit.jupiter.api.io.TempDir;
 import com.leaklens.SyntheticRepository;
 import com.leaklens.SyntheticSecrets;
 import com.leaklens.analysis.Fingerprinter;
+import com.leaklens.analysis.KnownCredential;
 import com.leaklens.analysis.SourceAnalyzer;
 import com.leaklens.detection.DetectionEngine;
 import com.leaklens.exception.GitHistoryException;
 import com.leaklens.exception.LeakLensException;
 import com.leaklens.exception.ScanCancelledException;
 import com.leaklens.git.HistoryLimits;
+import com.leaklens.model.CredentialType;
 import com.leaklens.model.ExposureEvent;
 import com.leaklens.model.ExposureEventKind;
 import com.leaklens.model.ExposureTimeline;
+import com.leaklens.model.Finding;
 import com.leaklens.model.HistoryGap;
 import com.leaklens.model.Investigation;
 import com.leaklens.model.RefExposure;
@@ -55,6 +58,8 @@ class HistoryInvestigatorTest {
     private final Fingerprinter fingerprinter = new Fingerprinter(new byte[] {1, 2, 3});
     private final SourceAnalyzer analyzer =
             new SourceAnalyzer(DetectionEngine.createDefault(), fingerprinter);
+
+    private Map<String, KnownCredential> known = Map.of();
 
     @TempDir
     private Path folder;
@@ -220,6 +225,36 @@ class HistoryInvestigatorTest {
         assertEquals(2, timeline.events().getFirst().occurrences());
         assertEquals(1, find(investigation, similar).events().size());
         assertNotEquals(timeline.fingerprint(), find(investigation, similar).fingerprint());
+    }
+
+    /** A harmless name hides a password from detection, but not from a comparison of values. */
+    @Test
+    void recognisesAValueUnderAHarmlessName() throws Exception {
+        String plain = "correct-horse-7";
+        repository.commit("main", "a.properties", "db.password=" + plain + "\n");
+        repository.commit("main", "a.properties", "banner.label=" + plain + "\n");
+        repository.create();
+
+        ExposureTimeline timeline = only(investigate());
+
+        assertEquals(List.of("INTRODUCED a.properties:1", "CHANGED a.properties:1"),
+                describe(timeline));
+        assertFalse(timeline.events().getFirst().byValue());
+        assertTrue(timeline.events().getLast().byValue());
+        assertTrue(timeline.current().getFirst().byValue(), "it is still in the current file");
+        verifyEvidence(timeline, plain);
+    }
+
+    @Test
+    void recognisesCredentialsFromEarlierInvestigations() throws Exception {
+        repository.commit("main", "a.properties", "banner.label=correct-horse-7\n");
+        repository.create();
+        assertTrue(investigate().timelines().isEmpty());
+
+        known = Map.of(fingerprinter.fingerprint("correct-horse-7"),
+                new KnownCredential(CredentialType.PASSWORD, Finding.MASK));
+
+        assertEquals(CredentialType.PASSWORD, only(investigate()).type());
     }
 
     @Test
@@ -417,7 +452,7 @@ class HistoryInvestigatorTest {
         try {
             Thread.currentThread().interrupt();
             assertThrows(ScanCancelledException.class, () -> investigator(ScanOptions.defaults(),
-                    HistoryLimits.defaults()).investigate(scan, (finished, total) -> { }));
+                    HistoryLimits.defaults()).investigate(scan, Map.of(), (finished, total) -> { }));
         } finally {
             Thread.interrupted();
         }
@@ -489,7 +524,7 @@ class HistoryInvestigatorTest {
 
     private Investigation investigate(ScanOptions options, HistoryLimits limits)
             throws LeakLensException {
-        return investigator(options, limits).investigate(scan(options), (finished, total) -> { });
+        return investigator(options, limits).investigate(scan(options), known, (finished, total) -> { });
     }
 
     private HistoryInvestigator investigator(ScanOptions options, HistoryLimits limits) {
