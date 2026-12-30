@@ -37,7 +37,7 @@ State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 | # | Step | Who |
 |---|---|---|
 | 1 | Push the branch, so the tests run on GitHub for the first time | Done on 30 December 2026 |
-| 2 | Set the version to `2.1.1` and build the final installer. The one tested so far was built from a copy | Development |
+| 2 | Build the final installer. The version is set to `2.1.1`. The installer tested so far was built from a copy | Development |
 | 3 | Go through the [installation tests](WINDOWS_INSTALLATION_TESTS.md#to-do-by-hand), best on a clean computer | Publisher |
 | 4 | Merge into `main`. The privacy policy is then public. Release 2.1.1 on GitHub, because 2.1.0 contains the defect with the key | Publisher approves |
 | 5 | Turn on **private vulnerability reporting** in the settings of the repository, which the security policy refers to | Publisher |
