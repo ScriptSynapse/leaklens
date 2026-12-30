@@ -1,8 +1,8 @@
 # Release readiness of version 2.1.1
 
-State on 30 December 2026, on the branch `release/2.1.0-hardening`.
+State on 30 December 2026. Version 2.1.1 is merged into `main`, but not released yet.
 
-**Verdict: READY FOR PRIVATE TESTING.** It is not ready for submission to the Microsoft Store: the Store package has never been installed and has no real identity, and the privacy policy is not public.
+**Verdict: READY FOR PRIVATE TESTING.** It is not ready for submission to the Microsoft Store: the Store package has never been installed and has no real identity.
 
 | Word | Meaning |
 |---|---|
@@ -25,11 +25,11 @@ State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 | Upgrade and uninstall | Verified | **Partly** | The update from 2.1.0 is confirmed, including the real history. Uninstalling 2.1.1 is not |
 | Java runtime packaging | Verified | **Implemented** | The program uses its own Java. A computer without Java is missing as proof |
 | MSIX package | Validated | **Partly** | Built, accepted by `makeappx`. Not installed, no App Certification Kit |
-| Privacy policy | Published | **Pending** | Written. Becomes public with `main` |
+| Privacy policy | Published | **Published** | [On `main`](https://github.com/ScriptSynapse/leaklens/blob/main/PRIVACY.md) |
 | Licence review | Complete | **Complete** | [Audit](RELEASE_AUDIT.md#9-dependencies-and-licences), notices completed. This is not legal advice |
 | Code signing | Verified or pending | **Pending** | [Explained](RELEASE_SIGNING.md). The Store signs its package itself |
 | Store listing | Complete | **Implemented** | [Text and images](MICROSOFT_STORE_LISTING.md). The publisher's details are missing |
-| Continuous integration | – | **Passed** | [First run](https://github.com/ScriptSynapse/leaklens/actions/runs/52746218888) on GitHub: 444 of 444 tests |
+| Continuous integration | – | **Passed** | 444 of 444 tests on GitHub, in the [first run](https://github.com/ScriptSynapse/leaklens/actions/runs/52746218888) and [on `main`](https://github.com/ScriptSynapse/leaklens/actions/runs/52747341260) |
 | Microsoft certification | Pending or passed | **Pending** | Not submitted |
 
 ## What is left, in order
@@ -37,9 +37,9 @@ State on 30 December 2026, on the branch `release/2.1.0-hardening`.
 | # | Step | Who |
 |---|---|---|
 | 1 | Push the branch, so the tests run on GitHub for the first time | Done on 30 December 2026 |
-| 2 | Build the final installer. The version is set to `2.1.1`. The installer tested so far was built from a copy | Development |
+| 2 | Build the final installer from `main` | Done on 30 December 2026. The program in it is the one that the publisher tested; only the packed copy of `pom.xml` differs |
 | 3 | Go through the [installation tests](WINDOWS_INSTALLATION_TESTS.md#to-do-by-hand), best on a clean computer | Publisher |
-| 4 | Merge into `main`. The privacy policy is then public. Release 2.1.1 on GitHub, because 2.1.0 contains the defect with the key | Publisher approves |
+| 4 | Release 2.1.1 on GitHub, because 2.1.0 contains the defect with the key. The merge into `main` was done on 30 December 2026 | Publisher approves |
 | 5 | Turn on **private vulnerability reporting** in the settings of the repository, which the security policy refers to | Publisher |
 | 6 | Open an account in Partner Center and reserve the name | Publisher |
 | 7 | Build the package with the assigned identity | Publisher provides the three values |

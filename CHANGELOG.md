@@ -4,7 +4,7 @@
 
 ### Corrected
 
-- **Wrong result after losing the key:** without `fingerprint.key`, version 2.1.0 silently created a new key. A credential that was still in a project could then be recorded as absent. LEAKLENS now refuses to use a history without its own key.
+- **Wrong result after losing the key:** without `fingerprint.key`, version 2.1.0 silently created a new key. A credential that was still in a project could then be recorded as absent. LEAKLENS now refuses to use a history without its own key. It cannot recognise a key that was already replaced before the update.
 - A damaged or emptied history is noticed at the start and explained correctly. A new history can be started from there, and the old files are kept.
 - A note is refused if it contains any credential that was found in the project, and not only the one it is about.
 

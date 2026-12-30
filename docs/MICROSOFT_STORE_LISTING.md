@@ -8,7 +8,7 @@ Text and images for Partner Center. Values in angle brackets are not known yet a
 | Category | Developer tools |
 | Price | Free, without purchases in the app and without advertising |
 | Publisher | `<display name from Partner Center>` |
-| Privacy policy | `<public address>`. After merging into `main`: `https://github.com/ScriptSynapse/leaklens/blob/main/PRIVACY.md` |
+| Privacy policy | `https://github.com/ScriptSynapse/leaklens/blob/main/PRIVACY.md` |
 | Support | `https://github.com/ScriptSynapse/leaklens/issues` |
 | Website | `https://github.com/ScriptSynapse/leaklens` |
 | Copyright | Copyright (c) 2026 Paulson Alex Fernandes |
