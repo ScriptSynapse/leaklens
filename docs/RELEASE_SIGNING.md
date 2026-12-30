@@ -17,13 +17,13 @@ For a release in the Store alone, nothing has to be bought.
 4. **Add a timestamp,** so the signature stays valid after the certificate expires.
 
 ```powershell
-signtool sign /fd SHA256 /tr <timestamp address of the authority> /td SHA256 /a LEAKLENS-2.1.1.exe
+signtool sign /fd SHA256 /tr <timestamp address of the authority> /td SHA256 /a LEAKLENS-2.2.0.exe
 ```
 
 5. **Check the result:**
 
 ```powershell
-signtool verify /pa /v LEAKLENS-2.1.1.exe
+signtool verify /pa /v LEAKLENS-2.2.0.exe
 ```
 
 6. **Create the SHA-256 file last,** because signing changes the file.

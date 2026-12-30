@@ -2,13 +2,13 @@
 
 `leaklens` finds exposed credentials from a terminal or a script. It uses the same detection and scoring as the desktop application, but it does not open or change your scan history.
 
-It is in development and not part of a release yet, see the [plan](DEVELOPER_EXPERIENCE_PLAN.md).
+It is part of LEAKLENS from version 2.2.0. The [plan](DEVELOPER_EXPERIENCE_PLAN.md) explains the decisions behind it.
 
 ## Install
 
-The installer and the Microsoft Store package of version 2.2.0 will contain it, see the [installation guide](INSTALLATION.md#use-the-command-line). Then no Java is needed, and the hook file is in the folder `cli` of the program.
+The installer contains it, see the [installation guide](INSTALLATION.md#use-the-command-line). Then no Java is needed, and the hook file is in the folder `cli` of the program.
 
-Without them, you need [Java 21](https://adoptium.net/temurin/releases/?version=21).
+Without the installer, you need [Java 21](https://adoptium.net/temurin/releases/?version=21).
 
 1. Run `mvn package`. This creates `target\leaklens-<version>-cli.zip`.
 2. Extract it to a folder that only you can change.
@@ -162,7 +162,7 @@ Some build systems run commands that they find in a log, and the name of a file 
 
 ## Limits
 
-- Tested automatically in Windows. The effect of Ctrl+C is only tested in Linux, because a test cannot press it in Windows.
+- Tested automatically in Windows. The effect of Ctrl+C is only tested automatically in Linux, because a test cannot press it in Windows. There it was tried by hand.
 - The hook is tested with real commits in Windows and Linux. The pre-commit framework was only tried in Linux, with version 4.7.0.
 - Uploading SARIF to GitHub has not been tried yet. The [guide for builds](CONTINUOUS_INTEGRATION.md) lists what was.
 - The [limits of detection](TECHNICAL_DOCUMENTATION.md#16-limits) apply here too.

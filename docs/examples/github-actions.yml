@@ -23,12 +23,12 @@ jobs:
           path: project
           persist-credentials: false
 
-      # There is no release with the command line yet, so this builds it from a fixed commit.
+      # Builds the command line of version 2.2.0 from a fixed commit.
       - name: Get LEAKLENS
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ScriptSynapse/leaklens
-          ref: b9f8c1c4ac714aaed2af1aaf852b20af0d60fe0b
+          ref: 47fe9ffa5dea108a093cbe4d83818906f5761e7f
           path: leaklens
           persist-credentials: false
 

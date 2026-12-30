@@ -156,7 +156,7 @@ Reports never contain detected credentials. They do contain file names and the p
 
 ## Use Developer Mode
 
-**Developer Mode** is for a project that you are working on. It is in development and not part of a release yet. It checks the project exactly like the [command line](COMMAND_LINE.md), with its [.leaklens.yml](CONFIGURATION.md) and baseline. It examines more file types than **New Scan** and saves nothing in your scan history.
+**Developer Mode** is for a project that you are working on. It checks the project exactly like the [command line](COMMAND_LINE.md), with its [.leaklens.yml](CONFIGURATION.md) and baseline. It examines more file types than **New Scan** and saves nothing in your scan history.
 
 Choose the folder and select **Check**. After a change, select **Check again**.
 

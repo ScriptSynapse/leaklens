@@ -179,7 +179,7 @@ Incremental results are never stored with a secret. A cached result is only used
 - The database did not change. The baseline of the project already says which findings are old, and then the desktop application, the command line and a build always agree. A history can still be opened by 2.1.1.
 - An old finding whose file is left out now is "not checked" and not "resolved". The command line made that mistake too, and says it correctly now.
 - LEAKLENS prepares a suppression but does not write it to `.leaklens.yml`. It only writes the baseline, after a question.
-- Opening a file in an editor was only tested up to the command that is started. It has to be tried once on a Windows computer.
+- Opening a file in an editor was only tested up to the command that is started. The publisher tried it on Windows 11 before version 2.2.0.
 
 ### Result of phase 7
 
