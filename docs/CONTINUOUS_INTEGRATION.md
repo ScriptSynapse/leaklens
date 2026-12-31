@@ -49,7 +49,7 @@ SARIF is a standard format for the results of such tools.
 |---|---|
 | Command line in GitHub Actions on Windows | Yes, in every build of LEAKLENS |
 | Commands of the example on Linux | Yes, by hand |
-| The example as a whole in GitHub Actions | No |
+| The example as a whole in GitHub Actions | Yes, for a [pull request of LEAKLENS itself](https://github.com/ScriptSynapse/leaklens/actions/runs/52987520628) |
 | Report against the official SARIF schema | Yes, in the tests |
-| Upload to GitHub code scanning | No |
+| Upload to GitHub code scanning | Yes, with a report without findings. How findings look there was not tried |
 | GitLab, Azure DevOps, Jenkins and others | No |

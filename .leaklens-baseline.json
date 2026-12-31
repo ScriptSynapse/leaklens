@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "findings": [
+    {
+      "id": "LL-7D617436BC65",
+      "rule": "high-entropy",
+      "path": ".github/workflows/leaklens.yml"
+    },
+    {
+      "id": "LL-E62884FE75E6",
+      "rule": "named-value",
+      "path": "docs/DEMO_SCRIPT.md"
+    },
+    {
+      "id": "LL-1C06D9073CBC",
+      "rule": "high-entropy",
+      "path": "docs/examples/github-actions.yml"
+    },
+    {
+      "id": "LL-8E9BBA546A36",
+      "rule": "named-value",
+      "path": "src/main/java/com/leaklens/analysis/ContextAnalyzer.java"
+    },
+    {
+      "id": "LL-2AA3F0D92F2E",
+      "rule": "high-entropy",
+      "path": "src/main/java/com/leaklens/git/ChangeReader.java"
+    },
+    {
+      "id": "LL-34CF021514C1",
+      "rule": "named-value",
+      "path": "src/main/resources/detection/patterns.properties"
+    },
+    {
+      "id": "LL-FC93A6EFFDEF",
+      "rule": "named-value",
+      "path": "src/main/resources/detection/patterns.properties"
+    },
+    {
+      "id": "LL-5C65A013F8BA",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/SyntheticSecrets.java"
+    },
+    {
+      "id": "LL-C0B2D875B5E4",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/SyntheticSecrets.java"
+    },
+    {
+      "id": "LL-DC96957B7219",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/SyntheticSecrets.java"
+    },
+    {
+      "id": "LL-E4E23D932BF9",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/SyntheticSecrets.java"
+    },
+    {
+      "id": "LL-F2240B25B517",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/detection/CustomRuleTest.java"
+    },
+    {
+      "id": "LL-01CB5076CE7E",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/detection/DetectionEngineTest.java"
+    },
+    {
+      "id": "LL-0F0335215D86",
+      "rule": "connection-parameter",
+      "path": "src/test/java/com/leaklens/detection/DetectionEngineTest.java"
+    },
+    {
+      "id": "LL-5B3C00E70623",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/detection/DetectionEngineTest.java"
+    },
+    {
+      "id": "LL-8CC2EA78DE6C",
+      "rule": "connection-parameter",
+      "path": "src/test/java/com/leaklens/detection/DetectionEngineTest.java"
+    },
+    {
+      "id": "LL-EF20B39F2F1D",
+      "rule": "database-url",
+      "path": "src/test/java/com/leaklens/detection/DetectionEngineTest.java"
+    },
+    {
+      "id": "LL-F05A78AA94FF",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/detection/DetectionEngineTest.java"
+    },
+    {
+      "id": "LL-3F96812B2305",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/project/ProjectCheckTest.java"
+    },
+    {
+      "id": "LL-51D08C1C4079",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/project/ProjectCheckTest.java"
+    },
+    {
+      "id": "LL-65614A836650",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/project/ProjectCheckTest.java"
+    },
+    {
+      "id": "LL-CEFE18ACFCE8",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/project/ProjectCheckTest.java"
+    },
+    {
+      "id": "LL-65C19E716958",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/project/ProjectConfigTest.java"
+    },
+    {
+      "id": "LL-EEBC17E4278E",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/service/NoteGuardTest.java"
+    },
+    {
+      "id": "LL-8FC775AC3688",
+      "rule": "named-value",
+      "path": "src/test/java/com/leaklens/service/PerformanceTest.java"
+    },
+    {
+      "id": "LL-71B2659AB72B",
+      "rule": "named-value",
+      "path": "src/test/resources/projects/online-shop/.env.production"
+    },
+    {
+      "id": "LL-57FD1D2EA752",
+      "rule": "database-url",
+      "path": "src/test/resources/projects/online-shop/scripts/backup.py"
+    },
+    {
+      "id": "LL-9A37E623023B",
+      "rule": "named-value",
+      "path": "src/test/resources/projects/online-shop/scripts/backup.py"
+    },
+    {
+      "id": "LL-1B642B9A53E7",
+      "rule": "named-value",
+      "path": "src/test/resources/projects/online-shop/src/main/resources/application.yml"
+    },
+    {
+      "id": "LL-428B08E2F9A9",
+      "rule": "named-value",
+      "path": "src/test/resources/projects/online-shop/src/main/resources/application.yml"
+    },
+    {
+      "id": "LL-EB6822E30229",
+      "rule": "named-value",
+      "path": "src/test/resources/projects/online-shop/src/test/java/shop/LoginTest.java"
+    },
+    {
+      "id": "LL-36C827A34D3A",
+      "rule": "named-value",
+      "path": "vscode/package-lock.json"
+    }
+  ]
+}

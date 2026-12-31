@@ -1,0 +1,60 @@
+# LEAKLENS searches its own repository. Apart from this comment, the file is the same as
+# docs/examples/github-actions.yml, so the example is really used.
+name: LEAKLENS
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write # Only for the upload to code scanning.
+
+jobs:
+  credentials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to a commit, because a version tag could be moved to other code.
+      - name: Get this project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+
+      # Builds the command line of version 2.2.0 from a fixed commit.
+      - name: Get LEAKLENS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ScriptSynapse/leaklens
+          ref: 47fe9ffa5dea108a093cbe4d83818906f5761e7f
+          path: leaklens
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build LEAKLENS
+        working-directory: leaklens
+        run: |
+          mvn --batch-mode --no-transfer-progress --quiet -DskipTests package
+          unzip -q target/leaklens-*-cli.zip -d ..
+
+      # Findings, an invalid configuration and an incomplete scan all stop the job here.
+      - name: Scan
+        run: leaklens-cli/leaklens scan project --format sarif --output leaklens.sarif
+
+      # A pull request from a fork has no right to upload.
+      - name: Show the findings in code scanning
+        if: >-
+          !cancelled() && hashFiles('leaklens.sarif') != '' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: leaklens.sarif
+          checkout_path: project
+          category: leaklens

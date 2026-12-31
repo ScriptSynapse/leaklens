@@ -232,7 +232,7 @@ class CommandLineTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "unknown", "scan --unknown", "scan --staged=x",
         "scan --staged --staged", "scan --staged --incremental", "scan --incremental=x", "scan --no-config=x", "config", "config show", "config validate a b",
-        "config validate", "baseline a b", "baseline --force", "baseline does-not-exist", "scan --format", "scan --format xml",
+        "config validate src", "baseline a b", "baseline --force", "baseline does-not-exist", "scan --format", "scan --format xml",
         "scan --format --output", "scan --fail-on none", "scan --format json --format sarif",
         "scan --exclude **", "scan --exclude ../x", "scan --max-file-size 0", "scan --max-file-size 21",
         "scan --max-file-size x", "scan a b", "scan does-not-exist", "scan pom.xml",
