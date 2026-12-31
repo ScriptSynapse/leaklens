@@ -8,6 +8,8 @@ LEAKLENS is a Windows desktop application, written in Java, that finds passwords
 
 Everything happens on your computer. Files are never uploaded, and detected secrets are never stored.
 
+**[Get LEAKLENS from the Microsoft Store](https://apps.microsoft.com/detail/9NFW62029HNP)** or [download the installer from GitHub](https://github.com/ScriptSynapse/leaklens/releases/latest). Both are free.
+
 ![Dashboard with risk distribution, findings per scan and recent scans](docs/screenshots/dashboard.png)
 
 ## Contents
@@ -119,7 +121,13 @@ The screenshots show an invented project.
 
 ## Installation
 
-LEAKLENS runs on 64-bit Windows 11. Download `LEAKLENS-2.2.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. You need neither Java nor administrator rights. LEAKLENS then appears on the desktop and in the Start menu.
+LEAKLENS runs on 64-bit Windows 11. You need neither Java nor administrator rights.
+
+**From the Microsoft Store (recommended):** open [LEAKLENS in the Store](https://apps.microsoft.com/detail/9NFW62029HNP) and install it. Microsoft has signed this edition, so Windows shows no warning, and the Store updates it. New versions can appear there later than on GitHub.
+
+**With the installer:** download `LEAKLENS-2.2.0.exe` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest), run it and follow the steps. LEAKLENS then appears on the desktop and in the Start menu.
+
+Uninstalling the Store edition also deletes its scan history. The installer's edition keeps it.
 
 You can also [build the installer](docs/INSTALLATION.md#build-the-installer-yourself) with one script. The [installation guide](docs/INSTALLATION.md) also explains the Windows warning about unknown publishers, updating and uninstalling.
 

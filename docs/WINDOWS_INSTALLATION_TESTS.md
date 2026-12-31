@@ -6,6 +6,8 @@ What was tested for version 2.1.1 on 30 December 2026, and what still needs a pe
 
 Afterwards the publisher installed 2.1.1 on this computer and reported that everything works. Single steps were not recorded. What Windows showed afterwards was checked separately, and is marked **Installed** below.
 
+On 31 December 2026, LEAKLENS was installed from the [Microsoft Store](https://apps.microsoft.com/detail/9NFW62029HNP) on the same computer, and the `.exe` edition was uninstalled.
+
 | Result | Meaning |
 |---|---|
 | Checked | Done with the packaged program from a 2.1.1 build |
@@ -29,7 +31,8 @@ Afterwards the publisher installed 2.1.1 on this computer and reported that ever
 | 13 | Restart | Checked. Scans and cases were still there |
 | 14 | Existing data is kept | Checked with data of 2.1.0. Three scans and two cases stayed, and a backup was made |
 | 15 | Update of an installed version | Installed. 2.1.0 is no longer listed, and the first start upgraded the real history and saved a backup |
-| 16 | Uninstall | 2.1.0 only. Not confirmed for 2.1.1 |
+| 16 | Uninstall | Installed. The `.exe` edition is gone with its shortcuts, and its 3 scans and 2 cases are still there. Installing it again afterwards, and uninstalling the Store edition, were not tried |
+| – | Microsoft Store | Installed. Signed by the Store. It started and copied the 3 scans and 2 cases of the `.exe` edition |
 | – | Lost key | Checked. LEAKLENS explained it, created no other key, and worked again once the key was back |
 | – | Network | Checked. 61 samples while the program ran, without any TCP or UDP connection of LEAKLENS or Git |
 | – | Files outside its folders | Checked. Nothing stayed in the user folder. In the temporary folder, only the usual empty folder of Java |

@@ -10,6 +10,18 @@ LEAKLENS runs on 64-bit Windows 11. The installer includes everything it needs, 
 
 ## Install
 
+### From the Microsoft Store
+
+Open [LEAKLENS in the Microsoft Store](https://apps.microsoft.com/detail/9NFW62029HNP) and select the button to install it. Microsoft has signed this edition, so Windows shows no warning, and the Store updates it. New versions can appear there later than on GitHub.
+
+If you already used the installer's edition, the first start copies its history. Afterwards the two editions are independent, and Windows lists both.
+
+**Uninstalling the Store edition also deletes its history.** Save the reports you want to keep first. **Settings > Open folder** shows where its history is, if you want to copy it.
+
+The rest of this guide is about the installer from GitHub.
+
+### With the installer
+
 1. Download `LEAKLENS-2.2.0.exe` and `LEAKLENS-2.2.0.exe.sha256` from the [latest release](https://github.com/ScriptSynapse/leaklens/releases/latest). If you have the source code, you can also [build them yourself](#build-the-installer-yourself).
 2. Check that the installer is unchanged. In the folder with the downloaded files, this command must show the same value as the `.sha256` file:
 

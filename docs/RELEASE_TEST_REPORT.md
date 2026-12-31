@@ -68,6 +68,6 @@ See the [Windows installation tests](WINDOWS_INSTALLATION_TESTS.md) and [Microso
 ## Not tested
 
 - A clean Windows 11. The 2.1.1 installer was only tried on the publisher's computer
-- Uninstalling 2.1.1, and saving the report of a case with the installed program, as far as could be confirmed
-- Installing the MSIX package
+- Saving the report of a case with the installed program, as far as could be confirmed
+- Updating through the Microsoft Store, and uninstalling that edition. It was [installed from there](WINDOWS_INSTALLATION_TESTS.md) after this report
 - Screen readers, other versions of Windows, and ARM processors

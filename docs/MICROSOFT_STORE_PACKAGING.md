@@ -2,7 +2,7 @@
 
 How the MSIX package is built, what was checked, and what is still open.
 
-**Status:** the package can be built and Microsoft's `makeappx` accepts it. It has **never been installed**, because that needs a signature or a changed Windows setting. The package with the identity from Partner Center is built.
+**Status:** version 2.1.1 is [in the Microsoft Store](https://apps.microsoft.com/detail/9NFW62029HNP). It was installed from there and started on the publisher's computer. Updating through the Store and uninstalling are still open.
 
 ## Why MSIX
 
@@ -75,8 +75,9 @@ On 30 December 2026. The first checks used the invented identity `CN=Test`:
 | Program started from a folder named like an installed package | Used `LocalState` and copied the three earlier scans |
 | **Package with the real identity:** its 226 program files compared with the released 2.1.1 | Identical |
 | **Package with the real identity:** program started from a folder named as Windows will name it | Used `LocalState` and copied the history of the `.exe` edition |
-| Installing, starting from the Start menu, updating, uninstalling | **Not done** |
-| Windows App Certification Kit | **Not done.** It is not on this computer |
+| Installed from the Store on 31 December 2026 | Signed by the Store, version 2.1.1.0. It started, used `LocalState` and copied the 3 scans and 2 cases of the `.exe` edition |
+| Updating through the Store, uninstalling | **Not done** |
+| Windows App Certification Kit | **Not done** on this computer. Microsoft certified the package |
 
 From version 2.2.0, every change is also tried on GitHub with Windows Server and the identity `CN=Test`: the package is packed, its folder is registered as in option 2 below, `leaklens` is used with a repository, and the package is removed. The window of the program is not opened there.
 
@@ -84,7 +85,7 @@ From version 2.2.0, every change is also tried on GitHub with Windows Server and
 
 Choose one way. Both are for the publisher to do, because the second changes a security setting of Windows.
 
-1. **Private audience (recommended).** Submit the package in Partner Center, but make it visible only to a private group. Microsoft signs it, so it is installed exactly as for the public.
+1. **Package flight (recommended).** LEAKLENS is public, so a [private audience](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options) can no longer be chosen. A [package flight](https://learn.microsoft.com/en-us/windows/apps/publish/package-flights) gives an update to a group of testers first. Microsoft signs it, so it is installed exactly as for the public.
 2. **Developer Mode.** Turn it on in the Windows settings, then register the folder `target\msix\package` with `Add-AppxPackage -Register AppxManifest.xml`. Turn it off afterwards. In this case the folder has another name, so LEAKLENS uses the usual data folder and not `LocalState`.
 
 Then go through the [installation tests](WINDOWS_INSTALLATION_TESTS.md).

@@ -1,6 +1,6 @@
 # Signing and software integrity
 
-**Status: pending.** No LEAKLENS file has a digital signature. There is no certificate, and none was created for tests.
+**Status:** the edition in the Microsoft Store is signed by the Store. The `.exe` on GitHub has no digital signature. There is no certificate, and none was created for tests.
 
 | File | Signature | What it means |
 |---|---|---|

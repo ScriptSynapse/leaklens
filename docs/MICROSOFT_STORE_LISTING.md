@@ -4,7 +4,8 @@ Text and images for Partner Center. The parts about Developer Mode and the comma
 
 | Field | Value |
 |---|---|
-| Name | LEAKLENS. Partner Center shows whether it is still free |
+| Store page | https://apps.microsoft.com/detail/9NFW62029HNP |
+| Name | LEAKLENS |
 | Category | Developer tools |
 | Price | Free, without purchases in the app and without advertising |
 | Publisher | Paulson Fernandes |
@@ -98,6 +99,17 @@ They show an invented project. Create them again if the program looks different.
 ## Age rating
 
 Partner Center asks questions and calculates the rating. True answers for LEAKLENS: it is a utility and not a game, and it has no violence, sexual content, gambling, purchases, communication between users, shared location or unrestricted internet access.
+
+The result for version 2.1.1 is 3+.
+
+## Properties
+
+| Question | Answer |
+|---|---|
+| Accesses personal information | Yes. It reads names and email addresses of commit authors, and keeps them on the computer |
+| Data in automatic backups to OneDrive | **No.** The history and its key must not leave the computer |
+| Alternate drives, accessibility guidelines | No, because this was not tested |
+| Generative AI, purchases, recording of clips | No |
 
 ## Notes for certification
 
