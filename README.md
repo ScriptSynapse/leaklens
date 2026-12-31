@@ -10,6 +10,8 @@ Everything happens on your computer. Files are never uploaded, and detected secr
 
 **[Get LEAKLENS from the Microsoft Store](https://apps.microsoft.com/detail/9NFW62029HNP)** or [download the installer from GitHub](https://github.com/ScriptSynapse/leaklens/releases/latest). Both are free.
 
+The **[LEAKLENS website](https://leaklens-website.vercel.app)** introduces LEAKLENS with an interactive preview of its screens.
+
 ![Dashboard with risk distribution, findings per scan and recent scans](docs/screenshots/dashboard.png)
 
 ## Contents
