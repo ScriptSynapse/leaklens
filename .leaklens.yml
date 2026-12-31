@@ -1,0 +1,6 @@
+# Settings for the LEAKLENS scan of this repository, see docs/CONFIGURATION.md.
+version: 1
+
+# Every finding in it was looked at on 31 December 2026. All are invented values for tests and
+# examples, or false alarms such as patterns, version numbers and commit identifiers.
+baseline: .leaklens-baseline.json
